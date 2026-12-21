@@ -16,6 +16,7 @@ local services: { [string]: Bootstrap.Service } = {
 	RoomBrowserService = require(Common.RoomBrowserService),
 	RoomService = require(Lounge.RoomService),
 	LoungeScreenService = require(Lounge.LoungeScreenService),
+	LoungeMovementService = require(Lounge.LoungeMovementService),
 }
 
 Bootstrap.run("Lounge", services, {
@@ -27,4 +28,5 @@ Bootstrap.run("Lounge", services, {
 	"RoomBrowserService",
 	"RoomService",
 	"LoungeScreenService",
+	"LoungeMovementService",
 })
