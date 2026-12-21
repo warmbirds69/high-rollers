@@ -20,13 +20,21 @@ with nameplates, auras and reactions. Chips disappear when you leave the room. A
 
 Do the same for the Lounge later (`rojo serve lounge.project.json`) so Keepsakes show there too.
 
+## Studio test tip: give yourself chips
+Earning is slow on purpose. To test pricier items, while playing click **Home > Test > Current: Client**
+so it switches to **Server**, then paste this into the Command Bar and press Enter:
+```
+require(game.ServerScriptService.Room.ChipService).give(game.Players:GetPlayers()[1], 2000, "studio test")
+```
+Switch back to **Client** to keep playing. This only works in Studio's server view; players can't run it.
+
 ## Checklist (Studio, solo)
 - [ ] The room header shows a gold chip pill with **100** when you join.
 - [ ] A small chip tower appears at your seat (on the table in front of a table seat, or next to an audience chair).
 - [ ] Wait 2 minutes: chips go up by 10 (+5 at the table, +5 if you chatted in the last 2 minutes). New chips drop onto the tower.
 - [ ] Clicking the chip pill (or the sparkles button on the left rail) opens the Chip shop.
 - [ ] Nameplates tab: Buy "Gold Nameplate" (200). Your chips go down, a gold nameplate appears above your head, and chat shows "<you> bought the Gold Nameplate".
-- [ ] Auras tab: Buy an aura (needs 500, so earn chips first or test a nameplate only). Particles appear around your avatar.
+- [ ] Auras tab: Buy an aura (needs 500, use the tip above). Particles appear around your avatar.
 - [ ] Reactions tab: Play Confetti (50). Confetti bursts at your avatar. Pressing again within 5 seconds is refused.
 - [ ] Buying with too few chips shows "Not enough chips" and spends nothing.
 - [ ] Wear / take off an owned item switches it on your avatar.
