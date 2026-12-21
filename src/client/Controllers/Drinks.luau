@@ -2,15 +2,17 @@
 -- Chip-shop drinks, drawn by every client:
 --   * HR_Drink on a player = the drink they hold: a giant Draft Soda Pitcher or a huge
 --     bottle of Sparkling Grape Juice, built from parts and welded to the right hand.
---     The right arm bends into a holding pose (Motor6D C0, no animation upload).
---   * Shop_Effect "sip" (click any empty part of the screen while holding one): a big gulp. The arm brings
---     the drink to the mouth, the head tips back, drops fly, the drink level goes down
---     (it follows the 10 minutes left, HR_DrinkUntil) and a happy face pops up.
+--   * Shop_Effect "sip" (click any empty part of the screen while holding one): a chug.
+--     The drink goes up to the mouth, the head tips back and bobs with each swallow,
+--     drops fly, the level drops (HR_DrinkSips of the drink's `sips`) and a face pops up.
 --   * Shop_Effect "drink_toast": the drink goes up high with a clink.
--- The server clears HR_Drink when the 10 minutes run out.
+-- Poses are real animations: KeyframeSequences built here and registered on this client
+-- (KeyframeSequenceProvider), so nothing has to be uploaded. They need an R15 avatar;
+-- R6 avatars just hold the drink. The server clears HR_Drink when the drink is finished.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
 local TweenService = game:GetService("TweenService")
 
 local SessionShop = require(ReplicatedStorage.Shared.Config.SessionShop)
@@ -23,7 +25,6 @@ local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 -- A short built-in chime, pitched up to sound like a glass clink.
 local CLINK = "rbxasset://sounds/electronicpingshort.wav"
-local DURATION = 600
 
 local UPRIGHT = CFrame.Angles(0, 0, math.rad(90)) -- a Cylinder's axis is X; this stands it up
 local GLASS = Color3.fromRGB(220, 228, 240)
@@ -182,122 +183,128 @@ local GRIP = { drink_soda = 0.85, drink_grape = 0.75 }
 -- Drinks are drawn this much larger than built, so they read big from the room camera.
 local SIZE = 1.6
 
----------------------------------------------------------------- arm and head poses
+---------------------------------------------------------------- animations
 
-type Arm = {
-	shoulder: Motor6D,
-	elbow: Motor6D?,
-	neck: Motor6D?,
-	rest: CFrame,
-	elbowRest: CFrame?,
-	neckRest: CFrame?,
-	r6: boolean,
-	tween: { Tween },
-}
+-- A pose of the right arm and head: degrees the upper arm lifts forward, the elbow bends,
+-- the head tips back and the upper body leans back.
+type ArmPose = { lift: number, bend: number, tip: number, lean: number }
 
-local arms: { [Model]: Arm } = {}
-local holding: { [Model]: boolean } = {} -- characters holding a drink
-local busy: { [Model]: boolean } = {} -- mid gulp or toast
+local HOLD: ArmPose = { lift = 35, bend = 75, tip = 0, lean = 0 } -- drink in front of the chest
+local UP: ArmPose = { lift = 95, bend = 150, tip = 32, lean = 10 } -- tipped up at the mouth
+local SWALLOW: ArmPose = { lift = 100, bend = 155, tip = 42, lean = 14 } -- head back further
+local RAISE: ArmPose = { lift = 160, bend = 10, tip = 10, lean = 4 } -- the Toast: held high
+
+local function rad(d: number): CFrame
+	return CFrame.Angles(math.rad(d), 0, 0)
+end
+
+local function addPose(parent: Instance, name: string, cf: CFrame): Instance
+	local p = Instance.new("Pose")
+	p.Name = name
+	p.CFrame = cf
+	p.Weight = 1
+	p.EasingStyle = Enum.PoseEasingStyle.Cubic
+	p.EasingDirection = Enum.PoseEasingDirection.InOut
+	if parent:IsA("Keyframe") then
+		parent:AddPose(p)
+	else
+		(parent :: any):AddSubPose(p)
+	end
+	return p
+end
+
+-- One keyframe of the R15 joints this uses (others are left to the sitting animation).
+local function keyframe(sequence: KeyframeSequence, time: number, pose: ArmPose)
+	local frame = Instance.new("Keyframe")
+	frame.Time = time
+	local root = addPose(frame, "HumanoidRootPart", CFrame.identity)
+	local lower = addPose(root, "LowerTorso", CFrame.identity)
+	local upper = addPose(lower, "UpperTorso", rad(pose.lean))
+	addPose(upper, "Head", rad(pose.tip))
+	local arm = addPose(upper, "RightUpperArm", rad(pose.lift))
+	addPose(arm, "RightLowerArm", rad(pose.bend))
+	frame.Parent = sequence
+end
+
+local function register(frames: { { any } }, loop: boolean, priority: Enum.AnimationPriority): Animation?
+	local sequence = Instance.new("KeyframeSequence")
+	sequence.Loop = loop
+	sequence.Priority = priority
+	for _, f in frames do
+		keyframe(sequence, f[1] :: number, f[2] :: ArmPose)
+	end
+	local ok, id = pcall(function()
+		return KeyframeSequenceProvider:RegisterKeyframeSequence(sequence)
+	end)
+	if not ok then
+		warn(`[HR:Drinks] couldn't build a drink animation: {id}`)
+		return nil
+	end
+	local animation = Instance.new("Animation")
+	animation.AnimationId = id
+	return animation
+end
+
+local ANIM: { [string]: Animation? } = {}
+
+local function buildAnimations()
+	ANIM.hold = register({ { 0, HOLD }, { 1, HOLD } }, true, Enum.AnimationPriority.Action)
+	ANIM.chug = register({
+		{ 0, HOLD },
+		{ 0.3, UP },
+		{ 0.55, SWALLOW },
+		{ 0.8, UP },
+		{ 1.05, SWALLOW },
+		{ 1.3, UP },
+		{ 1.55, SWALLOW },
+		{ 1.8, UP },
+		{ 2.15, HOLD },
+	}, false, Enum.AnimationPriority.Action2)
+	ANIM.toast = register({
+		{ 0, HOLD },
+		{ 0.35, RAISE },
+		{ 1.5, RAISE },
+		{ 1.9, HOLD },
+	}, false, Enum.AnimationPriority.Action2)
+end
+
+-- Loaded tracks per character.
+local tracks: { [Model]: { [string]: AnimationTrack } } = {}
+local busy: { [Model]: boolean } = {} -- mid chug or toast
 -- Where the drink sits in the hand (hand space), kept so it can be rebuilt as it empties.
 local gripOffset: { [Model]: CFrame } = {}
 
-local function motor(parent: Instance?, name: string): Motor6D?
-	local m = parent and parent:FindFirstChild(name)
-	return if m and m:IsA("Motor6D") then m else nil
-end
-
-local function armOf(character: Model): Arm?
-	local existing = arms[character]
-	if existing then
-		return existing
+local function trackOf(character: Model, name: string): AnimationTrack?
+	local set = tracks[character]
+	if set and set[name] then
+		return set[name]
 	end
-	local shoulder = motor(character:FindFirstChild("RightUpperArm"), "RightShoulder")
-	local arm: Arm? = nil
-	if shoulder then
-		local elbow = motor(character:FindFirstChild("RightLowerArm"), "RightElbow")
-		local neck = motor(character:FindFirstChild("Head"), "Neck")
-		arm = {
-			shoulder = shoulder,
-			elbow = elbow,
-			neck = neck,
-			rest = shoulder.C0,
-			elbowRest = elbow and elbow.C0,
-			neckRest = neck and neck.C0,
-			r6 = false,
-			tween = {},
-		}
-	else
-		local torso = character:FindFirstChild("Torso") -- R6
-		local joint = motor(torso, "Right Shoulder")
-		if joint then
-			local neck = motor(torso, "Neck")
-			arm = {
-				shoulder = joint,
-				neck = neck,
-				rest = joint.C0,
-				neckRest = neck and neck.C0,
-				r6 = true,
-				tween = {},
-			}
-		end
+	local animation = ANIM[name]
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+	if not (animation and animator and character:FindFirstChild("RightUpperArm")) then
+		return nil -- R6, or the animation couldn't be built
 	end
-	if arm then
-		arms[character] = arm
+	local ok, track = pcall(function()
+		return animator:LoadAnimation(animation)
+	end)
+	if not ok then
+		return nil
+	end
+	if not set then
+		set = {}
+		tracks[character] = set
 		character.AncestryChanged:Connect(function()
 			if not character.Parent then
-				arms[character] = nil
-				holding[character] = nil
+				tracks[character] = nil
 				busy[character] = nil
 				gripOffset[character] = nil
 			end
 		end)
 	end
-	return arm
+	set[name] = track
+	return track
 end
-
--- Raise the upper arm forward by `lift` degrees, bend the elbow by `bend` and tip the
--- head back by `tip`.
-local function pose(
-	arm: Arm,
-	lift: number,
-	bend: number,
-	tip: number,
-	seconds: number,
-	style: Enum.EasingStyle?
-)
-	for _, t in arm.tween do
-		t:Cancel()
-	end
-	table.clear(arm.tween)
-	local info = TweenInfo.new(seconds, style or Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-	local function go(joint: Motor6D, goal: CFrame)
-		if seconds <= 0 then
-			joint.C0 = goal
-		else
-			local t = TweenService:Create(joint, info, { C0 = goal })
-			table.insert(arm.tween, t)
-			t:Play()
-		end
-	end
-	if arm.r6 then
-		go(arm.shoulder, arm.rest * CFrame.Angles(0, 0, math.rad(lift + bend * 0.5)))
-		if arm.neck and arm.neckRest then
-			go(arm.neck, arm.neckRest * CFrame.Angles(math.rad(-tip), 0, 0))
-		end
-	else
-		go(arm.shoulder, arm.rest * CFrame.Angles(math.rad(lift), 0, 0))
-		if arm.elbow and arm.elbowRest then
-			go(arm.elbow, arm.elbowRest * CFrame.Angles(math.rad(bend), 0, 0))
-		end
-		if arm.neck and arm.neckRest then
-			go(arm.neck, arm.neckRest * CFrame.Angles(math.rad(tip), 0, 0))
-		end
-	end
-end
-
-local HOLD = { lift = 30, bend = 65, tip = 0 } -- drink in front of the chest
-local GULP = { lift = 75, bend = 140, tip = 28 } -- drink tipped up at the mouth
-local RAISE = { lift = 150, bend = 10, tip = 8 } -- the Toast: drink held high
 
 ---------------------------------------------------------------- holding the drink
 
@@ -306,12 +313,12 @@ local function handOf(character: Model): BasePart?
 	return if hand and hand:IsA("BasePart") then hand else nil
 end
 
-local function levelOf(player: Player): number
-	local untilTime = player:GetAttribute(SessionShop.DRINK_UNTIL)
-	if type(untilTime) ~= "number" then
+local function levelOf(player: Player, item): number
+	local left = player:GetAttribute(SessionShop.SIPS_ATTRIBUTE)
+	if type(left) ~= "number" then
 		return 1
 	end
-	return math.clamp((untilTime - workspace:GetServerTimeNow()) / DURATION, 0.1, 1)
+	return math.clamp(left / (item.sips or 1), 0.08, 1)
 end
 
 local function build(player: Player, character: Model, item, hand: BasePart, offset: CFrame)
@@ -323,7 +330,7 @@ local function build(player: Player, character: Model, item, hand: BasePart, off
 	model.Name = DRINK_NAME
 	model:SetAttribute("ItemId", item.id)
 	local base = hand.CFrame * offset
-	local mouth = BUILDERS[item.id](model, base, item, levelOf(player))
+	local mouth = BUILDERS[item.id](model, base, item, levelOf(player, item))
 	model.PrimaryPart = mouth
 	-- Scale the whole drink up around its base.
 	for _, p in model:GetChildren() do
@@ -350,11 +357,10 @@ local function removeDrink(character: Model)
 		old:Destroy()
 	end
 	gripOffset[character] = nil
-	if holding[character] then
-		holding[character] = nil
-		local arm = armOf(character)
-		if arm then
-			pose(arm, 0, 0, 0, 0.4)
+	local set = tracks[character]
+	if set then
+		for _, track in set do
+			track:Stop(0.3)
 		end
 	end
 end
@@ -374,17 +380,18 @@ local function apply(player: Player)
 		return
 	end
 	local hand = handOf(character)
-	local arm = armOf(character)
 	local rootPart = character:FindFirstChild("HumanoidRootPart")
 	if not (hand and rootPart) then
 		return
 	end
-	-- Bend the arm first, then stand the drink upright in the hand where it now is.
-	if arm then
-		pose(arm, HOLD.lift, HOLD.bend, HOLD.tip, 0)
-		holding[character] = true
+	-- Into the holding pose first, then stand the drink upright in the hand where it is.
+	local hold = trackOf(character, "hold")
+	if hold then
+		hold:Play(0)
+		task.wait(0.2)
+	else
+		task.wait()
 	end
-	task.wait() -- let the joints move the hand
 	if player:GetAttribute(SessionShop.ATTRIBUTE.drink) ~= item.id or not hand.Parent then
 		return
 	end
@@ -410,11 +417,11 @@ local function track(player: Player)
 	end
 end
 
----------------------------------------------------------------- gulps and the Toast
+---------------------------------------------------------------- chugs and the Toast
 
 local function popFace(head: BasePart, text: string)
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(52, 52)
+	gui.Size = UDim2.fromOffset(56, 56)
 	gui.LightInfluence = 0
 	gui.MaxDistance = 90
 	gui.StudsOffsetWorldSpace = Vector3.new(1.2, 1.6, 0)
@@ -445,7 +452,7 @@ local function splashAt(part: BasePart, color: Color3, count: number)
 	e.Speed = NumberRange.new(2, 4)
 	e.SpreadAngle = Vector2.new(60, 60)
 	e.Acceleration = Vector3.new(0, -18, 0)
-	e.Size = NumberSequence.new(0.12, 0.25)
+	e.Size = NumberSequence.new(0.14, 0.3)
 	e.Transparency = NumberSequence.new(0.1, 1)
 	e.Parent = part
 	e:Emit(count)
@@ -454,49 +461,42 @@ local function splashAt(part: BasePart, color: Color3, count: number)
 	end)
 end
 
-local function settle(character: Model, arm: Arm)
-	busy[character] = nil
-	if character.Parent then
-		if holding[character] then
-			pose(arm, HOLD.lift, HOLD.bend, HOLD.tip, 0.5)
-		else
-			pose(arm, 0, 0, 0, 0.5)
-		end
-	end
-end
-
-local function gulp(player: Player)
+local function chug(player: Player)
 	local character = player.Character
-	local arm = character and armOf(character)
-	if not (character and arm) or busy[character] or not holding[character] then
+	if not character or busy[character] or not character:FindFirstChild(DRINK_NAME) then
 		return
 	end
-	busy[character] = true
 	local item = SessionShop.get(player:GetAttribute(SessionShop.ATTRIBUTE.drink))
+	local anim = trackOf(character, "chug")
+	busy[character] = true
+	if anim then
+		anim:Play(0.1)
+	end
 	local liquid = if item then Color3.fromHex(item.colors[1]) else Color3.new(1, 1, 1)
-	pose(arm, GULP.lift, GULP.bend, GULP.tip, 0.4, Enum.EasingStyle.Back)
-	-- Three big swallows while it's up.
-	for i = 0, 2 do
-		task.delay(0.45 + i * 0.35, function()
+	-- A splash on each swallow.
+	for _, t in { 0.55, 1.05, 1.55 } do
+		task.delay(t, function()
 			local head = character:FindFirstChild("Head")
 			if head and head:IsA("BasePart") then
-				splashAt(head, liquid, 6)
+				splashAt(head, liquid, 8)
 			end
 		end)
 	end
-	task.delay(1.5, function()
+	task.delay(2.2, function()
+		busy[character] = nil
 		local head = character:FindFirstChild("Head")
+		local left = player:GetAttribute(SessionShop.SIPS_ATTRIBUTE)
 		if head and head:IsA("BasePart") then
-			popFace(
-				head,
-				if item and item.id == "drink_soda" and math.random() < 0.35 then "💨" else "😋"
-			)
+			local face = if left == 0
+				then "🥴"
+				elseif item and item.id == "drink_soda" and math.random() < 0.35 then "💨"
+				else "😋"
+			popFace(head, face)
 		end
-		settle(character, arm)
 		-- The level has dropped: rebuild the drink in the hand.
 		local hand = handOf(character)
 		local offset = gripOffset[character]
-		if item and BUILDERS[item.id] and hand and offset and holding[character] then
+		if item and BUILDERS[item.id] and hand and offset and character:FindFirstChild(DRINK_NAME) then
 			build(player, character, item, hand, offset)
 		end
 	end)
@@ -504,14 +504,16 @@ end
 
 local function toast(player: Player)
 	local character = player.Character
-	local arm = character and armOf(character)
-	if not (character and arm) or busy[character] then
+	if not character or busy[character] then
 		return
 	end
 	busy[character] = true
-	pose(arm, RAISE.lift, RAISE.bend, RAISE.tip, 0.45, Enum.EasingStyle.Back)
-	task.delay(1.85, function()
-		settle(character, arm)
+	local anim = trackOf(character, "toast")
+	if anim then
+		anim:Play(0.1)
+	end
+	task.delay(1.9, function()
+		busy[character] = nil
 	end)
 	-- Clink and a sparkle at the drink, once it is up.
 	task.delay(0.4, function()
@@ -550,6 +552,7 @@ local function toast(player: Player)
 end
 
 function Drinks.start()
+	buildAnimations()
 	for _, player in Players:GetPlayers() do
 		track(player)
 	end
@@ -560,7 +563,7 @@ function Drinks.start()
 			return
 		end
 		if itemId == "sip" then
-			gulp(player)
+			chug(player)
 		elseif itemId == "drink_toast" then
 			toast(player)
 		end

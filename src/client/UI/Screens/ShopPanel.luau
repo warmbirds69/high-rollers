@@ -39,8 +39,6 @@ local list: Frame? = nil
 local busy = false
 local confirmKeep: string? = nil
 local render: () -> ()
--- Drink timers shown in the open panel: label -> server time the drink runs out.
-local timers: { [TextLabel]: number } = {}
 
 local function roomFolder(): Instance?
 	return ReplicatedStorage:FindFirstChild("HR_Room")
@@ -53,11 +51,6 @@ local function takenBy(item): string?
 	local folder = roomFolder()
 	local name = folder and folder:GetAttribute(`Taken_{item.id}`)
 	return if type(name) == "string" then name else nil
-end
-
-local function timeLeft(untilTime: number): string
-	local left = math.max(0, math.floor(untilTime - workspace:GetServerTimeNow()))
-	return string.format("%d:%02d left", left // 60, left % 60)
 end
 
 local function balance(): number
@@ -256,12 +249,14 @@ local function row(item, order: number, owned, kept, worn): Frame
 			if kept then Chip.new({ text = "Kept", tone = "gold", layoutOrder = 3 }).Instance else nil,
 		},
 	})
-	local untilTime = Players.LocalPlayer:GetAttribute(SessionShop.DRINK_UNTIL)
-	if item.kind == "timed" and owned and type(untilTime) == "number" then
-		local label =
-			Style.text("Meta", timeLeft(untilTime), { LayoutOrder = 4, TextColor3 = Theme.Color.GoldSoft })
+	local sipsLeft = Players.LocalPlayer:GetAttribute(SessionShop.SIPS_ATTRIBUTE)
+	if item.kind == "sips" and owned and type(sipsLeft) == "number" then
+		local label = Style.text(
+			"Meta",
+			`{sipsLeft} chugs left`,
+			{ LayoutOrder = 4, TextColor3 = Theme.Color.GoldSoft }
+		)
 		label.Parent = tags
-		timers[label] = untilTime
 	end
 
 	return Create("Frame", {
@@ -322,7 +317,6 @@ render = function()
 			child:Destroy()
 		end
 	end
-	table.clear(timers)
 	local selected = tabs:getSelected()
 	local tab = SessionShop.TABS[1]
 	for _, t in SessionShop.TABS do
@@ -379,7 +373,7 @@ local function getPanel(): Panel.Panel
 	panel = p
 	local player = Players.LocalPlayer
 	local watched =
-		{ "HR_Chips", "HR_ShopOwned", "HR_Keepsakes", SessionShop.DRINK_UNTIL, SessionShop.USES_ATTRIBUTE }
+		{ "HR_Chips", "HR_ShopOwned", "HR_Keepsakes", SessionShop.SIPS_ATTRIBUTE, SessionShop.USES_ATTRIBUTE }
 	for _, attribute in SessionShop.ATTRIBUTE do
 		table.insert(watched, attribute)
 	end
@@ -400,17 +394,6 @@ local function getPanel(): Panel.Panel
 			end
 		end)
 	end
-	-- Drink countdowns, once a second.
-	task.spawn(function()
-		while true do
-			task.wait(1)
-			for label, untilTime in timers do
-				if label.Parent then
-					label.Text = timeLeft(untilTime)
-				end
-			end
-		end
-	end)
 	return p
 end
 

@@ -1,7 +1,8 @@
 --!strict
 -- The chip shop in every room (Milestone 9). Prices are in Table Chips.
 --   session  lasts until you leave the room server
---   timed    lasts `seconds`, then can be bought again
+--   sips     a drink with `sips` gulps in it; it's gone when you finish it, then can be
+--            bought again
 --   uses     a pack of `uses` plays (reactions, the Toast), fired from the left rail;
 --            `cooldown` seconds between plays. Unused plays reset when you leave.
 -- keepsakePrice: the item can also be bought as a Keepsake, saved to your profile and
@@ -12,7 +13,7 @@
 -- Colours are hex strings so this file loads in unit tests.
 
 export type Category = string -- "seat" | "drink" | "nameplate" | "aura" | "entrance" | "reaction"
-export type Kind = string -- "session" | "timed" | "uses"
+export type Kind = string -- "session" | "sips" | "uses"
 
 export type Item = {
 	id: string,
@@ -22,7 +23,7 @@ export type Item = {
 	tier: string, -- "Common" | "Rare" | "Exclusive" | "Legendary"
 	price: number,
 	kind: Kind,
-	seconds: number?,
+	sips: number?,
 	cooldown: number?,
 	uses: number?,
 	icon: string?, -- rail icon for "uses" items
@@ -84,27 +85,27 @@ local items: { Item } = {
 		colors = { GOLD_SOFT, PURPLE },
 	},
 
-	-- Drinks: huge, held in your hand for 10 minutes; press Drink on the left to gulp.
+	-- Drinks: huge, held in your hand; click an empty part of the screen to chug.
 	{
 		id = "drink_soda",
 		category = "drink",
 		name = "Draft Soda Pitcher",
-		description = "A giant pitcher of draft soda with a foamy head. Gulp it down for 10 minutes.",
+		description = "A giant pitcher of draft soda with a foamy head. 8 big chugs.",
 		tier = "Rare",
 		price = 250,
-		kind = "timed",
-		seconds = 600,
+		kind = "sips",
+		sips = 8,
 		colors = { "#6B3A1E", "#F4E6C8" },
 	},
 	{
 		id = "drink_grape",
 		category = "drink",
 		name = "Sparkling Grape Juice",
-		description = "A huge bottle of fizzing sparkling grape juice. Lasts 10 minutes.",
+		description = "A huge bottle of fizzing sparkling grape juice. 16 big chugs.",
 		tier = "Exclusive",
 		price = 600,
-		kind = "timed",
-		seconds = 600,
+		kind = "sips",
+		sips = 16,
 		colors = { "#7B2FBF", GOLD },
 	},
 	{
@@ -285,8 +286,8 @@ SessionShop.ATTRIBUTE = table.freeze({
 	entrance = "HR_Entrance",
 } :: { [string]: string })
 
--- Player attribute with the server time (workspace:GetServerTimeNow) a drink runs out.
-SessionShop.DRINK_UNTIL = "HR_DrinkUntil"
+-- Player attribute with the chugs left in the drink in your hand.
+SessionShop.SIPS_ATTRIBUTE = "HR_DrinkSips"
 
 local byId: { [string]: Item } = {}
 for _, item in items do
@@ -319,7 +320,7 @@ export type Refusal = "Unknown" | "NotKeepsake" | "Owned" | "TooPoor" | "Cooldow
 -- `hasNeed` = the player has the item's `needs` category (for example a drink).
 export type RoomState = { taken: boolean?, hasNeed: boolean? }
 
--- Whether a purchase may go ahead. owned: session (or active timed) or keepsake
+-- Whether a purchase may go ahead. owned: session (or an unfinished drink) or keepsake
 -- ownership of the item; lastUsed: os.clock() of the last one-off use (nil = never).
 function SessionShop.check(
 	item: Item?,
@@ -352,7 +353,7 @@ function SessionShop.check(
 		end
 		return true, nil, price
 	end
-	-- Session items once per visit; a timed item (drink) again only after it runs out.
+	-- Session items once per visit; a drink again only after you finish it.
 	-- Packs of plays ("uses") can be bought again any time.
 	if item.kind ~= "uses" and (ownedSession or ownedKeepsake) then
 		return false, "Owned", nil

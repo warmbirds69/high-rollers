@@ -1,10 +1,10 @@
 --!strict
 -- The Table Chips shop in this room (Config/SessionShop). Every rule is checked here:
 -- the price against the chip balance (ChipService), owning an item once, cooldowns,
--- one-per-room items, drink timers.
+-- one-per-room items, drink chugs.
 --   * Session items are owned until the player leaves (this server's memory only).
---   * Timed items (drinks) run for `seconds`, then can be bought again. One drink at a
---     time: a new drink replaces the one in your hand.
+--   * Drinks hold `sips` chugs (Shop_Sip); finished, they can be bought again. One drink
+--     at a time: a new drink replaces the one in your hand.
 --   * Unique items (Royal Throne): one owner per room; the owner's name is published on
 --     ReplicatedStorage.HR_Room as attribute "Taken_<itemId>".
 --   * Keepsakes are saved to the profile (CosmeticsService) and worn in every server.
@@ -30,7 +30,7 @@ local SessionShopService = {}
 
 type Result = { ok: boolean, message: string? }
 
--- true = owned for the session; a number = timed, owned until that os.clock().
+-- true = owned for the session (a drink: until it is finished).
 local owned: { [Player]: { [string]: boolean | number } } = {}
 local lastUsed: { [Player]: { [string]: number } } = {}
 local usesLeft: { [Player]: { [string]: number } } = {}
@@ -119,21 +119,26 @@ local function playEntrance(player: Player)
 	end
 end
 
--- A drink runs out: take the glass away unless a newer one replaced it.
-local function scheduleExpiry(player: Player, item: SessionShop.Item, untilClock: number)
-	task.delay(untilClock - os.clock() + 0.1, function()
-		local set = owned[player]
-		if not set or set[item.id] ~= untilClock then
-			return
+-- One drink at a time; its chugs left (also attribute HR_DrinkSips).
+local drinkSips: { [Player]: number } = {}
+
+local function finishDrink(player: Player)
+	local set = owned[player]
+	local id = player:GetAttribute(SessionShop.ATTRIBUTE.drink)
+	if set then
+		for itemId in set do
+			local other = SessionShop.get(itemId)
+			if other and other.kind == "sips" then
+				set[itemId] = nil
+			end
 		end
-		set[item.id] = nil
-		local attribute = SessionShop.ATTRIBUTE[item.category]
-		if attribute and player:GetAttribute(attribute) == item.id then
-			player:SetAttribute(attribute, nil)
-			player:SetAttribute(SessionShop.DRINK_UNTIL, nil)
-		end
-		publishOwned(player)
-	end)
+	end
+	drinkSips[player] = nil
+	player:SetAttribute(SessionShop.SIPS_ATTRIBUTE, nil)
+	if id ~= nil then
+		player:SetAttribute(SessionShop.ATTRIBUTE.drink, nil)
+	end
+	publishOwned(player)
 end
 
 local function buy(player: Player, request: { itemId: string, keepsake: boolean }): Result
@@ -190,18 +195,12 @@ local function buy(player: Player, request: { itemId: string, keepsake: boolean 
 		end
 	elseif item.kind == "session" then
 		set[item.id] = true
-	elseif item.kind == "timed" then
-		-- One drink at a time: the new glass replaces the old one.
-		for id in set do
-			local other = SessionShop.get(id)
-			if other and other.category == item.category and other.kind == "timed" then
-				set[id] = nil
-			end
-		end
-		local untilClock = now + (item.seconds or 0)
-		set[item.id] = untilClock
-		player:SetAttribute(SessionShop.DRINK_UNTIL, workspace:GetServerTimeNow() + (item.seconds or 0))
-		scheduleExpiry(player, item, untilClock)
+	elseif item.kind == "sips" then
+		-- One drink at a time: the new one replaces the old one.
+		finishDrink(player)
+		set[item.id] = true
+		drinkSips[player] = item.sips or 1
+		player:SetAttribute(SessionShop.SIPS_ATTRIBUTE, drinkSips[player])
 	end
 	publishOwned(player)
 	if item.unique then
@@ -255,9 +254,6 @@ local function equip(player: Player, request: { category: string, itemId: string
 	end
 	if request.itemId == "" then
 		player:SetAttribute(attribute, nil)
-		if request.category == "drink" then
-			player:SetAttribute(SessionShop.DRINK_UNTIL, nil)
-		end
 		CosmeticsService.setWornKeepsake(player, request.category, "")
 		return { ok = true }
 	end
@@ -267,16 +263,6 @@ local function equip(player: Player, request: { category: string, itemId: string
 	end
 	if not ownsSession(player, item.id) and not CosmeticsService.ownsKeepsake(player, item.id) then
 		return { ok = false, message = "Buy it first." }
-	end
-	if item.kind == "timed" then
-		local set = owned[player]
-		local untilClock = set and set[item.id]
-		if type(untilClock) == "number" then
-			player:SetAttribute(
-				SessionShop.DRINK_UNTIL,
-				workspace:GetServerTimeNow() + math.max(0, untilClock - os.clock())
-			)
-		end
 	end
 	wear(player, item)
 	return { ok = true }
@@ -306,18 +292,37 @@ function SessionShopService.init()
 	NetServer.handle("Shop_Buy", buy)
 	NetServer.handle("Shop_Equip", equip)
 	NetServer.handle("Shop_Use", use)
-	-- A gulp of your drink: free, a short cooldown, only while holding one.
+	-- A chug of your drink: a short cooldown, only while holding one. The last chug
+	-- finishes the drink (after its animation).
 	local lastSip: { [Player]: number } = {}
 	NetServer.on("Shop_Sip", function(player: Player)
 		local now = os.clock()
-		if player:GetAttribute(SessionShop.ATTRIBUTE.drink) == nil or now - (lastSip[player] or 0) < 2.5 then
+		local left = drinkSips[player]
+		if
+			player:GetAttribute(SessionShop.ATTRIBUTE.drink) == nil
+			or not left
+			or left <= 0
+			or now - (lastSip[player] or 0) < 2.6
+		then
 			return
 		end
 		lastSip[player] = now
+		left -= 1
+		drinkSips[player] = left
+		player:SetAttribute(SessionShop.SIPS_ATTRIBUTE, left)
 		NetServer.fireAll("Shop_Effect", player.UserId, "sip")
+		if left <= 0 then
+			task.delay(2.4, function()
+				if drinkSips[player] == 0 then
+					finishDrink(player)
+					NetServer.fireAll("Shop_Announce", `{player.DisplayName} finished their drink`)
+				end
+			end)
+		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		lastSip[player] = nil
+		drinkSips[player] = nil
 	end)
 	local function onJoin(player: Player)
 		owned[player] = {}

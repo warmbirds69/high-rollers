@@ -120,10 +120,11 @@ return function()
 			H.equal(keep, "NotKeepsake", "legendary is session only")
 		end)
 
-		H.test("drinks: timed, again once finished; the Toast needs a drink", function()
+		H.test("drinks: a number of chugs, again once finished; the Toast needs a drink", function()
 			local coupe = SessionShop.get("drink_soda")
 			local toast = SessionShop.get("drink_toast")
-			H.equal(coupe.seconds, 600, "10 minutes")
+			H.equal(coupe.sips, 8, "8 chugs")
+			H.equal((SessionShop.get("drink_grape") :: any).sips > coupe.sips, true, "the pricier drink has more")
 			local _, active = SessionShop.check(coupe, false, 999, true, false, nil, 0)
 			H.equal(active, "Owned", "still drinking")
 			H.equal((SessionShop.check(coupe, false, 999, false, false, nil, 0)), true, "after it runs out")
@@ -153,9 +154,9 @@ return function()
 					inTab = inTab or table.find(tab.categories, item.category) ~= nil
 				end
 				H.equal(inTab, true, `{item.id} is on a shop tab`)
-				if item.kind == "timed" then
-					H.equal((item.seconds or 0) > 0, true, `{item.id} duration`)
-					H.equal(item.keepsakePrice, nil, `{item.id} timed items are never kept`)
+				if item.kind == "sips" then
+					H.equal((item.sips or 0) > 0, true, `{item.id} chugs`)
+					H.equal(item.keepsakePrice, nil, `{item.id} drinks are never kept`)
 				end
 				if item.unique then
 					H.equal(item.keepsakePrice, nil, `{item.id} one-per-room items are never kept`)

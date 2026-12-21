@@ -104,3 +104,11 @@ If the clink/chime makes no sound or prints a sound warning in Output, tell me a
 - [ ] Drinks: **Draft Soda Pitcher** (250) is a big glass pitcher with brown soda and a foamy head; **Sparkling Grape Juice** (600) is a huge dark bottle with glowing purple fizzing juice and a gold top. Both are big, held out in front of you facing the room.
 - [ ] With a drink, click or tap any empty part of the screen (not a button, not a player): the arm brings the drink to the mouth, the head tips back, drops fly out, then a 😋 (or a 💨 after soda) pops up. The drink level goes down over the 10 minutes.
 - [ ] Toast still raises the drink high with a clink.
+
+## Chugging (update, replaces the drink notes above)
+- [ ] Drinks are now a number of chugs: Draft Soda Pitcher 8, Sparkling Grape Juice 16 (the pricier one has more). The shop row shows "n chugs left".
+- [ ] Holding a drink: your arm holds it up in front of your chest.
+- [ ] Click any empty spot: you chug it. The drink goes up to your mouth, your head tips back and bobs three times with splashes, then 😋 (or 💨 after soda).
+- [ ] The level in the glass drops after each chug. On the last chug you get 🥴, the drink disappears and chat says you finished it. You can buy another.
+- [ ] Toast: the drink goes up high with a clink.
+- [ ] These animations are built in code on each screen. They need an R15 avatar (R6 just holds the drink). Please also check them once in the live game.
