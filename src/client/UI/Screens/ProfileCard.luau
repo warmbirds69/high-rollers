@@ -24,6 +24,7 @@ local Button = require(script.Parent.Parent.Components.Button)
 local Chip = require(script.Parent.Parent.Components.Chip)
 local IconButton = require(script.Parent.Parent.Components.IconButton)
 local Skeleton = require(script.Parent.Parent.Components.Skeleton)
+local Slider = require(script.Parent.Parent.Components.Slider)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local VoiceController = require(script.Parent.Parent.Parent.Controllers.VoiceController)
 local SeatPicker = require(script.Parent.SeatPicker)
@@ -278,24 +279,41 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 	local openPicker: () -> ()
 	local voiceRow: Frame? = nil
 	if target and not isMe and VoiceController.canMuteLocally(userId) then
-		local muteForMe =
-			Button.new({ text = "", variant = "secondary", icon = "volume-2", width = UDim.new(1, 0) })
-		local function label()
-			muteForMe:setText(
-				if VoiceController.isLocallyMuted(userId) then "Unmute for me" else "Mute for me"
-			)
+		-- How loud they sound to you (like the reference's volume slider).
+		local percent = Style.text("Meta", "", {
+			LayoutOrder = 3,
+			AutomaticSize = Enum.AutomaticSize.None,
+			Size = UDim2.fromOffset(44, 24),
+			TextXAlignment = Enum.TextXAlignment.Right,
+		})
+		local speaker = Style.icon("volume-2", 20, Theme.Color.TextMuted, { LayoutOrder = 1 })
+		local slider =
+			Slider.new({ value = VoiceController.volume(userId), width = UDim.new(1, -82), layoutOrder = 2 })
+		local function label(v: number)
+			percent.Text = `{math.floor(v * 100 + 0.5)}%`
+			speaker.ImageColor3 = if v <= 0 then Theme.Color.DangerSoft else Theme.Color.TextMuted
 		end
-		label()
-		muteForMe.Activated:Connect(function()
-			VoiceController.setLocallyMuted(userId, not VoiceController.isLocallyMuted(userId))
-			label()
+		label(slider:get())
+		slider.Changed:Connect(function(v)
+			VoiceController.setVolume(userId, v)
+			label(v)
 		end)
 		voiceRow = Create("Frame", {
 			Name = "Voice",
 			BackgroundTransparency = 1,
-			Size = UDim2.fromOffset(WIDTH - 32, Theme.Size.ControlHeight),
+			Size = UDim2.fromOffset(WIDTH - 32, 28),
 			LayoutOrder = 5,
-			Children = { muteForMe.Instance },
+			Children = {
+				Style.list(
+					Enum.FillDirection.Horizontal,
+					10,
+					Enum.HorizontalAlignment.Left,
+					Enum.VerticalAlignment.Center
+				),
+				speaker,
+				slider.Instance,
+				percent,
+			},
 		})
 	end
 
@@ -492,9 +510,18 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		local size = card.AbsoluteSize
 		local bounds = container.AbsoluteSize
 		local from = Layers.positionIn(container, anchor)
-		local x = from.X - size.X - GAP * s -- left of the anchor (chat is on the right)
-		if x < GAP then
-			x = from.X + anchor.AbsoluteSize.X + GAP * s
+		local x
+		if anchor.Name == "ProfilePoint" then
+			-- Clicked in the room: beside the player, like the reference.
+			x = from.X
+			if x + size.X > bounds.X - GAP then
+				x = from.X - size.X - 48 * s
+			end
+		else
+			x = from.X - size.X - GAP * s -- left of the anchor (chat is on the right)
+			if x < GAP then
+				x = from.X + anchor.AbsoluteSize.X + GAP * s
+			end
 		end
 		local y = from.Y
 		x = math.clamp(x, GAP, math.max(GAP, bounds.X - size.X - GAP))
@@ -528,6 +555,23 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			notice.Visible = true
 		end
 	end)
+end
+
+-- Opens the card at a screen point (clicking a player in the 3D room).
+local pointAnchor: Frame? = nil
+function ProfileCard.openAt(userId: number, screen: Vector2)
+	local anchor = pointAnchor
+	if not anchor or not anchor.Parent then
+		anchor = Create("Frame", {
+			Name = "ProfilePoint",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(1, 1),
+			Parent = Layers.get().Panels,
+		})
+		pointAnchor = anchor
+	end
+	(anchor :: Frame).Position = UDim2.fromOffset(screen.X + 24, screen.Y - 40)
+	ProfileCard.open(userId, anchor :: Frame)
 end
 
 -- Makes `object` open the card for userId when clicked or tapped.

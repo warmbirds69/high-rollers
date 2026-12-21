@@ -51,7 +51,11 @@ type Entry = {
 }
 
 local entries: { [number]: Entry } = {}
-local locallyMuted: { [number]: boolean } = {}
+-- Per-player listening volume on this client (0..1, default 1). 0 = muted for me.
+local volumes: { [number]: number } = {}
+local function volumeOf(userId: number): number
+	return volumes[userId] or 1
+end
 local mixFolder: Folder? = nil
 local output: AudioDeviceOutput? = nil
 local mixing = false
@@ -138,7 +142,7 @@ local function track(player: Player, input: AudioDeviceInput)
 		if mixing and player ~= Players.LocalPlayer then
 			local f = Instance.new("AudioFader")
 			f.Name = `Fader_{player.UserId}`
-			f.Volume = if locallyMuted[player.UserId] then 0 else 1
+			f.Volume = volumeOf(player.UserId)
 			f.Parent = parent
 			table.insert(instances, f)
 			table.insert(instances, wire(input, f, parent))
@@ -205,7 +209,6 @@ end
 -- With Roblox's default voice, each character carries an AudioEmitter. A flat
 -- distance curve makes everyone in the room equally loud wherever the camera is;
 -- a zero curve is "Mute for me". Both are set on this client only.
-local FLAT = { [0] = 1, [2000] = 1 }
 local SILENT = { [0] = 0, [2000] = 0 }
 
 local function applyEmitters(player: Player)
@@ -216,7 +219,8 @@ local function applyEmitters(player: Player)
 	for _, item in character:GetDescendants() do
 		if item:IsA("AudioEmitter") then
 			pcall(function()
-				item:SetDistanceAttenuation(if locallyMuted[player.UserId] then SILENT else FLAT)
+				local v = volumeOf(player.UserId)
+				item:SetDistanceAttenuation(if v <= 0 then SILENT else { [0] = v, [2000] = v })
 			end)
 		end
 	end
@@ -286,24 +290,37 @@ function VoiceController.canMuteLocally(userId: number): boolean
 end
 
 function VoiceController.isLocallyMuted(userId: number): boolean
-	return locallyMuted[userId] == true
+	return volumeOf(userId) <= 0
 end
 
-function VoiceController.setLocallyMuted(userId: number, muted: boolean)
-	if muted then
-		locallyMuted[userId] = true
+function VoiceController.volume(userId: number): number
+	return volumeOf(userId)
+end
+
+-- How loud this player sounds to you (0..1). Only changes your own game.
+function VoiceController.setVolume(userId: number, volume: number)
+	local v = math.clamp(volume, 0, 1)
+	local wasMuted = volumeOf(userId) <= 0
+	if v == 1 then
+		volumes[userId] = nil
 	else
-		locallyMuted[userId] = nil
+		volumes[userId] = v
 	end
 	local entry = entries[userId]
 	if entry and entry.fader then
-		entry.fader.Volume = if muted then 0 else 1
+		entry.fader.Volume = v
 	end
 	local player = Players:GetPlayerByUserId(userId)
 	if player then
 		applyEmitters(player)
 	end
-	VoiceController.MuteChanged:Fire(userId)
+	if wasMuted ~= (v <= 0) then
+		VoiceController.MuteChanged:Fire(userId)
+	end
+end
+
+function VoiceController.setLocallyMuted(userId: number, muted: boolean)
+	VoiceController.setVolume(userId, if muted then 0 else 1)
 end
 
 ---------------------------------------------------------------- start
