@@ -7,6 +7,11 @@
         "$path": "src/shared"
       }
     },
+    "ReplicatedFirst": {
+      "LoadingScreen": {
+        "$path": "src/first/LoadingScreen.client.luau"
+      }
+    },
     "ServerScriptService": {
       "Common": {
         "$path": "src/server/common"
