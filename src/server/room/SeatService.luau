@@ -18,7 +18,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local Seating = require(ReplicatedStorage.Shared.Room.Seating)
-local RateLimiter = require(ReplicatedStorage.Shared.Util.RateLimiter)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local RoomMap = require(script.Parent.RoomMap)
 local RoomStateService = require(script.Parent.RoomStateService)
@@ -26,14 +25,10 @@ local RoomStateService = require(script.Parent.RoomStateService)
 local SeatService = {}
 
 local RESEAT_DELAY = 0.3
-local CLICK_DISTANCE = 250
 
 local state: Seating.State
 local map: RoomMap.Map
 local moving: { [Player]: boolean } = {}
--- Seat taps arrive through ClickDetectors, not Net, so they get their own limit.
-local clickLimiter = RateLimiter.new(3, 1)
-local detectors: { [Seat]: ClickDetector } = {}
 
 local function seatFor(spot: Seating.Spot): Seat
 	return if spot.kind == "table" then map.tableSeats[spot.index] else map.audienceSpots[spot.index]
@@ -45,11 +40,6 @@ local function setOwner(spot: Seating.Spot?, userId: number)
 	end
 	local seat = seatFor(spot)
 	seat:SetAttribute("HR_OccupantUserId", userId)
-	local detector = detectors[seat]
-	if detector then
-		-- Only free seats show the tap cursor.
-		detector.MaxActivationDistance = if userId == 0 then CLICK_DISTANCE else 0
-	end
 end
 
 local function publish(player: Player)
@@ -149,25 +139,30 @@ local function move(player: Player, kind: Seating.Kind, index: number?)
 	sitPlayer(player)
 end
 
-local REFUSED_AUDIENCE = {
+local REFUSED_TEXT = {
 	Full = "The audience is full right now.",
+	Taken = "Someone is already in that seat.",
+	HostOnly = "That seat is the host's.",
+	Invalid = "That seat isn't available.",
 }
 
--- Host tool: move a player from the table to any free audience spot.
-function SeatService.moveToAudience(player: Player): (boolean, string?)
+-- Host tool: move another player to a table seat (index) or the audience.
+-- The host seat stays the host's.
+function SeatService.hostMove(player: Player, kind: Seating.Kind, index: number?): (boolean, string?)
 	local current = Seating.spotOf(state, player.UserId)
-	if current and current.kind == "audience" then
-		return false, "They're already in the audience."
+	if current and current.kind == kind and (index == nil or current.index == index) then
+		return false,
+			if kind == "audience" then "They're already in the audience." else "They're already in that seat."
 	end
 	local oldSpot = if current then { kind = current.kind, index = current.index } else nil
-	local spot, reason = Seating.request(state, player.UserId, "audience", nil, false)
+	local spot, reason = Seating.request(state, player.UserId, kind, index, false)
 	if not spot then
-		return false, REFUSED_AUDIENCE[reason or ""] or "Couldn't move them right now."
+		return false, REFUSED_TEXT[reason or ""] or "Couldn't move them right now."
 	end
 	setOwner(oldSpot, 0)
 	setOwner(spot, player.UserId)
 	publish(player)
-	sitPlayer(player)
+	task.spawn(sitPlayer, player)
 	return true, nil
 end
 
@@ -237,24 +232,16 @@ function SeatService.init()
 	map = RoomMap.load(env)
 	state = Seating.new(env.tableSeats, env.audienceSpots, env.hostSeat)
 
-	local function prepare(seat: Seat, kind: Seating.Kind, index: number)
+	-- Seats are chosen in the Players panel's seat picker, never by clicking chairs.
+	local function prepare(seat: Seat)
 		seat:SetAttribute("HR_OccupantUserId", 0)
-		local detector = Instance.new("ClickDetector")
-		detector.MaxActivationDistance = CLICK_DISTANCE
-		detector.Parent = seat
-		detectors[seat] = detector
-		detector.MouseClick:Connect(function(player)
-			if clickLimiter:check(player) then
-				move(player, kind, index)
-			end
-		end)
 		watchSeat(seat)
 	end
-	for index, seat in map.tableSeats do
-		prepare(seat, "table", index)
+	for _, seat in map.tableSeats do
+		prepare(seat)
 	end
-	for index, seat in map.audienceSpots do
-		prepare(seat, "audience", index)
+	for _, seat in map.audienceSpots do
+		prepare(seat)
 	end
 
 	NetServer.on("Seat_Request", function(player: Player, request: { kind: Seating.Kind, index: number? })
@@ -272,7 +259,6 @@ function SeatService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		setOwner(Seating.release(state, player.UserId), 0)
 		moving[player] = nil
-		clickLimiter:forget(player)
 	end)
 end
 

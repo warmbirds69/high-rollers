@@ -54,6 +54,7 @@ local locallyMuted: { [number]: boolean } = {}
 local mixFolder: Folder? = nil
 local output: AudioDeviceOutput? = nil
 local mixing = false
+local watchCharacter: (player: Player) -> ()
 
 local function defaultVoiceOn(): boolean
 	local ok, value = pcall(function()
@@ -167,9 +168,54 @@ local function watchPlayer(player: Player)
 	for _, child in player:GetChildren() do
 		check(child)
 	end
+	if not mixing then
+		watchCharacter(player)
+	end
 	player:GetAttributeChangedSignal("HR_VoiceMuted"):Connect(function()
 		VoiceController.MuteChanged:Fire(player.UserId)
 	end)
+end
+
+---------------------------------------------------------------- default voice: flat volume + mute for me
+-- With Roblox's default voice, each character carries an AudioEmitter. A flat
+-- distance curve makes everyone in the room equally loud wherever the camera is;
+-- a zero curve is "Mute for me". Both are set on this client only.
+local FLAT = { [0] = 1, [2000] = 1 }
+local SILENT = { [0] = 0, [2000] = 0 }
+
+local function applyEmitters(player: Player)
+	local character = player.Character
+	if not character or player == Players.LocalPlayer then
+		return
+	end
+	for _, item in character:GetDescendants() do
+		if item:IsA("AudioEmitter") then
+			pcall(function()
+				item:SetDistanceAttenuation(if locallyMuted[player.UserId] then SILENT else FLAT)
+			end)
+		end
+	end
+end
+
+local function hasEmitter(player: Player): boolean
+	local character = player.Character
+	return character ~= nil and character:FindFirstChildWhichIsA("AudioEmitter", true) ~= nil
+end
+
+watchCharacter = function(player: Player)
+	local function onCharacter(character: Model)
+		character.DescendantAdded:Connect(function(item)
+			if item:IsA("AudioEmitter") then
+				task.defer(applyEmitters, player)
+				VoiceController.MuteChanged:Fire(player.UserId)
+			end
+		end)
+		applyEmitters(player)
+	end
+	player.CharacterAdded:Connect(onCharacter)
+	if player.Character then
+		onCharacter(player.Character)
+	end
 end
 
 ---------------------------------------------------------------- queries
@@ -204,10 +250,14 @@ function VoiceController.isMuted(userId: number): boolean
 	return ok and muted == true
 end
 
--- "Mute for me" is only possible with the room mix (default voice off).
+-- "Mute for me": through the room mix, or the character's voice emitter.
 function VoiceController.canMuteLocally(userId: number): boolean
 	local entry = entries[userId]
-	return entry ~= nil and entry.fader ~= nil
+	if entry and entry.fader then
+		return true
+	end
+	local player = Players:GetPlayerByUserId(userId)
+	return player ~= nil and player ~= Players.LocalPlayer and hasEmitter(player)
 end
 
 function VoiceController.isLocallyMuted(userId: number): boolean
@@ -223,6 +273,10 @@ function VoiceController.setLocallyMuted(userId: number, muted: boolean)
 	local entry = entries[userId]
 	if entry and entry.fader then
 		entry.fader.Volume = if muted then 0 else 1
+	end
+	local player = Players:GetPlayerByUserId(userId)
+	if player then
+		applyEmitters(player)
 	end
 	VoiceController.MuteChanged:Fire(userId)
 end

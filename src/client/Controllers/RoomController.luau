@@ -1,26 +1,22 @@
 --!strict
 -- Runs only in a room server (ReplicatedStorage.HR_Room exists). Players never walk:
 --   * movement and jumping are switched off (the server also locks the Humanoid)
---   * the camera is fixed on the room view from the map's Markers/RoomCamera
+--   * the camera shows the room view, cutting to whoever talks (RoomCamera)
 --   * the room header (top) and the seat row (bottom) are shown
 -- In the Lounge this controller does nothing.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Places = require(ReplicatedStorage.Shared.Config.Places)
 local Environments = require(ReplicatedStorage.Shared.Config.Environments)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local RoomHeader = require(script.Parent.Parent.UI.Screens.RoomHeader)
 local SeatRow = require(script.Parent.Parent.UI.Screens.SeatRow)
+local RoomCamera = require(script.Parent.RoomCamera)
+local RoomContext = require(script.Parent.RoomContext)
 
 local RoomController = {}
-
--- The room view keeps at least this much width in view on narrow screens.
-local MIN_HORIZONTAL_FOV = 78
-local BASE_FOV = 50
-local MAX_FOV = 80
 
 local function findRoomFolder(): Instance?
 	local folder = ReplicatedStorage:FindFirstChild("HR_Room")
@@ -58,27 +54,6 @@ local function disableControls()
 	end
 end
 
-local function fieldOfView(camera: Camera): number
-	local size = camera.ViewportSize
-	local aspect = if size.Y > 0 then size.X / size.Y else 16 / 9
-	local needed = 2 * math.deg(math.atan(math.tan(math.rad(MIN_HORIZONTAL_FOV / 2)) / aspect))
-	return math.clamp(needed, BASE_FOV, MAX_FOV)
-end
-
-local function lockCamera(marker: BasePart)
-	RunService:BindToRenderStep("HR_RoomCamera", Enum.RenderPriority.Camera.Value + 1, function()
-		local camera = workspace.CurrentCamera
-		if not camera then
-			return
-		end
-		if camera.CameraType ~= Enum.CameraType.Scriptable then
-			camera.CameraType = Enum.CameraType.Scriptable
-		end
-		camera.CFrame = marker.CFrame
-		camera.FieldOfView = fieldOfView(camera)
-	end)
-end
-
 function RoomController.start()
 	task.spawn(function()
 		local folder = findRoomFolder()
@@ -91,7 +66,7 @@ function RoomController.start()
 
 		local map = workspace:WaitForChild(env.mapName)
 		local marker = map:WaitForChild("Markers"):WaitForChild("RoomCamera") :: BasePart
-		lockCamera(marker)
+		RoomCamera.start(marker)
 		disableControls()
 
 		local tableFolder = map:WaitForChild("TableSeats")
@@ -105,6 +80,12 @@ function RoomController.start()
 			audienceSpots[i] = audienceFolder:WaitForChild(`Spot_{i}`) :: BasePart
 		end
 
+		RoomContext.set({
+			folder = folder,
+			tableSeats = tableSeats,
+			audienceSpots = audienceSpots,
+			hostSeat = env.hostSeat,
+		})
 		RoomHeader.new({
 			folder = folder,
 			fallbackName = env.displayName,

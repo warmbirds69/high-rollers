@@ -9,7 +9,6 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
-local Seating = require(ReplicatedStorage.Shared.Room.Seating)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
@@ -19,6 +18,7 @@ local Avatar = require(script.Parent.Parent.Components.Avatar)
 local Tooltip = require(script.Parent.Parent.Components.Tooltip)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local ProfileCard = require(script.Parent.ProfileCard)
+local SeatPicker = require(script.Parent.SeatPicker)
 local VoiceController = require(script.Parent.Parent.Parent.Controllers.VoiceController)
 
 export type Options = {
@@ -35,8 +35,6 @@ local REFUSED_TEXT = {
 	Full = "No free seats right now.",
 	Invalid = "That seat isn't available.",
 }
-
-local PENDING_TIMEOUT = 4
 
 local RoomHeader = {}
 
@@ -109,11 +107,9 @@ function RoomHeader.new(options: Options)
 		LayoutOrder = 3,
 	})
 
-	local toTable =
-		Button.new({ text = "Take a table seat", variant = "primary", icon = "armchair", layoutOrder = 4 })
-	Tooltip.attach(toTable.Instance, "Or tap any free chair")
-	local toAudience =
-		Button.new({ text = "Back to audience", variant = "secondary", icon = "users", layoutOrder = 5 })
+	local changeSeat =
+		Button.new({ text = "Change seat", variant = "secondary", icon = "armchair", layoutOrder = 4 })
+	Tooltip.attach(changeSeat.Instance, "Pick a table seat or watch from the audience")
 	local leave = Button.new({ text = "Leave", variant = "danger", icon = "door-open", layoutOrder = 6 })
 	Tooltip.attach(leave.Instance, "Back to the Lounge")
 
@@ -139,8 +135,7 @@ function RoomHeader.new(options: Options)
 			hostAvatar.Instance,
 			info,
 			divider,
-			toTable.Instance,
-			toAudience.Instance,
+			changeSeat.Instance,
 			leave.Instance,
 		},
 		Parent = Layers.get().Main,
@@ -160,8 +155,6 @@ function RoomHeader.new(options: Options)
 		end
 	end)
 	VoiceController.MuteChanged:Connect(paintHost)
-	local pending = false
-	local pendingToken = 0
 	local leaving = false
 
 	local function count(list: { BasePart }): number
@@ -173,18 +166,6 @@ function RoomHeader.new(options: Options)
 			end
 		end
 		return n
-	end
-
-	local function tableOpenForMe(): boolean
-		local isHost = attr(folder, "HostUserId", 0) == player.UserId
-		for index, seat in options.tableSeats do
-			local owner = seat:GetAttribute("HR_OccupantUserId")
-			local free = not (type(owner) == "number" and owner ~= 0)
-			if free and (index ~= options.hostSeat or isHost) then
-				return true
-			end
-		end
-		return false
 	end
 
 	local function refresh()
@@ -220,39 +201,11 @@ function RoomHeader.new(options: Options)
 		table.insert(parts, `{count(options.tableSeats)}/{#options.tableSeats} seated`)
 		table.insert(parts, `{count(options.audienceSpots)}/{#options.audienceSpots} watching`)
 		meta.Text = table.concat(parts, "  ·  ")
-
-		local spot = Seating.decode(tostring(player:GetAttribute("HR_Spot") or ""))
-		local atTable = spot ~= nil and spot.kind == "table"
-		toTable.Instance.Visible = not atTable
-		toAudience.Instance.Visible = atTable
-		toTable:setDisabled(not tableOpenForMe() and not pending)
-		toAudience:setDisabled(count(options.audienceSpots) >= #options.audienceSpots and not pending)
-		toTable:setLoading(pending and not atTable)
-		toAudience:setLoading(pending and atTable)
 	end
 
-	local function request(kind: Seating.Kind)
-		if pending then
-			return
-		end
-		pending = true
-		pendingToken += 1
-		local token = pendingToken
-		refresh()
-		NetClient.fire("Seat_Request", { kind = kind })
-		task.delay(PENDING_TIMEOUT, function()
-			if pending and token == pendingToken then
-				pending = false
-				refresh()
-			end
-		end)
-	end
-
-	toTable.Activated:Connect(function()
-		request("table")
-	end)
-	toAudience.Activated:Connect(function()
-		request("audience")
+	changeSeat.Activated:Connect(function()
+		SeatPicker.backTo = nil
+		SeatPicker.open(player.UserId)
 	end)
 	leave.Activated:Connect(function()
 		if leaving then
@@ -267,13 +220,8 @@ function RoomHeader.new(options: Options)
 		leave:setLoading(false)
 	end)
 
-	player:GetAttributeChangedSignal("HR_Spot"):Connect(function()
-		pending = false
-		refresh()
-	end)
+	player:GetAttributeChangedSignal("HR_Spot"):Connect(refresh)
 	NetClient.on("Seat_Refused", function(reason: string)
-		pending = false
-		refresh()
 		Toast.show(REFUSED_TEXT[reason] or "You can't move there right now.", "error", 3)
 	end)
 	for _, list in { options.tableSeats, options.audienceSpots } do

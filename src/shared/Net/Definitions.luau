@@ -149,6 +149,9 @@ local Definitions: { [string]: Definition } = {
 			Validate.struct({
 				action = Validate.oneOf(HostActions.ALL :: { any }),
 				userId = Validate.number({ min = 1, integer = true }),
+				seat = Validate.optional(
+					Validate.number({ min = 1, max = Limits.Room.TableSeats, integer = true })
+				),
 			}),
 		},
 		rate = { capacity = 6, refillPerSecond = 1 },

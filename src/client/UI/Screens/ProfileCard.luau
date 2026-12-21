@@ -26,6 +26,8 @@ local IconButton = require(script.Parent.Parent.Components.IconButton)
 local Skeleton = require(script.Parent.Parent.Components.Skeleton)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local VoiceController = require(script.Parent.Parent.Parent.Controllers.VoiceController)
+local SeatPicker = require(script.Parent.SeatPicker)
+local PanelHost = require(script.Parent.PanelHost)
 
 local ProfileCard = {}
 
@@ -273,6 +275,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 	end
 
 	---------------------------------------------------------------- voice: mute for me
+	local openPicker: () -> ()
 	local voiceRow: Frame? = nil
 	if target and not isMe and VoiceController.canMuteLocally(userId) then
 		local muteForMe =
@@ -293,6 +296,31 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			Size = UDim2.fromOffset(WIDTH - 32, Theme.Size.ControlHeight),
 			LayoutOrder = 5,
 			Children = { muteForMe.Instance },
+		})
+	end
+
+	-- Seat picker (yourself, or the host moving someone). Back returns to an open panel.
+	openPicker = function()
+		SeatPicker.backTo = PanelHost.current()
+		ProfileCard.close()
+		SeatPicker.open(userId)
+	end
+
+	local selfSeat: Frame? = nil
+	if isMe and ReplicatedStorage:FindFirstChild("HR_Room") then
+		local change = Button.new({
+			text = "Change seat",
+			variant = "secondary",
+			icon = "armchair",
+			width = UDim.new(1, 0),
+		})
+		change.Activated:Connect(openPicker)
+		selfSeat = Create("Frame", {
+			Name = "ChangeSeat",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(WIDTH - 32, Theme.Size.ControlHeight),
+			LayoutOrder = 5,
+			Children = { change.Instance },
 		})
 	end
 
@@ -353,9 +381,9 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		local voice =
 			Button.new({ text = "", variant = "secondary", icon = "mic-off", layoutOrder = 2, width = half })
 		local audience = Button.new({
-			text = "To audience",
+			text = "Change seat",
 			variant = "secondary",
-			icon = "users",
+			icon = "armchair",
 			layoutOrder = 3,
 			width = half,
 		})
@@ -376,8 +404,6 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			voice:setText(
 				if target:GetAttribute("HR_VoiceMuted") == true then "Unmute voice" else "Mute voice"
 			)
-			local spot = target:GetAttribute("HR_Spot")
-			audience:setDisabled(not (type(spot) == "string" and string.sub(spot, 1, 6) == "table:"))
 			remove:setText(if confirming then "Tap to confirm" else "Remove")
 		end
 		refresh()
@@ -395,7 +421,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			run(if target:GetAttribute("HR_VoiceMuted") == true then "voiceUnmute" else "voiceMute")
 		end)
 		audience.Activated:Connect(function()
-			run("toAudience")
+			openPicker()
 		end)
 		remove.Activated:Connect(function()
 			if not confirming then
@@ -452,6 +478,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			notice,
 			actions,
 			voiceRow,
+			selfSeat,
 			hostTools,
 			reportHint,
 		},

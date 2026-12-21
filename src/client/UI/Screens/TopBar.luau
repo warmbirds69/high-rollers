@@ -24,6 +24,8 @@ export type TopBar = {
 	MenuActivated: Signal.Signal<>, -- settings
 	ServersActivated: Signal.Signal<>,
 	ChatActivated: Signal.Signal<>,
+	PlayersActivated: Signal.Signal<>,
+	setPlayersOpen: (self: TopBar, open: boolean) -> (),
 	setMenuOpen: (self: TopBar, open: boolean) -> (),
 	setServersOpen: (self: TopBar, open: boolean) -> (),
 	setChatOpen: (self: TopBar, open: boolean) -> (),
@@ -133,8 +135,11 @@ function TopBar.new(): TopBar
 	local chat = roundIcon("message-circle", "Chat", "Show or hide chat")
 
 	local countLabel = Style.text("BodyStrong", "0", { Name = "Count", LayoutOrder = 2 })
-	local players: Frame = Create("Frame", {
+	local players: TextButton = Create("TextButton", {
 		Name = "Players",
+		Text = "",
+		AutoButtonColor = false,
+		BackgroundColor3 = Theme.Color.Purple,
 		BackgroundTransparency = 1,
 		Size = UDim2.fromOffset(0, PILL_HEIGHT - 4),
 		AutomaticSize = Enum.AutomaticSize.X,
@@ -149,9 +154,14 @@ function TopBar.new(): TopBar
 			Style.icon("users", 20, Theme.Color.Text, { LayoutOrder = 1 }),
 			countLabel,
 			Style.spacer(12, 1, 3),
+			Style.corner(Theme.Radius.Pill),
 		},
 	})
-	Tooltip.attach(players, "Players in this server")
+	Tooltip.attach(players, "Players and seats")
+	local playersActivated = Signal.new() :: Signal.Signal<>
+	players.Activated:Connect(function()
+		playersActivated:Fire()
+	end)
 	local function updateCount()
 		countLabel.Text = tostring(#Players:GetPlayers())
 	end
@@ -211,6 +221,7 @@ function TopBar.new(): TopBar
 		MenuActivated = menuActivated,
 		ServersActivated = serversActivated,
 		ChatActivated = chatActivated,
+		PlayersActivated = playersActivated,
 	} :: TopBar
 
 	function self:setMenuOpen(open: boolean)
@@ -219,6 +230,10 @@ function TopBar.new(): TopBar
 
 	function self:setServersOpen(open: boolean)
 		setServersOpen(open)
+	end
+
+	function self:setPlayersOpen(open: boolean)
+		players.BackgroundTransparency = if open then 0 else 1
 	end
 
 	function self:setChatOpen(open: boolean)

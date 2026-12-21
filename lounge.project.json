@@ -30,7 +30,7 @@
     "VoiceChatService": {
       "$className": "VoiceChatService",
       "$properties": {
-        "EnableDefaultVoice": false,
+        "EnableDefaultVoice": true,
         "UseAudioApi": "Enabled"
       }
     }

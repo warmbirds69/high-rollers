@@ -4,13 +4,21 @@
 
 local HostActions = {}
 
-export type Action = "chatMute" | "chatUnmute" | "voiceMute" | "voiceUnmute" | "toAudience" | "remove"
+export type Action =
+	"chatMute"
+	| "chatUnmute"
+	| "voiceMute"
+	| "voiceUnmute"
+	| "moveSeat"
+	| "toAudience"
+	| "remove"
 
 HostActions.ALL = table.freeze({
 	"chatMute",
 	"chatUnmute",
 	"voiceMute",
 	"voiceUnmute",
+	"moveSeat", -- needs a table seat number
 	"toAudience",
 	"remove",
 } :: { Action })
@@ -21,6 +29,7 @@ HostActions.NOTICE = table.freeze({
 	chatUnmute = "The host unmuted you in chat.",
 	voiceMute = "The host muted your voice in this room.",
 	voiceUnmute = "The host unmuted your voice.",
+	moveSeat = "The host moved you to another seat.",
 	toAudience = "The host moved you to the audience.",
 	remove = "The host removed you from the room.",
 } :: { [Action]: string })

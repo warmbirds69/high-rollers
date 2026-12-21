@@ -21,6 +21,7 @@ local LeftRail = require(script.Parent.Parent.UI.Screens.LeftRail)
 local SettingsPanel = require(script.Parent.Parent.UI.Screens.SettingsPanel)
 local ChatPanel = require(script.Parent.Parent.UI.Screens.ChatPanel)
 local BrowserPanels = require(script.Parent.Parent.UI.Screens.BrowserPanels)
+local PlayersPanel = require(script.Parent.Parent.UI.Screens.PlayersPanel)
 
 local UIController = {}
 
@@ -118,6 +119,15 @@ function UIController.start()
 	end)
 	PanelHost.Changed:Connect(function(panel)
 		topBar:setServersOpen(panel ~= nil and (panel == browser.games or panel == browser.rooms))
+	end)
+
+	-- Players panel (players count in the top bar): seated, audience, seat picker.
+	local playersPanel = PlayersPanel.new()
+	topBar.PlayersActivated:Connect(function()
+		PanelHost.toggle(playersPanel)
+	end)
+	PanelHost.Changed:Connect(function(panel)
+		topBar:setPlayersOpen(panel == playersPanel)
 	end)
 
 	NetClient.on("Teleport_Failed", function(message: string)

@@ -52,7 +52,10 @@ end
 
 type Result = { ok: boolean, message: string? }
 
-local function act(player: Player, request: { action: HostActions.Action, userId: number }): Result
+local function act(
+	player: Player,
+	request: { action: HostActions.Action, userId: number, seat: number? }
+): Result
 	local target = Players:GetPlayerByUserId(request.userId)
 	local allowed, reason =
 		HostActions.check(player.UserId, RoomStateService.hostUserId(), request.userId, target ~= nil)
@@ -72,8 +75,16 @@ local function act(player: Player, request: { action: HostActions.Action, userId
 		applyChatToAll(target.UserId)
 	elseif action == "voiceMute" or action == "voiceUnmute" then
 		VoiceService.setMutedByHost(target, action == "voiceMute")
-	elseif action == "toAudience" then
-		local moved, message = SeatService.moveToAudience(target)
+	elseif action == "toAudience" or action == "moveSeat" then
+		if action == "moveSeat" and not request.seat then
+			return { ok = false, message = "Pick a seat first." }
+		end
+		local moved: boolean, message: string?
+		if action == "moveSeat" then
+			moved, message = SeatService.hostMove(target, "table", request.seat)
+		else
+			moved, message = SeatService.hostMove(target, "audience", nil)
+		end
 		if not moved then
 			return { ok = false, message = message }
 		end
