@@ -52,3 +52,35 @@ Switch back to **Client** to keep playing. This only works in Studio's server vi
 ## Rules kept
 Chips are never bet, staked or used to join anything. They can't be bought with Robux,
 sent to other players or turned into Credits. Every item is a fixed price with no random rewards.
+
+---
+
+# Testing Milestone 9b: seats, drinks, entrances
+
+New tabs in the Chip shop: **Seats**, **Drinks**, **Entrances**. The chat column is also
+open as soon as you join (the chat button still hides it).
+
+Sync the Room (PowerShell, one line), then Rojo > Connect and Play:
+```
+cd $HOME\Documents\high-rollers; git pull; rojo serve room.project.json --port 34873
+```
+Use the Studio tip above to give yourself 5,000 chips first.
+
+## Checklist (Studio, solo)
+- [ ] Chat is open the moment you join.
+- [ ] Seats: buy **Velvet Chair** (250). Your chair turns purple velvet with gold studs. Leave table / Join table: the new chair follows you to your new seat, and the old seat looks normal again.
+- [ ] Wear the **VIP Lounge Seat** (700) and **Gold Throne** (1,500) in turn; each replaces the last.
+- [ ] **Royal Throne** (3,000): towering throne with a crown and a spotlight. It has no Keep button (one per room).
+- [ ] Drinks: buy **Classic Coupe** (100). A glass appears in your right hand and the row shows a countdown ("9:59 left").
+- [ ] Buy **Crystal Flute**: it replaces the coupe (one drink at a time). Sparkles rise from it.
+- [ ] **Toast** (50) with a drink: your arm raises the glass, a clink plays and sparkles burst. Without a drink it says you need one first.
+- [ ] Entrances: buy **Spotlight Entrance** (600). It plays right away; then Leave table and Join table: a spotlight, gold burst and chime play when you sit.
+- [ ] **Red Carpet Entrance** (1,200): a red carpet with gold edges rolls out behind your table seat, then a camera flash.
+- [ ] Keep a seat or entrance, stop, press Play again: it's still on.
+
+## Needs a second player (live game)
+- [ ] Only one Royal Throne: while one player owns it, the other sees "Taken by <name>". When the owner leaves, it's free again.
+- [ ] Everyone sees each other's chairs, glasses, toasts and entrances.
+- [ ] A drink disappears after 10 minutes and can be bought again.
+
+If the clink/chime makes no sound or prints a sound warning in Output, tell me and I'll swap the sound.

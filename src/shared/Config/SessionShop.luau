@@ -5,9 +5,12 @@
 --   oneoff   plays once (reactions); `cooldown` seconds between uses
 -- keepsakePrice: the item can also be bought as a Keepsake, saved to your profile and
 -- shown in every server (nil = session only). Everything is cosmetic; nothing is random.
+-- unique: one per room server (Legendary); while someone owns it nobody else can buy it.
+-- needs: a worn category the player must have first (the Toast needs a drink).
+-- Drinks are mocktails.
 -- Colours are hex strings so this file loads in unit tests.
 
-export type Category = string -- "nameplate" | "aura" | "reaction"
+export type Category = string -- "seat" | "drink" | "nameplate" | "aura" | "entrance" | "reaction"
 export type Kind = string -- "session" | "timed" | "oneoff"
 
 export type Item = {
@@ -21,6 +24,8 @@ export type Item = {
 	seconds: number?,
 	cooldown: number?,
 	keepsakePrice: number?,
+	unique: boolean?,
+	needs: string?,
 	colors: { string },
 }
 
@@ -30,6 +35,99 @@ local PURPLE = "#7B4FE0"
 local PURPLE_SOFT = "#B08CFF"
 
 local items: { Item } = {
+	-- Seats: your chair (table or audience) becomes something grander.
+	{
+		id = "seat_velvet",
+		category = "seat",
+		name = "Velvet Chair",
+		description = "Your seat becomes a deep purple velvet chair with gold studs.",
+		tier = "Common",
+		price = 250,
+		kind = "session",
+		keepsakePrice = 1250,
+		colors = { "#5A2E9A", GOLD },
+	},
+	{
+		id = "seat_vip",
+		category = "seat",
+		name = "VIP Lounge Seat",
+		description = "A wide black leather wingback with a glowing gold edge.",
+		tier = "Rare",
+		price = 700,
+		kind = "session",
+		keepsakePrice = 3500,
+		colors = { "#18161C", GOLD },
+	},
+	{
+		id = "seat_goldthrone",
+		category = "seat",
+		name = "Gold Throne",
+		description = "A tall gold throne with a purple cushion.",
+		tier = "Exclusive",
+		price = 1500,
+		kind = "session",
+		keepsakePrice = 7500,
+		colors = { GOLD, PURPLE },
+	},
+	{
+		id = "seat_royal",
+		category = "seat",
+		name = "Royal Throne",
+		description = "A towering throne with a crown crest and its own spotlight. Only one per room.",
+		tier = "Legendary",
+		price = 3000,
+		kind = "session",
+		unique = true,
+		colors = { GOLD_SOFT, PURPLE },
+	},
+
+	-- Drinks (mocktails): a glass in your hand for 10 minutes.
+	{
+		id = "drink_coupe",
+		category = "drink",
+		name = "Classic Coupe",
+		description = "A coupe glass with an amber mocktail. Lasts 10 minutes.",
+		tier = "Common",
+		price = 100,
+		kind = "timed",
+		seconds = 600,
+		colors = { "#E0A040" },
+	},
+	{
+		id = "drink_highball",
+		category = "drink",
+		name = "Neon Highball",
+		description = "A tall glass with a glowing purple mocktail. Lasts 10 minutes.",
+		tier = "Common",
+		price = 150,
+		kind = "timed",
+		seconds = 600,
+		colors = { PURPLE_SOFT },
+	},
+	{
+		id = "drink_flute",
+		category = "drink",
+		name = "Crystal Flute",
+		description = "A crystal flute with rising sparkles. Lasts 10 minutes.",
+		tier = "Rare",
+		price = 400,
+		kind = "timed",
+		seconds = 600,
+		colors = { GOLD_SOFT, "#FFFFFF" },
+	},
+	{
+		id = "drink_toast",
+		category = "drink",
+		name = "Toast",
+		description = "Raise your glass to the room, with a clink. Needs a drink in your hand.",
+		tier = "Common",
+		price = 50,
+		kind = "oneoff",
+		cooldown = 8,
+		needs = "drink",
+		colors = { GOLD },
+	},
+
 	-- Nameplates: a glowing name tag above your head.
 	{
 		id = "nameplate_gold",
@@ -100,6 +198,30 @@ local items: { Item } = {
 		colors = { "#FFFFFF", GOLD_SOFT },
 	},
 
+	-- Entrances: play each time you take a table seat.
+	{
+		id = "entrance_spotlight",
+		category = "entrance",
+		name = "Spotlight Entrance",
+		description = "Each time you take a table seat: a spotlight, a gold burst and a chime.",
+		tier = "Rare",
+		price = 600,
+		kind = "session",
+		keepsakePrice = 3000,
+		colors = { GOLD_SOFT },
+	},
+	{
+		id = "entrance_redcarpet",
+		category = "entrance",
+		name = "Red Carpet Entrance",
+		description = "A red carpet rolls out to your table seat and a camera flash goes off.",
+		tier = "Exclusive",
+		price = 1200,
+		kind = "session",
+		keepsakePrice = 6000,
+		colors = { "#B3202E", GOLD },
+	},
+
 	-- Reactions: one-off effects everyone sees.
 	{
 		id = "reaction_confetti",
@@ -140,16 +262,25 @@ local SessionShop = {}
 
 -- Categories in shop order, with the tab label and whether one item is worn at a time.
 SessionShop.CATEGORIES = table.freeze({
+	{ id = "seat", label = "Seats", worn = true },
+	{ id = "drink", label = "Drinks", worn = true },
 	{ id = "nameplate", label = "Nameplates", worn = true },
 	{ id = "aura", label = "Auras", worn = true },
+	{ id = "entrance", label = "Entrances", worn = true },
 	{ id = "reaction", label = "Reactions", worn = false },
 })
 
 -- Player attribute holding the worn item of each worn category ("" = none).
 SessionShop.ATTRIBUTE = table.freeze({
+	seat = "HR_SeatStyle",
+	drink = "HR_Drink",
 	nameplate = "HR_Nameplate",
 	aura = "HR_Aura",
+	entrance = "HR_Entrance",
 } :: { [string]: string })
+
+-- Player attribute with the server time (workspace:GetServerTimeNow) a drink runs out.
+SessionShop.DRINK_UNTIL = "HR_DrinkUntil"
 
 local byId: { [string]: Item } = {}
 for _, item in items do
@@ -176,10 +307,14 @@ function SessionShop.isWorn(category: string): boolean
 	return SessionShop.ATTRIBUTE[category] ~= nil
 end
 
-export type Refusal = "Unknown" | "NotKeepsake" | "Owned" | "TooPoor" | "Cooldown"
+export type Refusal = "Unknown" | "NotKeepsake" | "Owned" | "TooPoor" | "Cooldown" | "Taken" | "Needs"
 
--- Whether a purchase may go ahead. owned: session or keepsake ownership of the item;
--- lastUsed: os.clock() of the last one-off use (nil = never).
+-- What the room knows about a purchase: `taken` = another player owns this unique item;
+-- `hasNeed` = the player has the item's `needs` category (for example a drink).
+export type RoomState = { taken: boolean?, hasNeed: boolean? }
+
+-- Whether a purchase may go ahead. owned: session (or active timed) or keepsake
+-- ownership of the item; lastUsed: os.clock() of the last one-off use (nil = never).
 function SessionShop.check(
 	item: Item?,
 	asKeepsake: boolean,
@@ -187,10 +322,17 @@ function SessionShop.check(
 	ownedSession: boolean,
 	ownedKeepsake: boolean,
 	lastUsed: number?,
-	now: number
+	now: number,
+	room: RoomState?
 ): (boolean, Refusal?, number?)
 	if not item then
 		return false, "Unknown", nil
+	end
+	if item.unique and room and room.taken then
+		return false, "Taken", nil
+	end
+	if item.needs and not (room and room.hasNeed) then
+		return false, "Needs", nil
 	end
 	if asKeepsake then
 		if not item.keepsakePrice then
@@ -206,7 +348,8 @@ function SessionShop.check(
 		end
 		return true, nil, price
 	end
-	if item.kind == "session" and (ownedSession or ownedKeepsake) then
+	-- Session items once per visit; a timed item (drink) again only after it runs out.
+	if item.kind ~= "oneoff" and (ownedSession or ownedKeepsake) then
 		return false, "Owned", nil
 	end
 	if item.kind == "oneoff" and lastUsed and now - lastUsed < (item.cooldown or 0) then
@@ -224,6 +367,8 @@ SessionShop.REFUSAL_TEXT = table.freeze({
 	Owned = "You already own that.",
 	TooPoor = "You don't have enough chips yet.",
 	Cooldown = "Give it a few seconds.",
+	Taken = "Someone in this room already has that. Only one per room.",
+	Needs = "You need a drink in your hand first.",
 } :: { [string]: string })
 
 return table.freeze(SessionShop)

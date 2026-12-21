@@ -78,6 +78,35 @@ return function()
 			H.equal((SessionShop.check(confetti, false, 500, false, false, 10, 16)), true, "after")
 		end)
 
+		H.test("one Royal Throne per room, and it can't be kept", function()
+			local royal = SessionShop.get("seat_royal")
+			local _, taken = SessionShop.check(royal, false, 9999, false, false, nil, 0, { taken = true })
+			H.equal(taken, "Taken", "someone else has it")
+			H.equal(
+				(SessionShop.check(royal, false, 9999, false, false, nil, 0, { taken = false })),
+				true,
+				"free"
+			)
+			local _, keep = SessionShop.check(royal, true, 99999, false, false, nil, 0)
+			H.equal(keep, "NotKeepsake", "legendary is session only")
+		end)
+
+		H.test("drinks: timed, again once finished; the Toast needs a drink", function()
+			local coupe = SessionShop.get("drink_coupe")
+			local toast = SessionShop.get("drink_toast")
+			H.equal(coupe.seconds, 600, "10 minutes")
+			local _, active = SessionShop.check(coupe, false, 999, true, false, nil, 0)
+			H.equal(active, "Owned", "still drinking")
+			H.equal((SessionShop.check(coupe, false, 999, false, false, nil, 0)), true, "after it runs out")
+			local _, needs = SessionShop.check(toast, false, 999, false, false, nil, 0, { hasNeed = false })
+			H.equal(needs, "Needs", "no glass")
+			H.equal(
+				(SessionShop.check(toast, false, 999, false, false, nil, 0, { hasNeed = true })),
+				true,
+				"glass"
+			)
+		end)
+
 		H.test("catalogue is sane", function()
 			for _, item in SessionShop.items do
 				H.equal(item.price > 0, true, `{item.id} price`)
@@ -89,6 +118,13 @@ return function()
 					found = found or c.id == item.category
 				end
 				H.equal(found, true, `{item.id} category`)
+				if item.kind == "timed" then
+					H.equal((item.seconds or 0) > 0, true, `{item.id} duration`)
+					H.equal(item.keepsakePrice, nil, `{item.id} timed items are never kept`)
+				end
+				if item.unique then
+					H.equal(item.keepsakePrice, nil, `{item.id} one-per-room items are never kept`)
+				end
 			end
 		end)
 	end)

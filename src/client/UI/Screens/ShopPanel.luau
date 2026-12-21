@@ -23,7 +23,7 @@ local PanelHost = require(script.Parent.PanelHost)
 
 local ShopPanel = {}
 
-local WIDTH = 580
+local WIDTH = 640
 local ROW_H = 84
 
 local TIER_TONE = {
@@ -39,6 +39,26 @@ local list: Frame? = nil
 local busy = false
 local confirmKeep: string? = nil
 local render: () -> ()
+-- Drink timers shown in the open panel: label -> server time the drink runs out.
+local timers: { [TextLabel]: number } = {}
+
+local function roomFolder(): Instance?
+	return ReplicatedStorage:FindFirstChild("HR_Room")
+end
+
+local function takenBy(item): string?
+	if not item.unique then
+		return nil
+	end
+	local folder = roomFolder()
+	local name = folder and folder:GetAttribute(`Taken_{item.id}`)
+	return if type(name) == "string" then name else nil
+end
+
+local function timeLeft(untilTime: number): string
+	local left = math.max(0, math.floor(untilTime - workspace:GetServerTimeNow()))
+	return string.format("%d:%02d left", left // 60, left % 60)
+end
 
 local function balance(): number
 	local value = Players.LocalPlayer:GetAttribute("HR_Chips")
@@ -93,6 +113,10 @@ local function swatch(item): Frame
 	end
 	local icon = if item.category == "nameplate"
 		then "user"
+		elseif item.id == "seat_royal" then "crown"
+		elseif item.category == "seat" then "armchair"
+		elseif item.category == "drink" then "star"
+		elseif item.category == "entrance" then "door-open"
 		elseif item.category == "aura" then "sparkles"
 		elseif item.id == "reaction_hearts" then "smile"
 		elseif item.id == "reaction_applause" then "hand"
@@ -141,7 +165,12 @@ local function row(item, order: number, owned, kept, worn): Frame
 	local price = ChipRules.format(item.price)
 
 	if item.kind == "oneoff" then
-		actionButton(`Play · {price}`, if have >= item.price then "primary" else "secondary", 1, function()
+		local ready = have >= item.price
+		if item.needs then
+			local attribute = SessionShop.ATTRIBUTE[item.needs]
+			ready = ready and attribute ~= nil and Players.LocalPlayer:GetAttribute(attribute) ~= nil
+		end
+		actionButton(`Play · {price}`, if ready then "primary" else "secondary", 1, function()
 			request("Shop_Buy", { itemId = item.id, keepsake = false })
 		end).Parent =
 			actions
@@ -160,6 +189,9 @@ local function row(item, order: number, owned, kept, worn): Frame
 						actions
 				end
 			end
+		elseif takenBy(item) and not owned then
+			Chip.new({ text = `Taken by {takenBy(item)}`, tone = "neutral", layoutOrder = 2 }).Instance.Parent =
+				actions
 		else
 			actionButton(
 				`Buy · {price}`,
@@ -217,6 +249,13 @@ local function row(item, order: number, owned, kept, worn): Frame
 			if kept then Chip.new({ text = "Kept", tone = "gold", layoutOrder = 3 }).Instance else nil,
 		},
 	})
+	local untilTime = Players.LocalPlayer:GetAttribute(SessionShop.DRINK_UNTIL)
+	if item.kind == "timed" and owned and type(untilTime) == "number" then
+		local label =
+			Style.text("Meta", timeLeft(untilTime), { LayoutOrder = 4, TextColor3 = Theme.Color.GoldSoft })
+		label.Parent = tags
+		timers[label] = untilTime
+	end
 
 	return Create("Frame", {
 		Name = item.id,
@@ -276,6 +315,7 @@ render = function()
 			child:Destroy()
 		end
 	end
+	table.clear(timers)
 	local category = tabs:getSelected()
 	local owned = idSet("HR_ShopOwned")
 	local kept = idSet("HR_Keepsakes")
@@ -312,13 +352,38 @@ local function getPanel(): Panel.Panel
 	})
 	panel = p
 	local player = Players.LocalPlayer
-	for _, attribute in { "HR_Chips", "HR_ShopOwned", "HR_Keepsakes", "HR_Nameplate", "HR_Aura" } do
-		player:GetAttributeChangedSignal(attribute):Connect(function()
-			if PanelHost.current() == p then
-				render()
+	local watched = { "HR_Chips", "HR_ShopOwned", "HR_Keepsakes", SessionShop.DRINK_UNTIL }
+	for _, attribute in SessionShop.ATTRIBUTE do
+		table.insert(watched, attribute)
+	end
+	local function refresh()
+		if PanelHost.current() == p then
+			render()
+		end
+	end
+	for _, attribute in watched do
+		player:GetAttributeChangedSignal(attribute):Connect(refresh)
+	end
+	-- "Taken by" for one-per-room items.
+	local folder = roomFolder()
+	if folder then
+		folder.AttributeChanged:Connect(function(name)
+			if string.sub(name, 1, 6) == "Taken_" then
+				refresh()
 			end
 		end)
 	end
+	-- Drink countdowns, once a second.
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for label, untilTime in timers do
+				if label.Parent then
+					label.Text = timeLeft(untilTime)
+				end
+			end
+		end
+	end)
 	return p
 end
 

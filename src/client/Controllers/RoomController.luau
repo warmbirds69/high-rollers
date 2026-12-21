@@ -18,6 +18,8 @@ local RoomContext = require(script.Parent.RoomContext)
 local HeadBadges = require(script.Parent.Parent.UI.Screens.HeadBadges)
 local ShopPanel = require(script.Parent.Parent.UI.Screens.ShopPanel)
 local ChipStacks = require(script.Parent.ChipStacks)
+local SeatStyles = require(script.Parent.SeatStyles)
+local Entrances = require(script.Parent.Entrances)
 local UIController = require(script.Parent.UIController)
 local Toast = require(script.Parent.Parent.UI.Components.Toast)
 
@@ -96,6 +98,8 @@ function RoomController.start()
 		})
 		HeadBadges.start()
 		ChipStacks.start(map, RoomContext.get())
+		SeatStyles.start(RoomContext.get())
+		Entrances.start(RoomContext.get())
 		-- Only the table talks: tell me when my mic is switched off in the audience.
 		local me = Players.LocalPlayer
 		local wasOff = false

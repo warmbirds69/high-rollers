@@ -94,9 +94,9 @@ function UIController.start()
 		end
 	end)
 
-	-- Chat column (right). Starts hidden on phones, where it would cover the room.
+	-- Chat column (right). Always open when you join (ayds); the chat button hides it.
 	local chat = ChatPanel.new()
-	chat:setVisible(Viewport.Breakpoint:get() ~= "phone")
+	chat:setVisible(true)
 	topBar:setChatOpen(chat:isVisible())
 	chat.VisibilityChanged:Connect(function(visible)
 		topBar:setChatOpen(visible)
