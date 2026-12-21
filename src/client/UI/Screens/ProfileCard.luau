@@ -153,10 +153,26 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		},
 	})
 	-- Career rank and level (from the club XP everyone can see), and Prestige if any.
-	local rankChip = Chip.new({ text = "", tone = "neutral", icon = "star", layoutOrder = 3 })
-	rankChip.Instance.Parent = tags
-	local prestigeChip = Chip.new({ text = "", tone = "gold", icon = "crown", layoutOrder = 4 })
-	prestigeChip.Instance.Parent = tags
+	-- On its own row under Host/You so the card never overflows.
+	local rankRow: Frame = Create("Frame", {
+		Name = "Rank",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(0, 24),
+		AutomaticSize = Enum.AutomaticSize.X,
+		LayoutOrder = 4,
+		Children = {
+			Style.list(
+				Enum.FillDirection.Horizontal,
+				6,
+				Enum.HorizontalAlignment.Left,
+				Enum.VerticalAlignment.Center
+			),
+		},
+	})
+	local rankChip = Chip.new({ text = "", tone = "neutral", icon = "star", layoutOrder = 1 })
+	rankChip.Instance.Parent = rankRow
+	local prestigeChip = Chip.new({ text = "", tone = "gold", icon = "crown", layoutOrder = 2 })
+	prestigeChip.Instance.Parent = rankRow
 	local function showRank()
 		local xp = if target then target:GetAttribute("HR_XP") else nil
 		local prestige = if target then target:GetAttribute("HR_Prestige") else nil
@@ -182,7 +198,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		end)
 	end
 	showRank()
-	tags.Visible = true
+	tags.Visible = isHost or isMe
 
 	-- Equipped title, beside the @name (hidden for "No title").
 	local titleLabel = Style.text("BodyStrong", "", { LayoutOrder = 2, Visible = false })
@@ -196,7 +212,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 	local header: Frame = Create("Frame", {
 		Name = "Header",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(WIDTH - 32, 64),
+		Size = UDim2.fromOffset(WIDTH - 32, 92),
 		LayoutOrder = 1,
 		Children = {
 			Avatar.new({
@@ -240,6 +256,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 						},
 					}),
 					tags,
+					rankRow,
 				},
 			}),
 			closeButton.Instance,

@@ -324,7 +324,7 @@ function SessionShopService.init()
 	local lastToast: { [Player]: number } = {}
 	NetServer.on("Shop_Toast", function(player: Player)
 		local now = os.clock()
-		if player:GetAttribute(SessionShop.ATTRIBUTE.drink) == nil or now - (lastToast[player] or 0) < 3 then
+		if player:GetAttribute(SessionShop.ATTRIBUTE.drink) == nil or now - (lastToast[player] or 0) < 6 then -- one toast per 6 s per player, so spamming Q does nothing
 			return
 		end
 		lastToast[player] = now

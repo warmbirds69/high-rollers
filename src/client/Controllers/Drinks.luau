@@ -25,7 +25,6 @@ local DRINK_NAME = "HR_Glass"
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 -- A short built-in chime, pitched up to sound like a glass clink.
-local CLINK = "rbxasset://sounds/electronicpingshort.wav"
 
 local UPRIGHT = CFrame.Angles(0, 0, math.rad(90)) -- a Cylinder's axis is X; this stands it up
 local GLASS = Color3.fromRGB(220, 228, 240)
@@ -610,7 +609,7 @@ local function toast(player: Player)
 	task.delay(1.9, function()
 		busy[character] = nil
 	end)
-	-- Clink and a sparkle at the drink, once it is up.
+	-- A sparkle at the drink, once it is up.
 	task.delay(0.4, function()
 		local drink = character:FindFirstChild(DRINK_NAME)
 		local top = drink and drink.PrimaryPart
@@ -618,16 +617,7 @@ local function toast(player: Player)
 		if not (at and at:IsA("BasePart")) then
 			return
 		end
-		local sound = Instance.new("Sound")
-		sound.SoundId = CLINK
-		sound.Volume = 0.6
-		sound.PlaybackSpeed = 1.8
-		sound.RollOffMaxDistance = 120
-		sound.Parent = at
-		sound:Play()
-		sound.Ended:Connect(function()
-			sound:Destroy()
-		end)
+		-- No clink sound: it got annoying when toasts were repeated (ayds).
 		local burst = Instance.new("ParticleEmitter")
 		burst.Texture = SPARKLE
 		burst.Rate = 0
