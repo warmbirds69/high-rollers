@@ -11,11 +11,15 @@ local RunService = game:GetService("RunService")
 
 local ChipRules = require(ReplicatedStorage.Shared.Room.ChipRules)
 local Seating = require(ReplicatedStorage.Shared.Room.Seating)
+local ProfileSchema = require(ReplicatedStorage.Shared.Data.ProfileSchema)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
+local ProfileService = require(script.Parent.Parent.Common.ProfileService)
 local RoomStateService = require(script.Parent.RoomStateService)
 local CameraDirector = require(script.Parent.CameraDirector)
 
 local ChipService = {}
+
+local STUDIO_GRANT = "studio test start"
 
 local balances: { [Player]: number } = {}
 local earners: { [Player]: ChipRules.Earner } = {}
@@ -36,6 +40,12 @@ function ChipService.give(player: Player, amount: number, reason: string): numbe
 	balances[player] += amount
 	publish(player)
 	Log.info("Chips", `{player.Name} +{amount} ({reason}) = {balances[player]}`)
+	-- All-time chips on the profile card. The Studio test grant is not counted.
+	if reason ~= STUDIO_GRANT then
+		task.spawn(ProfileService.update, player, function(profile: ProfileSchema.Profile)
+			profile.chipsEarned += amount
+		end)
+	end
 	return balances[player]
 end
 
@@ -59,8 +69,11 @@ local function onJoin(player: Player)
 	balances[player] = 0
 	earners[player] = ChipRules.newEarner(os.clock())
 	-- Studio test sessions start rich so every shop item can be tried. Never in the live game.
-	local start = if RunService:IsStudio() then ChipRules.STUDIO_START else ChipRules.START
-	ChipService.give(player, start, "arrival")
+	if RunService:IsStudio() then
+		ChipService.give(player, ChipRules.STUDIO_START, STUDIO_GRANT)
+	else
+		ChipService.give(player, ChipRules.START, "arrival")
+	end
 end
 
 local function payTimeRewards()

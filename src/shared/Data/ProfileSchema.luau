@@ -37,6 +37,7 @@ export type Profile = {
 	playSeconds: number, -- total time in HIGH ROLLERS
 	roomsCreated: number,
 	roomsVisited: number,
+	chipsEarned: number, -- Table Chips earned in all rooms, ever (never spent down)
 	settings: Settings,
 	cosmetics: Equipped,
 	keepsakes: Keepsakes,
@@ -57,6 +58,7 @@ function ProfileSchema.new(now: number): Profile
 		playSeconds = 0,
 		roomsCreated = 0,
 		roomsVisited = 0,
+		chipsEarned = 0,
 		settings = ProfileSchema.defaultSettings(),
 		cosmetics = { border = "", frame = "", title = "" },
 		keepsakes = { owned = {}, worn = {} },
@@ -174,6 +176,7 @@ function ProfileSchema.migrate(raw: any, now: number): (Profile?, string?)
 		playSeconds = count(data.playSeconds),
 		roomsCreated = count(data.roomsCreated),
 		roomsVisited = count(data.roomsVisited),
+		chipsEarned = count(data.chipsEarned),
 		settings = settings(data.settings),
 		cosmetics = equipped(data.cosmetics),
 		keepsakes = keepsakes(data.keepsakes),
@@ -196,6 +199,7 @@ export type Summary = {
 	visits: number,
 	roomsCreated: number,
 	roomsVisited: number,
+	chipsEarned: number,
 }
 
 function ProfileSchema.summary(profile: Profile): Summary
@@ -205,7 +209,15 @@ function ProfileSchema.summary(profile: Profile): Summary
 		visits = profile.visits,
 		roomsCreated = profile.roomsCreated,
 		roomsVisited = profile.roomsVisited,
+		chipsEarned = profile.chipsEarned,
 	}
+end
+
+-- "1,234,567"
+function ProfileSchema.formatCount(n: number): string
+	local text = tostring(math.floor(n))
+	local out = text:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (out:gsub("^,", ""))
 end
 
 -- "3h 20m", "45m", "under a minute"

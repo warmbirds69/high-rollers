@@ -3,7 +3,14 @@ local Cosmetics = require("../../src/shared/Config/Cosmetics")
 local ProfileSchema = require("../../src/shared/Data/ProfileSchema")
 
 local function stats(overrides)
-	local s = { memberSince = 1_900_000_000, playSeconds = 0, visits = 0, roomsCreated = 0, roomsVisited = 0 }
+	local s = {
+		memberSince = 1_900_000_000,
+		playSeconds = 0,
+		visits = 0,
+		roomsCreated = 0,
+		roomsVisited = 0,
+		chipsEarned = 0,
+	}
 	for k, v in overrides or {} do
 		s[k] = v
 	end
