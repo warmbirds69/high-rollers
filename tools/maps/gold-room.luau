@@ -33,17 +33,17 @@ local function lookAt(pos, target)
 end
 
 local C = {
-	Floor = Color3.fromRGB(22, 20, 25),
-	Wall = Color3.fromRGB(23, 21, 27),
-	WallPanel = Color3.fromRGB(29, 27, 34),
+	Floor = Color3.fromRGB(40, 35, 38),
+	Wall = Color3.fromRGB(38, 33, 36),
+	WallPanel = Color3.fromRGB(52, 40, 38),
 	Ceiling = Color3.fromRGB(14, 13, 16),
 	Gold = Color3.fromRGB(212, 175, 55),
 	GoldSoft = Color3.fromRGB(241, 210, 122),
-	Felt = Color3.fromRGB(42, 27, 77), -- PurpleDeep
+	Felt = Color3.fromRGB(60, 38, 110), -- PurpleDeep
 	FeltLine = Color3.fromRGB(123, 79, 224), -- Purple
-	Leather = Color3.fromRGB(26, 22, 24),
-	Carpet = Color3.fromRGB(30, 20, 44),
-	Velvet = Color3.fromRGB(58, 30, 70),
+	Leather = Color3.fromRGB(44, 34, 32),
+	Carpet = Color3.fromRGB(48, 30, 66),
+	Velvet = Color3.fromRGB(86, 42, 96),
 	HostLeather = Color3.fromRGB(70, 52, 18),
 	Warm = Color3.fromRGB(255, 214, 150),
 }
