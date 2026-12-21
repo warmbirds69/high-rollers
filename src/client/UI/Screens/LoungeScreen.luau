@@ -234,16 +234,21 @@ function LoungeScreen.start(screenPart: BasePart, data: Folder)
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Parent = tickerTrack,
 	})
+	-- One copy of the ticker line: a row of plain labels (gold labels, white text).
+	-- Two copies sit side by side so the scroll can wrap without a gap.
 	local function tickerCopy(order)
-		return label({
-			Text = "",
-			RichText = true,
-			FontFace = F.Heading,
-			TextSize = 36,
-			TextTruncate = Enum.TextTruncate.None,
+		return Create("Frame", {
+			BackgroundTransparency = 1,
 			AutomaticSize = Enum.AutomaticSize.X,
 			Size = UDim2.fromOffset(0, TICKER_H),
 			LayoutOrder = order,
+			Children = {
+				Create("UIListLayout", {
+					FillDirection = Enum.FillDirection.Horizontal,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+			},
 			Parent = tickerTrack,
 		})
 	end
@@ -457,46 +462,54 @@ function LoungeScreen.start(screenPart: BasePart, data: Folder)
 		end
 	end
 
-	local function escape(text: string): string
-		return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+	type Piece = { text: string, color: Color3 }
+
+	local function fillCopy(copy: Frame, pieces: { Piece })
+		clear(copy)
+		for i, piece in pieces do
+			label({
+				Text = piece.text,
+				FontFace = F.Heading,
+				TextSize = 36,
+				TextColor3 = piece.color,
+				TextTruncate = Enum.TextTruncate.None,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromOffset(0, TICKER_H),
+				LayoutOrder = i,
+				Parent = copy,
+			})
+		end
 	end
-	local GOLD = "#" .. Color.Gold:ToHex()
-	local MUTED = "#" .. Color.TextMuted:ToHex()
 
 	local function renderTicker()
-		local parts = {}
+		local pieces: { Piece } = {}
+		local function add(tag: string, text: string)
+			table.insert(pieces, { text = `      {tag}   `, color = Color.Gold })
+			table.insert(pieces, { text = `{text}      `, color = Color.Text })
+			table.insert(pieces, { text = "|", color = Color.TextMuted })
+		end
 		for _, board in Leaderboards.list do
 			local entries = boards[board.id]
 			if entries and entries[1] then
 				local names = {}
 				for i = 1, math.min(3, #entries) do
 					local e = entries[i]
-					table.insert(names, `{i}. {escape(e.name)} {Leaderboards.format(board, e.value)}`)
+					table.insert(names, `{i}. {e.name} {Leaderboards.format(board, e.value)}`)
 				end
-				table.insert(
-					parts,
-					`<font color="{GOLD}">{board.tickerLabel}</font>   {table.concat(names, "   ")}`
-				)
+				add(board.tickerLabel, table.concat(names, "     "))
 			end
 		end
 		for i, entry in rooms do
 			if i > 4 then
 				break
 			end
-			table.insert(
-				parts,
-				`<font color="{GOLD}">LIVE NOW</font>   {escape(entry.name)} hosted by {escape(entry.hostName)}  {entry.players}/{entry.maxPlayers}`
-			)
+			add("LIVE NOW", `{entry.name} hosted by {entry.hostName}  {entry.players}/{entry.maxPlayers}`)
 		end
-		if #parts == 0 then
-			table.insert(
-				parts,
-				`<font color="{GOLD}">WELCOME TO HIGH ROLLERS</font>   Open Servers at the top left to start a room`
-			)
+		if #pieces == 0 then
+			add("WELCOME TO HIGH ROLLERS", "Open Servers at the top left to start a room")
 		end
-		local text = "      " .. table.concat(parts, `      <font color="{MUTED}">|</font>      `) .. "      "
-		copyA.Text = text
-		copyB.Text = text
+		fillCopy(copyA, pieces)
+		fillCopy(copyB, pieces)
 	end
 
 	local function readData()
