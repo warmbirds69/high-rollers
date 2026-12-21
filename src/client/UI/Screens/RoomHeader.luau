@@ -107,8 +107,11 @@ function RoomHeader.new(options: Options)
 		LayoutOrder = 3,
 	})
 
+	local leaveTable =
+		Button.new({ text = "Leave table", variant = "secondary", icon = "users", layoutOrder = 4 })
+	Tooltip.attach(leaveTable.Instance, "Move to the audience")
 	local changeSeat =
-		Button.new({ text = "Change seat", variant = "secondary", icon = "armchair", layoutOrder = 4 })
+		Button.new({ text = "Change seat", variant = "secondary", icon = "armchair", layoutOrder = 5 })
 	Tooltip.attach(changeSeat.Instance, "Pick a table seat or watch from the audience")
 	local leave = Button.new({ text = "Leave", variant = "danger", icon = "door-open", layoutOrder = 6 })
 	Tooltip.attach(leave.Instance, "Back to the Lounge")
@@ -135,6 +138,7 @@ function RoomHeader.new(options: Options)
 			hostAvatar.Instance,
 			info,
 			divider,
+			leaveTable.Instance,
 			changeSeat.Instance,
 			leave.Instance,
 		},
@@ -201,8 +205,14 @@ function RoomHeader.new(options: Options)
 		table.insert(parts, `{count(options.tableSeats)}/{#options.tableSeats} seated`)
 		table.insert(parts, `{count(options.audienceSpots)}/{#options.audienceSpots} watching`)
 		meta.Text = table.concat(parts, "  ·  ")
+
+		local spot = player:GetAttribute("HR_Spot")
+		leaveTable.Instance.Visible = type(spot) == "string" and string.sub(spot, 1, 6) == "table:"
 	end
 
+	leaveTable.Activated:Connect(function()
+		NetClient.fire("Seat_Request", { kind = "audience" })
+	end)
 	changeSeat.Activated:Connect(function()
 		SeatPicker.backTo = nil
 		SeatPicker.open(player.UserId)

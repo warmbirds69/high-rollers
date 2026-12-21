@@ -15,6 +15,7 @@ local RoomHeader = require(script.Parent.Parent.UI.Screens.RoomHeader)
 local SeatRow = require(script.Parent.Parent.UI.Screens.SeatRow)
 local RoomCamera = require(script.Parent.RoomCamera)
 local RoomContext = require(script.Parent.RoomContext)
+local HeadBadges = require(script.Parent.Parent.UI.Screens.HeadBadges)
 
 local RoomController = {}
 
@@ -86,6 +87,7 @@ function RoomController.start()
 			audienceSpots = audienceSpots,
 			hostSeat = env.hostSeat,
 		})
+		HeadBadges.start()
 		RoomHeader.new({
 			folder = folder,
 			fallbackName = env.displayName,

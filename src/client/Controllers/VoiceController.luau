@@ -153,6 +153,7 @@ local function track(player: Player, input: AudioDeviceInput)
 			VoiceController.MuteChanged:Fire(player.UserId)
 			if player == Players.LocalPlayer then
 				-- Only this client knows its own mic state: tell the server so others see it.
+				print(`[HR:Voice] your mic is {if input.Muted then "muted" else "on"}`)
 				NetClient.fire("Voice_MicState", input.Muted == true)
 			end
 		end
