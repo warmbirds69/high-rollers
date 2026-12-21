@@ -128,6 +128,11 @@ function sitPlayer(player: Player)
 end
 
 local function move(player: Player, kind: Seating.Kind, requested: number?)
+	-- Players in a table game stay put until it ends or they forfeit.
+	if player:GetAttribute("HR_InMatch") == true then
+		NetServer.fire("Seat_Refused", player, "InMatch")
+		return
+	end
 	-- Only the host picks a specific seat; everyone else gets the next free one.
 	local index = if RoomStateService.isHost(player) then requested else nil
 	local before = Seating.spotOf(state, player.UserId)
@@ -155,6 +160,9 @@ local REFUSED_TEXT = {
 -- Host tool: move another player to a table seat (index) or the audience.
 -- The host seat stays the host's.
 function SeatService.hostMove(player: Player, kind: Seating.Kind, index: number?): (boolean, string?)
+	if player:GetAttribute("HR_InMatch") == true then
+		return false, "They're in a table game right now."
+	end
 	local current = Seating.spotOf(state, player.UserId)
 	if current and current.kind == kind and (index == nil or current.index == index) then
 		return false,

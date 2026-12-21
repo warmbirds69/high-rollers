@@ -1,11 +1,18 @@
 --!nonstrict
--- Called Bluff controls: one slim bar above the seat row while a match runs.
---   left:   the claim to beat (who, how many of which rank) and whose turn / timer
---   middle: your hand as real cards (only you see it); nothing for spectators
---   right:  on your turn, pick a rank and a count, then Raise; or Call Bluff
--- Everything is a request to the server (Bluff_Act); the server checks every move.
+-- Called Bluff on your screen while a match runs:
+--   * your hand: a big fan of real cards at the bottom. Cards lift when you hover,
+--     sway a little, and you can drag them into any order, or Sort / Shuffle them
+--     (order is only on your screen; the server doesn't care)
+--   * the move panel to the right: count – +, rank J Q K A, Raise, Call Bluff, Forfeit
+--   * the claim banner at the top centre with the turn timer
+--   * the juice: "YOUR TURN" pop, TRUE!/BLUFF! slam with a shake and a count-up of the
+--     matching cards, hot-streak flames, and a confetti burst for a win
+-- Moves are requests to the server (Bluff_Act / Bluff_Forfeit), which checks them.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local CalledBluff = require(ReplicatedStorage.Shared.Games.CalledBluff)
@@ -21,18 +28,40 @@ local BluffHud = {}
 
 BluffHud.BOT_EMOJI = "🤖"
 
-local CENTER_OFFSET = -196 -- same centre line as the seat row (chat column on the right)
-local BAR_H = 112
-local HAND_CARD = 52
+local CENTER_OFFSET = -196 -- the room's centre line (chat column on the right)
+local CARD_W = 92
+local CARD_H = math.floor(CARD_W * 1.4)
+local SPACING = 70 -- between card centres
+local HAND_W = 5 * SPACING + CARD_W + 40
+local HAND_H = CARD_H + 60
+local TURN_SECONDS = 25
+local GOLD = Theme.Color.Gold
+local FIRE = { Color3.fromRGB(255, 214, 92), Color3.fromRGB(255, 120, 40), Color3.fromRGB(220, 40, 40) }
 
-local root: Frame? = nil
-local parts: any = {}
 local current = nil
+local built = false
+local ui: any = {}
 local pickRank = 1
 local pickCount = 1
 local busy = false
+local streak = 0
 
--- "5 Kings", "1 Ace"
+-- Hand state: cards drawn in `order` (indexes into the server hand).
+type CardView = {
+	card: number,
+	button: TextButton,
+	scale: UIScale,
+	x: number, -- current animated offsets
+	y: number,
+	rot: number,
+	hover: boolean,
+}
+local views: { CardView } = {}
+local handKey = ""
+local dragging: CardView? = nil
+local dragStart: Vector2 = Vector2.zero
+local dragFrom = 0
+
 function BluffHud.claimText(claim): string
 	local name = CalledBluff.RANKS[claim.rank]
 	return `{claim.count} {name}{if claim.count == 1 then "" else "s"}`
@@ -49,12 +78,12 @@ local function nameOf(state, index: number): string
 	return if p.bot then `{BluffHud.BOT_EMOJI} {p.name}` else p.name
 end
 
-local function send(request)
+local function invoke(name: string, ...)
 	if busy then
 		return
 	end
 	busy = true
-	local ok, result = pcall(NetClient.invoke, "Bluff_Act", request)
+	local ok, result = pcall(NetClient.invoke, name, ...)
 	busy = false
 	if not (ok and type(result) == "table" and result.ok) then
 		local message = if ok
@@ -66,198 +95,480 @@ local function send(request)
 	end
 end
 
-local function column(name: string, width: number, order: number, align: Enum.HorizontalAlignment): Frame
-	return Create("Frame", {
-		Name = name,
-		BackgroundTransparency = 1,
-		Size = UDim2.new(0, width, 1, 0),
+---------------------------------------------------------------- the hand
+local function mouse(): Vector2
+	return UserInputService:GetMouseLocation()
+end
+
+local function scale(): number
+	return ui.handScale and ui.handScale.Scale or 1
+end
+
+-- Where card slot i of n rests (offsets from the hand's bottom centre).
+local function rest(i: number, n: number): (number, number, number)
+	local mid = (n + 1) / 2
+	local d = i - mid
+	return d * SPACING, -24 + d * d * 4, d * 5
+end
+
+local function rebuildHand(hand: { number })
+	for _, v in views do
+		v.button:Destroy()
+	end
+	views = {}
+	dragging = nil
+	for i, card in hand do
+		local face = PlayingCard.new(card, CARD_W, i)
+		face.Name = "Face"
+		face.Position = UDim2.fromScale(0, 0)
+		local s = Instance.new("UIScale")
+		local button: TextButton = Create("TextButton", {
+			Name = `Card{i}`,
+			Text = "",
+			AutoButtonColor = false,
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 1),
+			Size = UDim2.fromOffset(CARD_W, CARD_H),
+			Position = UDim2.new(0.5, 0, 1, 200), -- deals in from below
+			ZIndex = 10 + i,
+			Children = { s },
+			Parent = ui.hand,
+		})
+		face.Parent = button
+		-- A soft shadow under each card.
+		Create("Frame", {
+			Name = "Shadow",
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			BackgroundTransparency = 0.6,
+			Position = UDim2.fromOffset(5, 7),
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 0,
+			Children = { Style.corner(9) },
+			Parent = button,
+		})
+		face.ZIndex = 1
+		local view: CardView =
+			{ card = card, button = button, scale = s, x = 0, y = 220, rot = 0, hover = false }
+		button.MouseEnter:Connect(function()
+			view.hover = true
+		end)
+		button.MouseLeave:Connect(function()
+			view.hover = false
+		end)
+		button.InputBegan:Connect(function(input)
+			if
+				input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch
+			then
+				dragging = view
+				dragStart = mouse()
+				dragFrom = view.x
+			end
+		end)
+		-- Deal them in one after another.
+		view.y = 260 + i * 40
+		table.insert(views, view)
+	end
+end
+
+local function sortHand()
+	table.sort(views, function(a, b)
+		local ra, rb = CalledBluff.rankOf(a.card), CalledBluff.rankOf(b.card)
+		if ra ~= rb then
+			return (if ra == 0 then 99 else ra) < (if rb == 0 then 99 else rb)
+		end
+		return a.card < b.card
+	end)
+end
+
+local function shuffleHand()
+	for i = #views, 2, -1 do
+		local j = math.random(1, i)
+		views[i], views[j] = views[j], views[i]
+	end
+	for _, v in views do
+		v.y -= 40 -- a little hop
+	end
+end
+
+-- Springs every card towards its slot each frame; the dragged card follows the mouse.
+local function stepHand(dt: number, t: number)
+	local n = #views
+	if dragging then
+		local dx = (mouse().X - dragStart.X) / scale()
+		local x = dragFrom + dx
+		-- Move it to the slot nearest where it's being held.
+		local mid = (n + 1) / 2
+		local slot = math.clamp(math.floor(x / SPACING + mid + 0.5), 1, n)
+		local at = table.find(views, dragging)
+		if at and at ~= slot then
+			table.remove(views, at)
+			table.insert(views, slot, dragging)
+		end
+	end
+	local k = 1 - math.exp(-dt * 14)
+	for i, v in views do
+		local tx, ty, tr = rest(i, n)
+		local lift = 0
+		if v == dragging then
+			tx = dragFrom + (mouse().X - dragStart.X) / scale()
+			ty = -60
+			tr = 0
+		elseif v.hover then
+			lift = -30
+			tr = 0
+		else
+			tr += math.sin(t * 1.6 + i) * 1.2 -- idle sway
+			ty += math.sin(t * 2 + i * 0.8) * 1.5
+		end
+		v.x += (tx - v.x) * k
+		v.y += (ty + lift - v.y) * k
+		v.rot += (tr - v.rot) * k
+		v.button.Position = UDim2.new(0.5, v.x, 1, v.y)
+		v.button.Rotation = v.rot
+		v.button.ZIndex = if v == dragging then 50 else 10 + i
+		local targetScale = if v == dragging then 1.12 elseif v.hover then 1.08 else 1
+		v.scale.Scale += (targetScale - v.scale.Scale) * k
+	end
+end
+
+---------------------------------------------------------------- build
+local function pill(text: string, order: number, onClick: () -> ())
+	local b: TextButton = Create("TextButton", {
+		Text = text,
+		TextSize = 13,
+		FontFace = Theme.Font.BodyStrong,
+		TextColor3 = Theme.Color.Text,
+		AutoButtonColor = true,
+		BackgroundColor3 = Theme.Color.Card,
+		Size = UDim2.fromOffset(76, 26),
 		LayoutOrder = order,
-		Children = {
-			Style.list(Enum.FillDirection.Vertical, 4, align, Enum.VerticalAlignment.Center),
-		},
+		Children = { Style.corner(Theme.Radius.Pill), Style.stroke(Theme.Color.Line) },
 	})
+	b.Activated:Connect(onClick)
+	return b
 end
 
 local function build()
-	---------------------------------------------------------------- left: the claim
-	local left = column("Claim", 190, 1, Enum.HorizontalAlignment.Left)
-	local who = Style.text("Label", "", { LayoutOrder = 1, TextColor3 = Theme.Color.TextMuted })
-	local claimText = Style.text("Heading", "", { LayoutOrder = 2, TextColor3 = Theme.Color.GoldSoft })
-	local turn = Style.text("Meta", "", {
-		LayoutOrder = 3,
-		AutomaticSize = Enum.AutomaticSize.Y,
-		Size = UDim2.new(1, 0, 0, 0),
-		TextWrapped = true,
-	})
-	local timerBack: Frame = Create("Frame", {
-		Name = "Timer",
-		BackgroundColor3 = Theme.Color.Base,
-		Size = UDim2.new(1, 0, 0, 4),
-		LayoutOrder = 4,
-		Children = { Style.corner(Theme.Radius.Pill) },
-	})
+	built = true
+	local main = Layers.get().Main
+
+	-- Claim banner, top centre under the room header.
+	local bannerWho = Style.text("Label", "", { LayoutOrder = 1, TextColor3 = Theme.Color.TextMuted })
+	local bannerClaim = Style.text("Title", "", { LayoutOrder = 2, TextColor3 = Theme.Color.GoldSoft })
 	local timerFill: Frame = Create("Frame", {
-		BackgroundColor3 = Theme.Color.Gold,
+		BackgroundColor3 = GOLD,
 		Size = UDim2.fromScale(1, 1),
 		Children = { Style.corner(Theme.Radius.Pill) },
-		Parent = timerBack,
 	})
-	who.Parent, claimText.Parent, turn.Parent, timerBack.Parent = left, left, left, left
+	local banner: Frame = Create("Frame", {
+		Name = "BluffBanner",
+		BackgroundColor3 = Theme.Color.Panel,
+		BackgroundTransparency = 0.15,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, CENTER_OFFSET / 2, 0, 74),
+		Size = UDim2.fromOffset(0, 0),
+		AutomaticSize = Enum.AutomaticSize.XY,
+		Visible = false,
+		Children = {
+			Style.corner(Theme.Radius.Panel),
+			Style.stroke(GOLD, 1, 0.5),
+			Style.padding(8, 22, 10, 22),
+			Style.list(Enum.FillDirection.Vertical, 2, Enum.HorizontalAlignment.Center),
+			bannerWho,
+			bannerClaim,
+			Create("Frame", {
+				Name = "Timer",
+				BackgroundColor3 = Theme.Color.Base,
+				Size = UDim2.fromOffset(220, 4),
+				LayoutOrder = 3,
+				Children = { Style.corner(Theme.Radius.Pill), timerFill },
+			}),
+		},
+		Parent = main,
+	})
+	Layers.applyScale(banner)
 
-	---------------------------------------------------------------- middle: your hand
+	-- Hand, bottom centre.
 	local hand: Frame = Create("Frame", {
-		Name = "Hand",
+		Name = "BluffHand",
 		BackgroundTransparency = 1,
-		Size = UDim2.new(0, 5 * (HAND_CARD + 4), 1, 0),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, CENTER_OFFSET, 1, -6),
+		Size = UDim2.fromOffset(HAND_W, HAND_H),
+		Visible = false,
+		Parent = main,
+	})
+	local handScale = Layers.applyScale(hand)
+	-- Hot streak glow under the hand.
+	local flame: Frame = Create("Frame", {
+		Name = "Flame",
+		BackgroundColor3 = FIRE[2],
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, 10),
+		Size = UDim2.new(1, 40, 0, 90),
+		BackgroundTransparency = 1,
+		ZIndex = 0,
+		Children = {
+			Style.corner(Theme.Radius.Pill),
+			Create("UIGradient", {
+				Rotation = 90,
+				Color = ColorSequence.new(FIRE[1], FIRE[3]),
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 1),
+					NumberSequenceKeypoint.new(0.6, 0.55),
+					NumberSequenceKeypoint.new(1, 0.25),
+				}),
+			}),
+		},
+		Parent = hand,
+	})
+	local streakLabel = Style.text("Heading", "", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 0, -6),
+		TextColor3 = FIRE[1],
+		Visible = false,
+		ZIndex = 60,
+		Parent = hand,
+	})
+	local tools: Frame = Create("Frame", {
+		Name = "Tools",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(0, -6, 1, -18),
+		Size = UDim2.fromOffset(76, 60),
+		Children = {
+			Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Right),
+			pill("Sort", 1, sortHand),
+			pill("Shuffle", 2, shuffleHand),
+		},
+		Parent = hand,
+	})
+
+	-- Move panel, right of the hand.
+	local count = Style.text("Title", "1", {
+		AutomaticSize = Enum.AutomaticSize.None,
+		Size = UDim2.fromOffset(44, 36),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		LayoutOrder = 2,
+	})
+	local function step(text: string, order: number, delta: number)
+		local b: TextButton = Create("TextButton", {
+			Text = text,
+			TextSize = 20,
+			FontFace = Theme.Font.BodyStrong,
+			TextColor3 = Theme.Color.Text,
+			AutoButtonColor = true,
+			BackgroundColor3 = Theme.Color.Card,
+			Size = UDim2.fromOffset(36, 36),
+			LayoutOrder = order,
+			Children = { Style.corner(Theme.Radius.Pill), Style.stroke(Theme.Color.Line) },
+		})
+		b.Activated:Connect(function()
+			pickCount = math.max(1, pickCount + delta)
+			BluffHud.render(current)
+		end)
+		return b
+	end
+	local rankButtons = {}
+	local rankRow: Frame = Create("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(0, 56),
+		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = 2,
 		Children = {
 			Style.list(
 				Enum.FillDirection.Horizontal,
-				4,
+				6,
 				Enum.HorizontalAlignment.Center,
-				Enum.VerticalAlignment.Center
+				Enum.VerticalAlignment.Bottom
 			),
 		},
 	})
-
-	---------------------------------------------------------------- right: your move
-	local right = column("Move", 250, 3, Enum.HorizontalAlignment.Center)
-	local rankRow: Frame = Create("Frame", {
-		Name = "Ranks",
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 34),
-		LayoutOrder = 1,
-		Children = {
-			Style.list(
-				Enum.FillDirection.Horizontal,
-				4,
-				Enum.HorizontalAlignment.Center,
-				Enum.VerticalAlignment.Center
-			),
-		},
-		Parent = right,
-	})
-	local minus: TextButton = Create("TextButton", {
-		Text = "–",
-		TextSize = 18,
-		TextColor3 = Theme.Color.Text,
-		FontFace = Theme.Font.BodyStrong,
-		AutoButtonColor = true,
-		BackgroundColor3 = Theme.Color.Card,
-		Size = UDim2.fromOffset(28, 30),
-		LayoutOrder = 0,
-		Children = { Style.corner(Theme.Radius.Control) },
-		Parent = rankRow,
-	})
-	local count = Style.text("Heading", "1", {
-		AutomaticSize = Enum.AutomaticSize.None,
-		Size = UDim2.fromOffset(30, 30),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		LayoutOrder = 1,
-		Parent = rankRow,
-	})
-	local plus: TextButton = minus:Clone()
-	plus.Text = "+"
-	plus.LayoutOrder = 2
-	plus.Parent = rankRow
-	local rankButtons = {}
-	for rank, letter in CalledBluff.RANK_LETTERS do
-		local stroke = Style.stroke(Theme.Color.Line, 2, 0)
+	for rank = 1, #CalledBluff.RANKS do
+		local card = PlayingCard.new(rank + 10 * 2, 36, rank)
+		local s = Instance.new("UIScale")
+		s.Parent = card
 		local b: TextButton = Create("TextButton", {
-			Name = CalledBluff.RANKS[rank],
-			Text = letter,
-			TextSize = 18,
-			FontFace = Font.fromName("Merriweather", Enum.FontWeight.Bold),
-			TextColor3 = Color3.fromRGB(22, 20, 26),
-			AutoButtonColor = false,
-			BackgroundColor3 = Color3.fromRGB(250, 247, 240),
-			Size = UDim2.fromOffset(26, 34),
-			LayoutOrder = 2 + rank,
-			Children = { Style.corner(5), stroke },
+			Text = "",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(36, 52),
+			LayoutOrder = rank,
 			Parent = rankRow,
 		})
+		card.Parent = b
 		b.Activated:Connect(function()
 			pickRank = rank
 			BluffHud.render(current)
 		end)
-		rankButtons[rank] = { button = b, stroke = stroke }
+		rankButtons[rank] = { button = b, card = card, scale = s }
 	end
-	local raise = Button.new({ text = "Raise", variant = "primary", layoutOrder = 1 })
-	local call = Button.new({ text = "Call Bluff", variant = "danger", layoutOrder = 2 })
-	Create("Frame", {
-		Name = "Buttons",
+	local raise =
+		Button.new({ text = "Raise", variant = "primary", layoutOrder = 1, width = UDim.new(0, 150) })
+	local call =
+		Button.new({ text = "Call Bluff!", variant = "danger", layoutOrder = 2, width = UDim.new(0, 150) })
+	local forfeit: TextButton = Create("TextButton", {
+		Text = "Forfeit",
+		TextSize = 12,
+		FontFace = Theme.Font.Body,
+		TextColor3 = Theme.Color.TextMuted,
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 34),
-		LayoutOrder = 2,
-		Children = {
-			Style.list(
-				Enum.FillDirection.Horizontal,
-				8,
-				Enum.HorizontalAlignment.Center,
-				Enum.VerticalAlignment.Center
-			),
-			raise.Instance,
-			call.Instance,
-		},
-		Parent = right,
+		Size = UDim2.fromOffset(150, 18),
+		LayoutOrder = 5,
 	})
-	minus.Activated:Connect(function()
-		pickCount = math.max(1, pickCount - 1)
-		BluffHud.render(current)
-	end)
-	plus.Activated:Connect(function()
-		pickCount += 1
-		BluffHud.render(current)
-	end)
-	raise.Activated:Connect(function()
-		send({ kind = "raise", count = pickCount, rank = pickRank })
-	end)
-	call.Activated:Connect(function()
-		send({ kind = "call" })
-	end)
-
-	local frame: Frame = Create("Frame", {
-		Name = "CalledBluff",
+	local waiting = Style.text("Meta", "", { LayoutOrder = 0, TextColor3 = Theme.Color.TextMuted })
+	local panel: Frame = Create("Frame", {
+		Name = "BluffMove",
 		BackgroundColor3 = Theme.Color.Panel,
-		BackgroundTransparency = Theme.Transparency.Panel,
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, CENTER_OFFSET, 1, -128),
-		Size = UDim2.fromOffset(0, BAR_H),
-		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 0.1,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0.5, CENTER_OFFSET + HAND_W / 2 + 4, 1, -14),
+		Size = UDim2.fromOffset(190, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		Visible = false,
 		Children = {
 			Style.corner(Theme.Radius.Panel),
 			Style.stroke(Theme.Color.Line),
-			Style.padding(8, 14, 8, 14),
-			Style.list(
-				Enum.FillDirection.Horizontal,
-				14,
-				Enum.HorizontalAlignment.Center,
-				Enum.VerticalAlignment.Center
-			),
-			left,
-			hand,
-			right,
+			Style.padding(10, 12, 8, 12),
+			Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Center),
+			waiting,
+			Create("Frame", {
+				BackgroundTransparency = 1,
+				Size = UDim2.fromOffset(0, 36),
+				AutomaticSize = Enum.AutomaticSize.X,
+				LayoutOrder = 1,
+				Children = {
+					Style.list(
+						Enum.FillDirection.Horizontal,
+						6,
+						Enum.HorizontalAlignment.Center,
+						Enum.VerticalAlignment.Center
+					),
+					step("–", 1, -1),
+					count,
+					step("+", 3, 1),
+				},
+			}),
+			rankRow,
+			Create("Frame", {
+				BackgroundTransparency = 1,
+				Size = UDim2.fromOffset(150, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				LayoutOrder = 3,
+				Children = {
+					Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Center),
+					raise.Instance,
+					call.Instance,
+				},
+			}),
+			forfeit,
 		},
-		Parent = Layers.get().Main,
+		Parent = main,
 	})
-	Layers.applyScale(frame)
-	parts = {
-		who = who,
-		claim = claimText,
-		turn = turn,
+	Layers.applyScale(panel)
+	raise.Activated:Connect(function()
+		invoke("Bluff_Act", { kind = "raise", count = pickCount, rank = pickRank })
+	end)
+	call.Activated:Connect(function()
+		invoke("Bluff_Act", { kind = "call" })
+	end)
+	local confirmUntil = 0
+	forfeit.Activated:Connect(function()
+		if os.clock() < confirmUntil then
+			confirmUntil = 0
+			invoke("Bluff_Forfeit")
+		else
+			confirmUntil = os.clock() + 3
+			forfeit.Text = "Click again to forfeit"
+			forfeit.TextColor3 = Theme.Color.Danger
+			task.delay(3, function()
+				forfeit.Text = "Forfeit"
+				forfeit.TextColor3 = Theme.Color.TextMuted
+			end)
+		end
+	end)
+
+	-- Big centre text for reveals and wins.
+	local slam = Create("TextLabel", {
+		Name = "BluffSlam",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, CENTER_OFFSET / 2, 0.38, 0),
+		Size = UDim2.fromOffset(700, 120),
+		TextScaled = true,
+		FontFace = Font.fromName("Montserrat", Enum.FontWeight.Heavy),
+		Text = "",
+		Visible = false,
+		ZIndex = 80,
+		Children = {
+			Create("UIStroke", { Color = Color3.fromRGB(20, 10, 28), Thickness = 6 }),
+			Create("UIScale", { Name = "Pop" }),
+		},
+		Parent = main,
+	})
+	local tally = Create("TextLabel", {
+		Name = "BluffTally",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, CENTER_OFFSET / 2, 0.38, 80),
+		Size = UDim2.fromOffset(600, 44),
+		TextScaled = true,
+		FontFace = Font.fromName("Montserrat", Enum.FontWeight.Bold),
+		TextColor3 = Theme.Color.Text,
+		Text = "",
+		Visible = false,
+		ZIndex = 80,
+		Children = { Create("UIStroke", { Color = Color3.fromRGB(20, 10, 28), Thickness = 4 }) },
+		Parent = main,
+	})
+
+	ui = {
+		main = main,
+		banner = banner,
+		bannerWho = bannerWho,
+		bannerClaim = bannerClaim,
 		timer = timerFill,
 		hand = hand,
-		move = right,
+		handScale = handScale,
+		flame = flame,
+		streak = streakLabel,
+		tools = tools,
+		panel = panel,
+		waiting = waiting,
 		count = count,
 		rankButtons = rankButtons,
 		raise = raise,
 		call = call,
+		forfeit = forfeit,
+		slam = slam,
+		tally = tally,
 	}
-	root = frame
+
+	local t = 0
+	RunService.RenderStepped:Connect(function(dt)
+		t += dt
+		if hand.Visible then
+			stepHand(dt, t)
+		end
+		-- Flames flicker while you're on a streak.
+		if streak >= 2 then
+			flame.BackgroundTransparency = 0.15 + math.sin(t * 9) * 0.08 + math.sin(t * 23) * 0.05
+			flame.Size = UDim2.new(1, 40 + math.sin(t * 5) * 8, 0, 90 + math.sin(t * 7) * 10)
+		else
+			flame.BackgroundTransparency = 1
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
+			dragging = nil
+		end
+	end)
 	task.spawn(function()
 		while true do
-			task.wait(0.25)
+			task.wait(0.2)
 			if current and current.active then
 				BluffHud.render(current)
 			end
@@ -265,85 +576,193 @@ local function build()
 	end)
 end
 
-local shownHand = ""
+---------------------------------------------------------------- juice
+local function pop(label: TextLabel, text: string, color: Color3, hold: number)
+	label.Text = text
+	label.TextColor3 = color
+	label.Visible = true
+	label.TextTransparency = 0
+	local s = label:FindFirstChild("Pop") :: UIScale?
+	if s then
+		s.Scale = 2.6
+		TweenService
+			:Create(s, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+			:Play()
+	end
+	task.delay(hold, function()
+		if label.Text == text then
+			TweenService:Create(label, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
+			task.delay(0.45, function()
+				if label.Text == text then
+					label.Visible = false
+				end
+			end)
+		end
+	end)
+end
+
+local function shake(strength: number)
+	task.spawn(function()
+		local frames = { ui.hand, ui.panel, ui.banner }
+		local base = {}
+		for i, f in frames do
+			base[i] = f.Position
+		end
+		for k = 1, 10 do
+			local a = strength * (1 - k / 10)
+			for i, f in frames do
+				f.Position = base[i] + UDim2.fromOffset(math.random(-a, a), math.random(-a, a))
+			end
+			task.wait(0.03)
+		end
+		for i, f in frames do
+			f.Position = base[i]
+		end
+	end)
+end
+
+local function confetti()
+	local colors = { GOLD, Theme.Color.Purple, Theme.Color.GoldSoft, Color3.fromRGB(255, 255, 255), FIRE[2] }
+	for _ = 1, 70 do
+		local piece = Create("Frame", {
+			BackgroundColor3 = colors[math.random(1, #colors)],
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(math.random(6, 12), math.random(10, 18)),
+			Position = UDim2.new(math.random(), 0, 0, -20),
+			Rotation = math.random(0, 360),
+			ZIndex = 90,
+			Parent = ui.main,
+		})
+		local fall = TweenInfo.new(math.random(18, 32) / 10, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		TweenService:Create(piece, fall, {
+			Position = UDim2.new(piece.Position.X.Scale + (math.random() - 0.5) * 0.2, 0, 1.1, 0),
+			Rotation = piece.Rotation + math.random(-540, 540),
+		}):Play()
+		task.delay(3.4, function()
+			piece:Destroy()
+		end)
+	end
+end
+
+-- Called with the server's reveal: slam, count-up, streak.
+function BluffHud.onReveal(data, you: number?)
+	if not built then
+		return
+	end
+	local claim = data.claim
+	local truth = data.actual >= claim.count
+	pop(ui.slam, if truth then "TRUE!" else "BLUFF!", if truth then GOLD else Theme.Color.Danger, 2.2)
+	shake(if truth then 6 else 12)
+	-- Count the matching cards up, one tick at a time.
+	ui.tally.Visible = true
+	ui.tally.TextTransparency = 0
+	task.spawn(function()
+		local name = CalledBluff.RANKS[claim.rank]
+		for n = 0, data.actual do
+			ui.tally.Text = `{n} {name}{if n == 1 then "" else "s"} on the table · claimed {claim.count}`
+			ui.tally.TextColor3 = if n >= claim.count then GOLD else Theme.Color.Text
+			task.wait(0.16)
+		end
+		task.wait(1.6)
+		TweenService:Create(ui.tally, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
+	end)
+	if you then
+		if data.taker == you then
+			streak += 1
+		elseif data.loser == you then
+			streak = 0
+		end
+	end
+	ui.streak.Visible = streak >= 2
+	ui.streak.Text = `🔥 ON FIRE ×{streak}`
+end
+
+---------------------------------------------------------------- render
+local wasMyTurn = false
+local wasOver = false
 
 function BluffHud.render(state)
 	current = state
-	if not root then
+	if not built then
 		build()
 	end
-	local frame = root :: Frame
-	if not state or not state.active then
-		frame.Visible = false
-		shownHand = ""
+	local active = state ~= nil and state.active == true
+	local seatRow = ui.main:FindFirstChild("SeatRow")
+	if seatRow then
+		seatRow.Visible = not active -- the scoreboard and your hand take its place
+	end
+	ui.banner.Visible = active
+	local playing = active and state.you ~= nil and (state.players[state.you].lives > 0)
+	ui.hand.Visible = playing
+	ui.panel.Visible = playing and state.phase == "claim"
+	if not active then
+		handKey = ""
+		streak = 0
+		wasOver = false
 		return
 	end
+
 	local claim = state.claim
 	if state.phase == "over" then
 		local w = state.winner
-		parts.who.Text = "MATCH OVER"
-		parts.claim.Text = if w then `{nameOf(state, w)} won!` else "Match over"
-		parts.turn.Text = "Thanks for playing."
+		ui.bannerWho.Text = "MATCH OVER"
+		ui.bannerClaim.Text = if w then `{nameOf(state, w)} won!` else "Thanks for playing"
+		if not wasOver then
+			wasOver = true
+			if w and w == state.you then
+				pop(ui.slam, "WINNER!", GOLD, 3)
+				confetti()
+			end
+		end
 	elseif claim then
-		parts.who.Text = `{string.upper(nameOf(state, claim.by))} CLAIMS AT LEAST`
-		parts.claim.Text = BluffHud.claimText(claim)
+		ui.bannerWho.Text = `{string.upper(nameOf(state, claim.by))} CLAIMS AT LEAST`
+		ui.bannerClaim.Text = BluffHud.claimText(claim)
 	else
-		parts.who.Text = `ROUND {state.round}`
-		parts.claim.Text = "No claim yet"
+		ui.bannerWho.Text = `ROUND {state.round} · {state.cardsInPlay} CARDS IN PLAY`
+		ui.bannerClaim.Text = if state.turn == state.you
+			then "Make the first claim"
+			else "Waiting for the first claim"
 	end
+	local left = math.max(0, (state.deadline or 0) - workspace:GetServerTimeNow())
 	local myTurn = state.you ~= nil
 		and state.turn == state.you
 		and state.phase == "claim"
 		and not state.revealing
-	local left = math.max(0, (state.deadline or 0) - workspace:GetServerTimeNow())
-	if state.phase == "claim" then
-		if state.revealing then
-			parts.turn.Text = "Cards up!"
-		elseif myTurn then
-			parts.turn.Text = `Your turn · {math.ceil(left)}s · {state.cardsInPlay} cards in play`
-		else
-			parts.turn.Text = `{nameOf(state, state.turn)}'s turn · {state.cardsInPlay} cards in play`
+	ui.timer.Size = UDim2.fromScale(if myTurn then math.clamp(left / TURN_SECONDS, 0, 1) else 0, 1)
+	if myTurn and not wasMyTurn then
+		pop(ui.slam, "YOUR TURN", Theme.Color.GoldSoft, 0.9)
+		for _, v in views do
+			v.y -= 28 -- the hand hops
 		end
 	end
-	parts.timer.Parent.Visible = myTurn
-	parts.timer.Size = UDim2.fromScale(math.clamp(left / 25, 0, 1), 1)
+	wasMyTurn = myTurn
 
-	-- Your hand (redrawn only when it changes).
-	local key = if state.hand then table.concat(state.hand, ",") else ""
-	if key ~= shownHand then
-		shownHand = key
-		for _, child in parts.hand:GetChildren() do
-			if child:IsA("Frame") then
-				child:Destroy()
-			end
-		end
-		for i, c in state.hand or {} do
-			PlayingCard.new(c, HAND_CARD, i).Parent = parts.hand
-		end
+	-- Hand (rebuilt only when a new hand is dealt).
+	local key = if state.hand then `{state.round}:{table.concat(state.hand, ",")}` else ""
+	if key ~= handKey then
+		handKey = key
+		rebuildHand(state.hand or {})
 	end
-	parts.hand.Visible = state.hand ~= nil and #state.hand > 0
 
-	parts.move.Visible = myTurn
-	-- The board (BluffBoard) shows the table and your cards; this bar is for your move.
-	frame.Visible = myTurn or state.phase == "over"
+	-- Move panel.
+	ui.waiting.Visible = not myTurn
+	ui.waiting.Text = if state.revealing then "Cards up!" else `{nameOf(state, state.turn)}'s turn`
 	if myTurn then
 		local minimum = CalledBluff.minimumCount(claim, pickRank, state.cardsInPlay)
 		if minimum and pickCount < minimum then
 			pickCount = minimum
 		end
-		pickCount = math.min(pickCount, state.cardsInPlay)
-		local legal = CalledBluff.isHigher(claim, pickCount, pickRank, state.cardsInPlay)
-		parts.count.Text = tostring(pickCount)
-		parts.raise:setText(`Raise to {pickCount} {CalledBluff.RANK_LETTERS[pickRank]}`)
-		parts.raise:setDisabled(not legal)
-		parts.call:setDisabled(claim == nil)
-		for rank, b in parts.rankButtons do
-			local on = rank == pickRank
-			b.stroke.Color = if on then Theme.Color.Gold else Theme.Color.Line
-			b.button.Position = UDim2.fromOffset(0, if on then -3 else 0)
-		end
-	else
-		pickCount = 1
+	end
+	pickCount = math.clamp(pickCount, 1, math.max(1, state.cardsInPlay))
+	local legal = myTurn and CalledBluff.isHigher(claim, pickCount, pickRank, state.cardsInPlay)
+	ui.count.Text = tostring(pickCount)
+	ui.raise:setText(`Raise to {pickCount} {CalledBluff.RANK_LETTERS[pickRank]}`)
+	ui.raise:setDisabled(not legal)
+	ui.call:setDisabled(not (myTurn and claim ~= nil))
+	for rank, b in ui.rankButtons do
+		local on = rank == pickRank
+		b.scale.Scale = if on then 1.12 else 0.92
+		b.card.Position = UDim2.fromOffset(0, if on then -4 else 0)
 	end
 end
 

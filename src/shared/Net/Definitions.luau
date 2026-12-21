@@ -148,6 +148,13 @@ local Definitions: { [string]: Definition } = {
 		},
 		rate = { capacity = 6, refillPerSecond = 2 },
 	},
+	-- Give up the current match (chips leave the table, no reward).
+	Bluff_Forfeit = {
+		kind = "Function",
+		from = "Client",
+		args = {},
+		rate = { capacity = 2, refillPerSecond = 0.2 },
+	},
 	-- To each player: the table as they may see it (their own hand only).
 	Bluff_State = {
 		kind = "Event",

@@ -38,6 +38,8 @@ type Match = {
 	token: number, -- changes every turn, so stale timers do nothing
 	revealing: boolean,
 	humans: { [number]: Player }, -- player index -> Player (while still here)
+	solo: boolean, -- only one human at the start
+	settled: { [number]: boolean }, -- humans already rewarded / released
 	lastReveal: any?,
 }
 
@@ -101,17 +103,26 @@ end
 
 local schedule: () -> ()
 
+-- A human is done with this match (out, forfeited, or it ended): free their seat and,
+-- unless they forfeited, pay the fixed reward.
+local function settle(m: Match, index: number, reward: boolean)
+	if m.settled[index] then
+		return
+	end
+	m.settled[index] = true
+	local player = m.humans[index]
+	if player and player.Parent then
+		player:SetAttribute("HR_InMatch", nil)
+		if reward then
+			EconomyService.gameReward(player, "Called Bluff", index == m.state.winner, m.solo)
+		end
+	end
+end
+
 local function finish(m: Match)
 	local s = m.state
-	local humanCount = 0
-	for _ in m.humans do
-		humanCount += 1
-	end
-	local solo = humanCount <= 1
-	for i, player in m.humans do
-		if player.Parent then
-			EconomyService.gameReward(player, "Called Bluff", i == s.winner, solo)
-		end
+	for i in m.humans do
+		settle(m, i, true)
 	end
 	local winner = s.winner and s.players[s.winner]
 	Log.info("Bluff", `match over, winner {if winner then winner.name else "?"}`)
@@ -121,6 +132,25 @@ local function finish(m: Match)
 			broadcast()
 		end
 	end)
+end
+
+-- True while any human in the match still has chips (otherwise there's nobody to
+-- play for and the match ends instead of running on between AI players).
+local function humansLeft(m: Match): boolean
+	for i, player in m.humans do
+		if player.Parent and not m.settled[i] and CalledBluff.alive(m.state, i) then
+			return true
+		end
+	end
+	return false
+end
+
+local function stopEarly(m: Match)
+	m.state.phase = "over"
+	m.state.winner = nil
+	m.token += 1
+	finish(m)
+	broadcast()
 end
 
 local function act(m: Match, action: CalledBluff.Action): string?
@@ -162,9 +192,17 @@ local function act(m: Match, action: CalledBluff.Action): string?
 				return
 			end
 			m.revealing = false
+			-- Humans knocked out are done: seat freed, reward paid.
+			for i in m.humans do
+				if not CalledBluff.alive(s, i) then
+					settle(m, i, true)
+				end
+			end
 			if s.phase == "over" then
 				broadcast()
 				finish(m)
+			elseif not humansLeft(m) then
+				stopEarly(m)
 			else
 				schedule()
 			end
@@ -281,6 +319,11 @@ local function start(player: Player): Result
 			first = i
 		end
 	end
+	local humanCount = 0
+	for _, h in humanByIndex do
+		humanCount += 1
+		h:SetAttribute("HR_InMatch", true)
+	end
 	match = {
 		state = CalledBluff.newMatch(list, first, rng),
 		styles = styles,
@@ -288,6 +331,8 @@ local function start(player: Player): Result
 		token = 0,
 		revealing = false,
 		humans = humanByIndex,
+		solo = humanCount <= 1,
+		settled = {},
 	}
 	Log.info("Bluff", `{player.Name} started a match: {#list} players ({#botIds} AI)`)
 	schedule()
@@ -320,9 +365,35 @@ local function onAct(player: Player, request: { kind: string, count: number?, ra
 	return { ok = true }
 end
 
+-- Give up: your chips leave the table, you're free to leave your seat, no reward.
+local function onForfeit(player: Player): Result
+	local m = match
+	local index = m and indexOfPlayer(m, player)
+	if not (m and index) or m.settled[index] then
+		return { ok = false, message = "You're not playing in this match." }
+	end
+	if m.revealing then
+		return { ok = false, message = "Wait for the cards to go down." }
+	end
+	local over = CalledBluff.forfeit(m.state, index, rng)
+	settle(m, index, false)
+	m.token += 1
+	Log.info("Bluff", `{player.Name} forfeited`)
+	if over then
+		broadcast()
+		finish(m)
+	elseif not humansLeft(m) then
+		stopEarly(m)
+	else
+		schedule()
+	end
+	return { ok = true }
+end
+
 function CalledBluffService.init()
 	NetServer.handle("Bluff_Start", start)
 	NetServer.handle("Bluff_Act", onAct)
+	NetServer.handle("Bluff_Forfeit", onForfeit)
 end
 
 function CalledBluffService.start()
@@ -335,10 +406,13 @@ function CalledBluffService.start()
 		local index = m and indexOfPlayer(m, player)
 		if m and index then
 			-- Their seat plays on as a careful AI so the match can finish.
+			m.settled[index] = true
 			m.humans[index] = nil
 			m.state.players[index].bot = true
 			m.styles[index] = "careful"
-			if m.state.turn == index and not m.revealing then
+			if not humansLeft(m) then
+				stopEarly(m)
+			elseif m.state.turn == index and not m.revealing then
 				m.token += 1
 				schedule()
 			end

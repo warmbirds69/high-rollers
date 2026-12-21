@@ -36,6 +36,7 @@ local REFUSED_TEXT = {
 	HostOnly = "That seat is the host's.",
 	Full = "No free seats right now.",
 	Invalid = "That seat isn't available.",
+	InMatch = "You're in a Called Bluff match. Forfeit first to leave the table.",
 }
 
 local RoomHeader = {}
@@ -264,10 +265,13 @@ function RoomHeader.new(options: Options)
 
 		local spot = player:GetAttribute("HR_Spot")
 		local atTable = type(spot) == "string" and string.sub(spot, 1, 6) == "table:"
-		leaveTable.Instance.Visible = atTable
+		-- In a table game you stay in your seat until it ends or you forfeit.
+		local inMatch = player:GetAttribute("HR_InMatch") == true
+		leaveTable.Instance.Visible = atTable and not inMatch
 		joinTable.Instance.Visible = not atTable
 		-- Picking a specific seat is a host tool (moderators later).
-		changeSeat.Instance.Visible = hostId ~= 0 and hostId == player.UserId
+		changeSeat.Instance.Visible = hostId ~= 0 and hostId == player.UserId and not inMatch
+		leave.Instance.Visible = not inMatch
 	end
 
 	leaveTable.Activated:Connect(function()
@@ -302,6 +306,7 @@ function RoomHeader.new(options: Options)
 			seat:GetAttributeChangedSignal("HR_OccupantUserId"):Connect(refresh)
 		end
 	end
+	player:GetAttributeChangedSignal("HR_InMatch"):Connect(refresh)
 	for _, name in { "RoomName", "JoinCode", "Private", "HostUserId" } do
 		folder:GetAttributeChangedSignal(name):Connect(refresh)
 	end

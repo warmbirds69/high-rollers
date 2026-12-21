@@ -61,6 +61,7 @@ local function build()
 		BackgroundTransparency = 0.05,
 		Size = UDim2.fromOffset(ROW_W, 42),
 		LayoutOrder = 2,
+		Visible = false, -- the claim banner at the top centre shows this now
 		Children = {
 			Style.padding(4, 10, 4, 10),
 			Style.list(

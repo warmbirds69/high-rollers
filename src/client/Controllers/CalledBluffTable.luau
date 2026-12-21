@@ -225,6 +225,20 @@ local function moveChip(fromSeat: number, toSeat: number)
 		)
 		slide:Play()
 		slide.Completed:Once(function()
+			local burst = Instance.new("ParticleEmitter")
+			burst.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			burst.Rate = 0
+			burst.Lifetime = NumberRange.new(0.4, 0.8)
+			burst.Speed = NumberRange.new(3, 6)
+			burst.SpreadAngle = Vector2.new(180, 180)
+			burst.Size = NumberSequence.new(0.35, 0)
+			burst.Color = ColorSequence.new(Theme.Color.GoldSoft)
+			burst.LightEmission = 1
+			burst.Parent = top
+			burst:Emit(18)
+			task.delay(1, function()
+				burst:Destroy()
+			end)
 			if target and target.Parent then
 				top.Name = `Life{count + 1}`
 				top.Parent = target
@@ -254,6 +268,7 @@ local function onReveal(data)
 	if type(data) ~= "table" or not lastState then
 		return
 	end
+	BluffHud.onReveal(data, lastState.you)
 	revealing = true
 	for i, hand in data.hands do
 		local player = lastState.players[i]
@@ -290,17 +305,42 @@ local function onReveal(data)
 	if losing and taking then
 		task.delay(1.4, moveChip, losing.seat, taking.seat)
 	end
+	-- Light up the matching cards one by one, in time with the count on screen.
 	local claim = data.claim
-	local caller = data.names[data.caller] or "?"
+	local lit = 0
+	for i, hand in data.hands do
+		local player = lastState.players[i]
+		local model = player and seats[player.seat]
+		if model then
+			for c, card in hand do
+				local rank = CalledBluff.rankOf(card)
+				local part = model:FindFirstChild(`Card{c}`)
+				if part and (rank == claim.rank or rank == CalledBluff.WILD) then
+					lit += 1
+					task.delay(0.5 + lit * 0.16, function()
+						if not part.Parent then
+							return
+						end
+						local glow = Instance.new("Highlight")
+						glow.FillColor = Theme.Color.Gold
+						glow.FillTransparency = 0.55
+						glow.OutlineColor = Theme.Color.GoldSoft
+						glow.DepthMode = Enum.HighlightDepthMode.Occluded
+						glow.Parent = part
+						TweenService:Create(
+							part,
+							TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+							{ CFrame = part.CFrame + Vector3.new(0, 0.18, 0) }
+						):Play()
+					end)
+				end
+			end
+		end
+	end
+	-- Short line in the chat area for anyone who missed it.
 	local loser = data.names[data.loser] or "?"
-	local truth = if data.actual >= claim.count then "It was TRUE" else "It was a BLUFF"
-	Toast.show(
-		`{caller} called it: {BluffHud.claimText(claim)}. {truth} ({data.actual} on the table). {loser} loses a chip to {data.names[data.taker] or "?"}{if data.eliminated
-			then " and is out"
-			else ""}.`,
-		"info",
-		6
-	)
+	local taker = data.names[data.taker] or "?"
+	Toast.show(`{loser} loses a chip to {taker}{if data.eliminated then " and is out" else ""}.`, "info", 4)
 	task.delay(4.6, function()
 		revealing = false
 		drawAll(lastState)
