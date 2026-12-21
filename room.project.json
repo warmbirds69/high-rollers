@@ -32,12 +32,12 @@
       "$properties": {
         "ClockTime": 0,
         "Brightness": 2,
-        "Ambient": [0.45, 0.39, 0.33],
-        "OutdoorAmbient": [0.22, 0.19, 0.18],
+        "Ambient": [0.26, 0.22, 0.19],
+        "OutdoorAmbient": [0.15, 0.13, 0.13],
         "EnvironmentDiffuseScale": 0.35,
         "EnvironmentSpecularScale": 0.6,
         "GlobalShadows": true,
-        "ExposureCompensation": 0.6
+        "ExposureCompensation": 0
       }
     }
   }
