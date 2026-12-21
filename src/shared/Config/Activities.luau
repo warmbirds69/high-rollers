@@ -7,6 +7,7 @@ export type Activity = {
 	id: string,
 	displayName: string,
 	description: string,
+	icon: string, -- icon atlas name used on the Games screen
 	environments: { string },
 }
 
@@ -15,6 +16,7 @@ local Activities: { [string]: Activity } = {
 		id = "LoungeTalk",
 		displayName = "Lounge Talk",
 		description = "Hang out and talk at the table.",
+		icon = "message-circle",
 		environments = table.freeze({ "GoldRoom" }),
 	}),
 }

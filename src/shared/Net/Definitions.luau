@@ -5,6 +5,12 @@
 
 local Validate = require(script.Parent.Parent.Util.Validate)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local Activities = require(script.Parent.Parent.Config.Activities)
+
+local ActivityIds: { any } = {}
+for id in Activities.byId do
+	table.insert(ActivityIds, id)
+end
 
 export type RateSpec = { capacity: number, refillPerSecond: number }
 
@@ -83,6 +89,32 @@ local Definitions: { [string]: Definition } = {
 		from = "Client",
 		args = { Validate.string({ minLength = 1, maxLength = 12 }) },
 		rate = { capacity = 5, refillPerSecond = 0.5 },
+	},
+
+	-- Lounge browser: live room and player counts per game.
+	-- Returns { ok, games = { { activityId, rooms, players } }, message? }.
+	Room_Games = {
+		kind = "Function",
+		from = "Client",
+		args = {},
+		rate = { capacity = 4, refillPerSecond = 0.5 },
+	},
+
+	-- Lounge browser: public rooms of one game, busiest first.
+	-- Returns { ok, rooms = { RoomIndex.Entry }, message? }.
+	Room_List = {
+		kind = "Function",
+		from = "Client",
+		args = { Validate.oneOf(ActivityIds) },
+		rate = { capacity = 6, refillPerSecond = 0.5 },
+	},
+
+	-- Lounge browser: join a listed (public) room by its id. Same result as Room_Create.
+	Room_Join = {
+		kind = "Function",
+		from = "Client",
+		args = { Validate.string({ minLength = 1, maxLength = 64 }) },
+		rate = { capacity = 3, refillPerSecond = 0.5 },
 	},
 
 	-- Room: go back to the Lounge.

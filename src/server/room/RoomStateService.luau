@@ -22,6 +22,7 @@ local Activities = require(ReplicatedStorage.Shared.Config.Activities)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local RoomRecords = require(script.Parent.Parent.Common.RoomRecords)
+local RoomIndex = require(script.Parent.Parent.Common.RoomIndex)
 local Teleporter = require(script.Parent.Parent.Common.Teleporter)
 
 local RoomStateService = {}
@@ -96,8 +97,56 @@ function RoomStateService.onJoin(player: Player)
 	end
 end
 
+-- Public rooms report themselves to the Lounge browser (RoomIndex).
+local function startListing(current: RoomRecords.Record, activityId: string)
+	local function entry(): RoomIndex.Entry
+		return {
+			id = current.privateServerId,
+			name = current.name,
+			environmentId = environment.id,
+			activityId = activityId,
+			hostUserId = current.hostUserId,
+			hostName = current.hostName,
+			players = #Players:GetPlayers(),
+			maxPlayers = Players.MaxPlayers,
+			updatedAt = os.time(),
+		}
+	end
+	local closing = false
+	local pending = false
+	local function publishSoon()
+		-- Joins and leaves come in bursts; publish once per burst.
+		if pending or closing then
+			return
+		end
+		pending = true
+		task.delay(2, function()
+			pending = false
+			if not closing then
+				RoomIndex.publish(entry())
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(publishSoon)
+	Players.PlayerRemoving:Connect(publishSoon)
+	task.spawn(function()
+		while not closing do
+			RoomIndex.publish(entry())
+			task.wait(RoomIndex.HEARTBEAT)
+		end
+	end)
+	game:BindToClose(function()
+		closing = true
+		RoomIndex.remove(activityId, current.privateServerId)
+	end)
+end
+
 function RoomStateService.start()
 	local current = record
+	if current and not current.private then
+		local activityId = folder:GetAttribute("ActivityId")
+		startListing(current, if type(activityId) == "string" then activityId else Activities.default)
+	end
 	if current then
 		-- Keep the record alive while the room runs; remove it when the server closes.
 		task.spawn(function()
