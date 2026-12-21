@@ -9,11 +9,14 @@
 -- New chips drop on, spent chips slide off, and tall towers sway.
 -- Each chip is a coloured body with a lighter face inlay and six edge spots, like a
 -- casino chip; the spots are welded to the body so the chip moves as one piece.
+-- Hover a pile with the mouse: it gets a gold outline and a tag with whose chips they
+-- are and how many.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local ChipRules = require(ReplicatedStorage.Shared.Room.ChipRules)
 local Seating = require(ReplicatedStorage.Shared.Room.Seating)
@@ -66,7 +69,7 @@ type Tower = { value: number, pieces: { BasePart } }
 type Stack = {
 	userId: number,
 	base: CFrame?, -- where the first tower stands (nil = not placed)
-	folder: Folder,
+	folder: Model, -- a Model so the hover outline (Highlight) can wrap the whole pile
 	towers: { Tower },
 	leaning: { [number]: boolean }, -- towers currently swaying
 }
@@ -109,7 +112,7 @@ local function newPiece(value: number): BasePart
 	body.Material = Enum.Material.SmoothPlastic
 	body.Anchored = true
 	body.CanCollide = false
-	body.CanQuery = false
+	body.CanQuery = true -- so the mouse can find the pile (it never collides)
 	body.CanTouch = false
 	body.CastShadow = false
 	-- Face inlay: a lighter disc that shows on the top chip of each tower.
@@ -277,7 +280,7 @@ local function track(player: Player)
 	if stacks[player.UserId] then
 		return
 	end
-	local folder = Instance.new("Folder")
+	local folder = Instance.new("Model")
 	folder.Name = `Chips_{player.UserId}`
 	folder.Parent = root
 	local stack: Stack = { userId = player.UserId, base = nil, folder = folder, towers = {}, leaning = {} }
@@ -321,6 +324,131 @@ local function wobble(now: number)
 	end
 end
 
+---------------------------------------------------------------- hover
+
+local hoverOutline: Highlight? = nil
+local hoverTag: BillboardGui? = nil
+local hoverLabel: TextLabel? = nil
+local hovered: Stack? = nil
+
+local function hoverParts()
+	if hoverOutline then
+		return
+	end
+	local outline = Instance.new("Highlight")
+	outline.Name = "HR_ChipHover"
+	outline.FillTransparency = 0.85
+	outline.FillColor = Color3.fromRGB(241, 210, 122)
+	outline.OutlineColor = Color3.fromRGB(212, 175, 55)
+	outline.DepthMode = Enum.HighlightDepthMode.Occluded
+	outline.Enabled = false
+	outline.Parent = root
+	hoverOutline = outline
+
+	local tag = Instance.new("BillboardGui")
+	tag.Name = "HR_ChipTag"
+	tag.Size = UDim2.fromOffset(220, 46)
+	tag.StudsOffsetWorldSpace = Vector3.new(0, 1.4, 0)
+	tag.AlwaysOnTop = true
+	tag.LightInfluence = 0
+	tag.Enabled = false
+	local label = Instance.new("TextLabel")
+	label.BackgroundColor3 = Color3.fromRGB(23, 21, 27)
+	label.BackgroundTransparency = 0.1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 15
+	label.TextColor3 = Color3.fromRGB(241, 210, 122)
+	label.TextWrapped = true
+	label.Parent = tag
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = label
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(212, 175, 55)
+	stroke.Transparency = 0.4
+	stroke.Parent = label
+	tag.Parent = root
+	hoverTag = tag
+	hoverLabel = label
+end
+
+local function topPiece(stack: Stack): BasePart?
+	local best: BasePart? = nil
+	for _, tower in stack.towers do
+		local piece = tower.pieces[#tower.pieces]
+		if piece and (not best or piece.Position.Y > best.Position.Y) then
+			best = piece
+		end
+	end
+	return best
+end
+
+local function showHover(stack: Stack?)
+	hoverParts()
+	local outline = hoverOutline :: Highlight
+	local tag = hoverTag :: BillboardGui
+	local label = hoverLabel :: TextLabel
+	hovered = stack
+	local top = stack and topPiece(stack)
+	if not stack or not top then
+		outline.Enabled = false
+		tag.Enabled = false
+		return
+	end
+	local player = Players:GetPlayerByUserId(stack.userId)
+	local balance = player and player:GetAttribute("HR_Chips")
+	local name = if player then player.DisplayName else "Someone"
+	local whose = if player == Players.LocalPlayer then "Your chips" else `{name}'s chips`
+	label.Text = `{whose}\n{ChipRules.format(if type(balance) == "number" then balance else 0)}`
+	outline.Adornee = stack.folder
+	outline.Enabled = true
+	tag.Adornee = top
+	tag.Enabled = true
+end
+
+local function stackAt(screen: Vector2): Stack?
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return nil
+	end
+	local ray = camera:ViewportPointToRay(screen.X, screen.Y)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { root }
+	local hit = workspace:Raycast(ray.Origin, ray.Direction * 300, params)
+	if not hit then
+		return nil
+	end
+	for _, stack in stacks do
+		if hit.Instance:IsDescendantOf(stack.folder) then
+			return stack
+		end
+	end
+	return nil
+end
+
+local function watchHover()
+	UserInputService.InputChanged:Connect(function(input, processed)
+		if input.UserInputType ~= Enum.UserInputType.MouseMovement then
+			return
+		end
+		local stack = if processed then nil else stackAt(Vector2.new(input.Position.X, input.Position.Y))
+		if stack ~= hovered then
+			showHover(stack)
+		end
+	end)
+	-- Keep the tag's number and position fresh while hovering.
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			if hovered then
+				showHover(if stacks[hovered.userId] == hovered then hovered else nil)
+			end
+		end
+	end)
+end
+
 function ChipStacks.start(roomMap: Instance, roomContext)
 	map = roomMap
 	context = roomContext
@@ -338,6 +466,7 @@ function ChipStacks.start(roomMap: Instance, roomContext)
 			stacks[player.UserId] = nil
 		end
 	end)
+	watchHover()
 	local accumulator = 0
 	RunService.Heartbeat:Connect(function(dt)
 		accumulator += dt

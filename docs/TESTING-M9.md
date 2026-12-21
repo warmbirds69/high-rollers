@@ -117,3 +117,7 @@ If the clink/chime makes no sound or prints a sound warning in Output, tell me a
 - [ ] Toast is no longer in the shop. While holding a drink, press **Q**: you raise it high with a clink. (Not while typing in chat.)
 - [ ] When you chug, the liquid runs towards the mouth of the pitcher/bottle as it tips up, and its top stays level.
 - [ ] The level goes down smoothly while you swallow, a bit each chug, until it's empty.
+
+## Chip pile hover (update)
+- [ ] Move the mouse over anyone's chip pile: the whole pile gets a gold outline and a tag shows "Your chips" or "<name>'s chips" with the exact total.
+- [ ] Moving off the pile hides it; the number updates if their chips change while you hover.
