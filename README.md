@@ -4,7 +4,7 @@ A luxury social platform on Roblox: discover and join live rooms, sit at the tab
 real avatars, and talk with Roblox chat and voice.
 
 - **Lounge** place (start place, id 99768552237245): the front door and room browser.
-- **Room** place (id 109220978883093): every room runs as its own reserved server.
+- **Room** place (id 133179100953198): every room runs as its own reserved server.
 - Universe id 10791992349.
 
 ## Setup (once)

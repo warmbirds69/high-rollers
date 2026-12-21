@@ -6,7 +6,7 @@ local Places = {}
 
 Places.UniverseId = 10791992349
 Places.LoungePlaceId = 99768552237245
-Places.RoomPlaceId = 109220978883093
+Places.RoomPlaceId = 133179100953198
 
 export type PlaceKind = "Lounge" | "Room" | "Unknown"
 
