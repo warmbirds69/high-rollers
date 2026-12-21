@@ -55,6 +55,44 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 8, refillPerSecond = 2 },
 	},
 
+	-- Table Chips shop (room servers). Buy: { ok, message? }. keepsake = keep it for good.
+	Shop_Buy = {
+		kind = "Function",
+		from = "Client",
+		args = {
+			Validate.struct({
+				itemId = Validate.string({ maxLength = 40 }),
+				keepsake = Validate.boolean(),
+			}),
+		},
+		rate = { capacity = 6, refillPerSecond = 1 },
+	},
+
+	-- Wear an owned shop item, or take one off (itemId = ""). { ok, message? }
+	Shop_Equip = {
+		kind = "Function",
+		from = "Client",
+		args = {
+			Validate.struct({
+				category = Validate.string({ maxLength = 20 }),
+				itemId = Validate.string({ maxLength = 40 }),
+			}),
+		},
+		rate = { capacity = 8, refillPerSecond = 2 },
+	},
+
+	-- Everyone: play a one-off shop effect (userId, itemId).
+	Shop_Effect = {
+		kind = "Event",
+		from = "Server",
+	},
+
+	-- Everyone: a purchase line for the chat ("aydenfart wears the Gold Nameplate").
+	Shop_Announce = {
+		kind = "Event",
+		from = "Server",
+	},
+
 	-- Server confirms the settings it accepted (the client applies only these).
 	Settings_Changed = {
 		kind = "Event",

@@ -23,6 +23,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
+local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Layers = require(script.Parent.Parent.Core.Layers)
@@ -602,6 +603,12 @@ function ChatPanel.new(): ChatPanel
 		systemLine(`{player.DisplayName} left`)
 	end)
 	systemLine("Welcome to HIGH ROLLERS. Be kind; chat is filtered by Roblox.")
+	-- Chip-shop purchases in this room ("aydenfart bought the Gold Nameplate").
+	NetClient.on("Shop_Announce", function(text: string)
+		if type(text) == "string" then
+			systemLine(text, Theme.Color.GoldSoft)
+		end
+	end)
 
 	local self = { Instance = root, VisibilityChanged = visibilityChanged } :: ChatPanel
 

@@ -19,6 +19,8 @@ local Tooltip = require(script.Parent.Parent.Components.Tooltip)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local ProfileCard = require(script.Parent.ProfileCard)
 local SeatPicker = require(script.Parent.SeatPicker)
+local ShopPanel = require(script.Parent.ShopPanel)
+local ChipRules = require(ReplicatedStorage.Shared.Room.ChipRules)
 local VoiceController = require(script.Parent.Parent.Parent.Controllers.VoiceController)
 
 export type Options = {
@@ -108,16 +110,65 @@ function RoomHeader.new(options: Options)
 	})
 
 	local leaveTable =
-		Button.new({ text = "Leave table", variant = "secondary", icon = "users", layoutOrder = 4 })
+		Button.new({ text = "Leave table", variant = "secondary", icon = "users", layoutOrder = 5 })
 	Tooltip.attach(leaveTable.Instance, "Move to the audience")
 	local joinTable =
-		Button.new({ text = "Join table", variant = "primary", icon = "armchair", layoutOrder = 4 })
+		Button.new({ text = "Join table", variant = "primary", icon = "armchair", layoutOrder = 5 })
 	Tooltip.attach(joinTable.Instance, "Take a free seat at the table")
 	local changeSeat =
-		Button.new({ text = "Change seat", variant = "secondary", icon = "armchair", layoutOrder = 5 })
+		Button.new({ text = "Change seat", variant = "secondary", icon = "armchair", layoutOrder = 6 })
 	Tooltip.attach(changeSeat.Instance, "Pick a table seat or watch from the audience")
-	local leave = Button.new({ text = "Leave", variant = "danger", icon = "door-open", layoutOrder = 6 })
+	local leave = Button.new({ text = "Leave", variant = "danger", icon = "door-open", layoutOrder = 7 })
 	Tooltip.attach(leave.Instance, "Back to the Lounge")
+
+	-- Your Table Chips: a gold chip and the balance. Opens the chip shop.
+	local chipText = Style.text("BodyStrong", "0", { LayoutOrder = 2, TextColor3 = Theme.Color.GoldSoft })
+	local chipPill: TextButton = Create("TextButton", {
+		Name = "Chips",
+		Text = "",
+		AutoButtonColor = false,
+		BackgroundColor3 = Theme.Color.Card,
+		Size = UDim2.fromOffset(0, Theme.Size.ControlHeight),
+		AutomaticSize = Enum.AutomaticSize.X,
+		LayoutOrder = 4,
+		Children = {
+			Style.corner(Theme.Radius.Pill),
+			Style.stroke(Theme.Color.Gold, 1, 0.4),
+			Style.padding(0, 12, 0, 8),
+			Style.list(
+				Enum.FillDirection.Horizontal,
+				6,
+				Enum.HorizontalAlignment.Left,
+				Enum.VerticalAlignment.Center
+			),
+			Create("Frame", {
+				Name = "Chip",
+				BackgroundColor3 = Theme.Color.Gold,
+				Size = UDim2.fromOffset(18, 18),
+				LayoutOrder = 1,
+				Children = {
+					Style.corner(Theme.Radius.Pill),
+					Style.stroke(Theme.Color.GoldSoft, 2, 0),
+					Create("Frame", {
+						BackgroundColor3 = Theme.Color.GoldPressed,
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromScale(0.5, 0.5),
+						Size = UDim2.fromOffset(8, 8),
+						Children = { Style.corner(Theme.Radius.Pill) },
+					}),
+				},
+			}),
+			chipText,
+		},
+	})
+	Tooltip.attach(chipPill, "Your Table Chips. Open the chip shop")
+	chipPill.Activated:Connect(ShopPanel.open)
+	local function showChips()
+		local value = player:GetAttribute("HR_Chips")
+		chipText.Text = ChipRules.format(if type(value) == "number" then value else 0)
+	end
+	player:GetAttributeChangedSignal("HR_Chips"):Connect(showChips)
+	showChips()
 
 	local root: Frame = Create("Frame", {
 		Name = "RoomHeader",
@@ -141,6 +192,7 @@ function RoomHeader.new(options: Options)
 			hostAvatar.Instance,
 			info,
 			divider,
+			chipPill,
 			leaveTable.Instance,
 			joinTable.Instance,
 			changeSeat.Instance,

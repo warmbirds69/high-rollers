@@ -25,6 +25,10 @@ export type Settings = { uiScale: number, reducedMotion: boolean, followSpeakers
 -- Added without a version bump: older code simply drops the field.
 export type Equipped = { border: string, frame: string, title: string }
 
+-- Chip-shop Keepsakes (Config/SessionShop ids) bought with Table Chips and kept across
+-- servers. owned: item ids; worn: category -> item id ("" or missing = none).
+export type Keepsakes = { owned: { string }, worn: { [string]: string } }
+
 export type Profile = {
 	version: number,
 	createdAt: number, -- os.time() of the first join
@@ -35,6 +39,7 @@ export type Profile = {
 	roomsVisited: number,
 	settings: Settings,
 	cosmetics: Equipped,
+	keepsakes: Keepsakes,
 }
 
 local UI_SCALES = { 0.9, 1, 1.1, 1.25 }
@@ -54,6 +59,7 @@ function ProfileSchema.new(now: number): Profile
 		roomsVisited = 0,
 		settings = ProfileSchema.defaultSettings(),
 		cosmetics = { border = "", frame = "", title = "" },
+		keepsakes = { owned = {}, worn = {} },
 	}
 end
 
@@ -104,6 +110,37 @@ local function equipped(value: any): Equipped
 	return result
 end
 
+local MAX_KEEPSAKES = 200
+
+local function keepsakes(value: any): Keepsakes
+	local result: Keepsakes = { owned = {}, worn = {} }
+	if type(value) ~= "table" then
+		return result
+	end
+	local seen: { [string]: boolean } = {}
+	if type(value.owned) == "table" then
+		for _, id in value.owned do
+			if type(id) == "string" and #id <= 40 and not seen[id] and #result.owned < MAX_KEEPSAKES then
+				seen[id] = true
+				table.insert(result.owned, id)
+			end
+		end
+	end
+	if type(value.worn) == "table" then
+		local count = 0
+		for category, id in value.worn do
+			if type(category) == "string" and #category <= 20 and type(id) == "string" and seen[id] then
+				count += 1
+				if count > 10 then
+					break
+				end
+				result.worn[category] = id
+			end
+		end
+	end
+	return result
+end
+
 -- Upgrade steps: UPGRADES[n] turns a version-n table into version n+1 (in place).
 local UPGRADES: { [number]: (data: { [string]: any }) -> () } = {}
 
@@ -139,6 +176,7 @@ function ProfileSchema.migrate(raw: any, now: number): (Profile?, string?)
 		roomsVisited = count(data.roomsVisited),
 		settings = settings(data.settings),
 		cosmetics = equipped(data.cosmetics),
+		keepsakes = keepsakes(data.keepsakes),
 	},
 		nil
 end

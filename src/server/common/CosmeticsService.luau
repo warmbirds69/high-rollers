@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
+local SessionShop = require(ReplicatedStorage.Shared.Config.SessionShop)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local ProfileSchema = require(ReplicatedStorage.Shared.Data.ProfileSchema)
 local ProfileService = require(script.Parent.ProfileService)
@@ -23,6 +24,56 @@ end
 local function applyDefaults(player: Player)
 	for _, kind in Cosmetics.KINDS do
 		setAttribute(player, kind, Cosmetics.DEFAULT[kind])
+	end
+end
+
+---------------------------------------------------------------- chip-shop keepsakes
+-- Keepsakes (Config/SessionShop items kept for good) are worn in every server, so they
+-- are applied here, in both places. HR_Keepsakes lists the owned ids (comma-separated)
+-- for the owner's shop panel; HR_Nameplate / HR_Aura carry what is worn.
+
+local function publishKeepsakes(player: Player, profile: ProfileSchema.Profile)
+	player:SetAttribute("HR_Keepsakes", table.concat(profile.keepsakes.owned, ","))
+end
+
+function CosmeticsService.ownsKeepsake(player: Player, itemId: string): boolean
+	local profile = ProfileService.get(player)
+	return profile ~= nil and table.find(profile.keepsakes.owned, itemId) ~= nil
+end
+
+-- Records a keepsake bought in a room. Returns false while the profile isn't loaded.
+function CosmeticsService.addKeepsake(player: Player, itemId: string): boolean
+	local profile = ProfileService.get(player)
+	if not profile then
+		return false
+	end
+	if not table.find(profile.keepsakes.owned, itemId) then
+		table.insert(profile.keepsakes.owned, itemId)
+	end
+	publishKeepsakes(player, profile)
+	return true
+end
+
+-- Remembers which keepsake is worn in a category ("" = none) for the next server.
+function CosmeticsService.setWornKeepsake(player: Player, category: string, itemId: string)
+	local profile = ProfileService.get(player)
+	if profile then
+		if itemId == "" then
+			profile.keepsakes.worn[category] = nil
+		else
+			profile.keepsakes.worn[category] = itemId
+		end
+	end
+end
+
+local function applyKeepsakes(player: Player, profile: ProfileSchema.Profile)
+	publishKeepsakes(player, profile)
+	for category, attribute in SessionShop.ATTRIBUTE do
+		local id = profile.keepsakes.worn[category]
+		local item = SessionShop.get(id)
+		if item and item.category == category and table.find(profile.keepsakes.owned, item.id) then
+			player:SetAttribute(attribute, item.id)
+		end
 	end
 end
 
@@ -68,6 +119,7 @@ function CosmeticsService.start()
 		applyDefaults(player)
 	end
 	ProfileService.Loaded:Connect(applyProfile)
+	ProfileService.Loaded:Connect(applyKeepsakes)
 end
 
 return CosmeticsService

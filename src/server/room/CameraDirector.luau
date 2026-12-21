@@ -24,6 +24,8 @@ local TICK = 0.1
 type Report = { level: number, at: number }
 
 local reports: { [number]: Report } = {}
+-- os.clock() of each player's last talk or chat message (for chip activity rewards).
+local lastActive: { [number]: number } = {}
 local state = CameraRules.new()
 local folder: Instance
 
@@ -71,11 +73,18 @@ local function watchChat()
 				seen[id] = nil
 			end)
 			local now = os.clock()
+			lastActive[source.UserId] = now
 			state = CameraRules.chat(state, speakingNow(now), source.UserId, now)
 			publish()
 		end
 		return true
 	end
+end
+
+-- Seconds since the player last talked or chatted (math.huge = never).
+function CameraDirector.secondsSinceActive(userId: number): number
+	local at = lastActive[userId]
+	return if at then os.clock() - at else math.huge
 end
 
 function CameraDirector.init()
@@ -86,6 +95,7 @@ function CameraDirector.init()
 			reports[player.UserId] = nil
 		elseif canBeHeard(player) then
 			reports[player.UserId] = { level = level, at = os.clock() }
+			lastActive[player.UserId] = os.clock()
 		end
 	end)
 end
@@ -93,6 +103,7 @@ end
 function CameraDirector.start()
 	Players.PlayerRemoving:Connect(function(player)
 		reports[player.UserId] = nil
+		lastActive[player.UserId] = nil
 		state = CameraRules.drop(state, player.UserId)
 		publish()
 	end)

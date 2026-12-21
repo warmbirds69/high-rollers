@@ -7,10 +7,12 @@ local UIController = require(script.Parent.Controllers.UIController)
 local RoomController = require(script.Parent.Controllers.RoomController)
 local LoungeController = require(script.Parent.Controllers.LoungeController)
 local PlayerPicker = require(script.Parent.Controllers.PlayerPicker)
+local ShopEffects = require(script.Parent.Controllers.ShopEffects)
 
 SettingsController.start()
 VoiceController.start()
 UIController.start()
 RoomController.start() -- does nothing outside a room server
 PlayerPicker.start()
+ShopEffects.start() -- shop nameplates, auras and reactions (keepsakes show in the Lounge too)
 task.spawn(LoungeController.start) -- does nothing in a room server

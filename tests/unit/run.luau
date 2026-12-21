@@ -15,6 +15,7 @@ for _, suite in
 		require("./CameraRules.spec"),
 		require("./Leaderboards.spec"),
 		require("./Cosmetics.spec"),
+		require("./Chips.spec"),
 	}
 do
 	suite()

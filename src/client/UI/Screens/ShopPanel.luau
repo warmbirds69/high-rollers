@@ -1,0 +1,341 @@
+--!nonstrict
+-- The chip shop (Config/SessionShop), opened from the room's left rail or the chip pill
+-- in the room header. Tabs per category; each item shows its tier, price and state:
+--   Buy (session) · Keep (keepsake, saved for good, asks to confirm) · Wear / Worn
+--   Play (one-off reactions)
+-- Every purchase is a server request (Shop_Buy / Shop_Equip); the server checks it.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Theme = require(ReplicatedStorage.Shared.Theme)
+local SessionShop = require(ReplicatedStorage.Shared.Config.SessionShop)
+local ChipRules = require(ReplicatedStorage.Shared.Room.ChipRules)
+local NetClient = require(ReplicatedStorage.Shared.Net.Client)
+local Create = require(script.Parent.Parent.Core.Create)
+local Style = require(script.Parent.Parent.Core.Style)
+local Panel = require(script.Parent.Parent.Components.Panel)
+local Tabs = require(script.Parent.Parent.Components.Tabs)
+local Button = require(script.Parent.Parent.Components.Button)
+local Chip = require(script.Parent.Parent.Components.Chip)
+local Toast = require(script.Parent.Parent.Components.Toast)
+local PanelHost = require(script.Parent.PanelHost)
+
+local ShopPanel = {}
+
+local WIDTH = 580
+local ROW_H = 84
+
+local TIER_TONE = {
+	Common = "neutral",
+	Rare = "purple",
+	Exclusive = "gold",
+	Legendary = "gold",
+}
+
+local panel: Panel.Panel? = nil
+local tabs = nil
+local list: Frame? = nil
+local busy = false
+local confirmKeep: string? = nil
+local render: () -> ()
+
+local function balance(): number
+	local value = Players.LocalPlayer:GetAttribute("HR_Chips")
+	return if type(value) == "number" then value else 0
+end
+
+local function idSet(attribute: string): { [string]: boolean }
+	local set = {}
+	local text = Players.LocalPlayer:GetAttribute(attribute)
+	if type(text) == "string" then
+		for id in string.gmatch(text, "[^,]+") do
+			set[id] = true
+		end
+	end
+	return set
+end
+
+local function request(name: string, payload, onOk: (() -> ())?)
+	if busy then
+		return
+	end
+	busy = true
+	task.spawn(function()
+		local ok, result = pcall(NetClient.invoke, name, payload)
+		busy = false
+		if ok and type(result) == "table" and result.ok then
+			if onOk then
+				onOk()
+			end
+		else
+			local message = if ok
+					and type(result) == "table"
+					and type(result.message) == "string"
+				then result.message
+				else "That didn't work. Try again in a moment."
+			Toast.show(message, "error", 3)
+		end
+		render()
+	end)
+end
+
+local function swatch(item): Frame
+	local frame = Create("Frame", {
+		BackgroundColor3 = Theme.Color.CardRaised,
+		Size = UDim2.fromOffset(48, 48),
+		LayoutOrder = 1,
+		Children = { Style.corner(Theme.Radius.Pill) },
+	})
+	local colors = {}
+	for _, h in item.colors do
+		table.insert(colors, Color3.fromHex(h))
+	end
+	local icon = if item.category == "nameplate"
+		then "user"
+		elseif item.category == "aura" then "sparkles"
+		elseif item.id == "reaction_hearts" then "smile"
+		elseif item.id == "reaction_applause" then "hand"
+		else "star"
+	local image = Style.icon(icon, 24, colors[1] or Theme.Color.Gold, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+	})
+	image.Parent = frame
+	local ring = Style.stroke(colors[1] or Theme.Color.Line, 2)
+	ring.Parent = frame
+	if #colors >= 2 then
+		ring.Color = Color3.new(1, 1, 1)
+		Create(
+			"UIGradient",
+			{ Rotation = 45, Color = ColorSequence.new(colors[1], colors[2]), Parent = ring }
+		)
+	end
+	return frame
+end
+
+local function actionButton(text: string, variant: string, order: number, run: () -> ())
+	local button = Button.new({ text = text, variant = variant, layoutOrder = order })
+	button.Activated:Connect(run)
+	return button.Instance
+end
+
+local function row(item, order: number, owned, kept, worn): Frame
+	local actions = Create("Frame", {
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(0, Theme.Size.ControlHeight),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Children = {
+			Style.list(
+				Enum.FillDirection.Horizontal,
+				6,
+				Enum.HorizontalAlignment.Right,
+				Enum.VerticalAlignment.Center
+			),
+		},
+	})
+	local isWorn = SessionShop.isWorn(item.category)
+	local have = balance()
+	local price = ChipRules.format(item.price)
+
+	if item.kind == "oneoff" then
+		actionButton(`Play · {price}`, if have >= item.price then "primary" else "secondary", 1, function()
+			request("Shop_Buy", { itemId = item.id, keepsake = false })
+		end).Parent =
+			actions
+	else
+		if owned or kept then
+			if isWorn then
+				if worn then
+					actionButton("Worn", "secondary", 2, function()
+						request("Shop_Equip", { category = item.category, itemId = "" })
+					end).Parent =
+						actions
+				else
+					actionButton("Wear", "primary", 2, function()
+						request("Shop_Equip", { category = item.category, itemId = item.id })
+					end).Parent =
+						actions
+				end
+			end
+		else
+			actionButton(
+				`Buy · {price}`,
+				if have >= item.price then "primary" else "secondary",
+				2,
+				function()
+					request("Shop_Buy", { itemId = item.id, keepsake = false })
+				end
+			).Parent =
+				actions
+		end
+		if item.keepsakePrice and not kept then
+			local keepPrice = ChipRules.format(item.keepsakePrice)
+			local confirming = confirmKeep == item.id
+			actionButton(
+				if confirming then `Confirm · {keepPrice}` else `Keep · {keepPrice}`,
+				if confirming then "primary" else "ghost",
+				3,
+				function()
+					if confirmKeep ~= item.id then
+						confirmKeep = item.id
+						render()
+						task.delay(4, function()
+							if confirmKeep == item.id then
+								confirmKeep = nil
+								render()
+							end
+						end)
+						return
+					end
+					confirmKeep = nil
+					request("Shop_Buy", { itemId = item.id, keepsake = true }, function()
+						Toast.show(`{item.name} is yours to keep in every server`, "success", 3)
+					end)
+				end
+			).Parent =
+				actions
+		end
+	end
+
+	local tags = Create("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(0, 20),
+		AutomaticSize = Enum.AutomaticSize.X,
+		LayoutOrder = 1,
+		Children = {
+			Style.list(
+				Enum.FillDirection.Horizontal,
+				6,
+				Enum.HorizontalAlignment.Left,
+				Enum.VerticalAlignment.Center
+			),
+			Style.text("BodyStrong", item.name, { LayoutOrder = 1 }),
+			Chip.new({ text = item.tier, tone = TIER_TONE[item.tier] or "neutral", layoutOrder = 2 }).Instance,
+			if kept then Chip.new({ text = "Kept", tone = "gold", layoutOrder = 3 }).Instance else nil,
+		},
+	})
+
+	return Create("Frame", {
+		Name = item.id,
+		BackgroundColor3 = Theme.Color.Card,
+		Size = UDim2.new(1, 0, 0, ROW_H),
+		LayoutOrder = order,
+		Children = {
+			Style.corner(Theme.Radius.Card),
+			Style.stroke(if worn then Theme.Color.Gold else Theme.Color.Line),
+			Create("Frame", {
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(14, 0),
+				Size = UDim2.new(1, -260, 1, 0),
+				Children = {
+					Style.list(
+						Enum.FillDirection.Horizontal,
+						12,
+						Enum.HorizontalAlignment.Left,
+						Enum.VerticalAlignment.Center
+					),
+					swatch(item),
+					Create("Frame", {
+						BackgroundTransparency = 1,
+						Size = UDim2.new(1, -60, 0, 0),
+						AutomaticSize = Enum.AutomaticSize.Y,
+						LayoutOrder = 2,
+						Children = {
+							Style.list(Enum.FillDirection.Vertical, 4, Enum.HorizontalAlignment.Left),
+							tags,
+							Style.text("Meta", item.description, {
+								LayoutOrder = 2,
+								AutomaticSize = Enum.AutomaticSize.Y,
+								Size = UDim2.new(1, 0, 0, 0),
+								TextWrapped = true,
+							}),
+						},
+					}),
+				},
+			}),
+			actions,
+		},
+	})
+end
+
+render = function()
+	local holder = list
+	local p = panel
+	if not holder or not tabs or not p then
+		return
+	end
+	p:setTitle(
+		"Chip shop",
+		`You have {ChipRules.format(balance())} chips. Chips reset when you leave; Keepsakes stay with you.`
+	)
+	for _, child in holder:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local category = tabs:getSelected()
+	local owned = idSet("HR_ShopOwned")
+	local kept = idSet("HR_Keepsakes")
+	local wornAttribute = SessionShop.ATTRIBUTE[category]
+	local wornId = if wornAttribute then Players.LocalPlayer:GetAttribute(wornAttribute) else nil
+	for i, item in SessionShop.inCategory(category) do
+		row(item, i, owned[item.id] == true, kept[item.id] == true, wornId == item.id).Parent = holder
+	end
+end
+
+local function getPanel(): Panel.Panel
+	if panel then
+		return panel
+	end
+	local p = Panel.new({ title = "Chip shop", subtitle = "", width = WIDTH, maxHeight = 660 })
+	local specs = {}
+	for _, category in SessionShop.CATEGORIES do
+		table.insert(specs, { id = category.id, label = category.label })
+	end
+	tabs = Tabs.new(specs, SessionShop.CATEGORIES[1].id, 1)
+	tabs.Instance.Parent = p.Body
+	tabs.Changed:Connect(function()
+		confirmKeep = nil
+		render()
+	end)
+	list = Create("Frame", {
+		Name = "Items",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = 2,
+		Children = { Style.list(Enum.FillDirection.Vertical, 8, Enum.HorizontalAlignment.Left) },
+		Parent = p.Body,
+	})
+	panel = p
+	local player = Players.LocalPlayer
+	for _, attribute in { "HR_Chips", "HR_ShopOwned", "HR_Keepsakes", "HR_Nameplate", "HR_Aura" } do
+		player:GetAttributeChangedSignal(attribute):Connect(function()
+			if PanelHost.current() == p then
+				render()
+			end
+		end)
+	end
+	return p
+end
+
+function ShopPanel.toggle()
+	local p = getPanel()
+	if PanelHost.current() == p then
+		PanelHost.hide()
+	else
+		PanelHost.show(p)
+		render()
+	end
+end
+
+function ShopPanel.open()
+	local p = getPanel()
+	PanelHost.show(p)
+	render()
+end
+
+return ShopPanel

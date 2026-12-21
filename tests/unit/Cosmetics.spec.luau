@@ -68,5 +68,17 @@ return function()
 			local fresh = ProfileSchema.migrate(nil, 100)
 			H.equal(fresh.cosmetics.title, "", "new profile")
 		end)
+
+		H.test("keepsakes keep owned ids once; worn must be owned", function()
+			local p = ProfileSchema.migrate({
+				keepsakes = {
+					owned = { "aura_golddust", "aura_golddust", 7, "nameplate_gold" },
+					worn = { aura = "aura_golddust", nameplate = "nameplate_neon" },
+				},
+			}, 100)
+			H.equal(#p.keepsakes.owned, 2, "deduped, bad type dropped")
+			H.equal(p.keepsakes.worn.aura, "aura_golddust", "owned worn kept")
+			H.equal(p.keepsakes.worn.nameplate, nil, "not owned, dropped")
+		end)
 	end)
 end

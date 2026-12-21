@@ -16,6 +16,9 @@ local SeatRow = require(script.Parent.Parent.UI.Screens.SeatRow)
 local RoomCamera = require(script.Parent.RoomCamera)
 local RoomContext = require(script.Parent.RoomContext)
 local HeadBadges = require(script.Parent.Parent.UI.Screens.HeadBadges)
+local ShopPanel = require(script.Parent.Parent.UI.Screens.ShopPanel)
+local ChipStacks = require(script.Parent.ChipStacks)
+local UIController = require(script.Parent.UIController)
 
 local RoomController = {}
 
@@ -91,6 +94,12 @@ function RoomController.start()
 			hostSeat = env.hostSeat,
 		})
 		HeadBadges.start()
+		ChipStacks.start(map, RoomContext.get())
+		local rail = UIController.rail
+		if rail then
+			local shopButton = rail:add("ChipShop", "sparkles", "Chip shop", 3)
+			shopButton.Activated:Connect(ShopPanel.toggle)
+		end
 		RoomHeader.new({
 			folder = folder,
 			fallbackName = env.displayName,
