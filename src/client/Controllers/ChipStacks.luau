@@ -433,7 +433,9 @@ local function watchHover()
 		if input.UserInputType ~= Enum.UserInputType.MouseMovement then
 			return
 		end
-		local stack = if processed then nil else stackAt(Vector2.new(input.Position.X, input.Position.Y))
+		-- GetMouseLocation is in viewport space (it includes the top bar inset), which is
+		-- what ViewportPointToRay expects; input.Position is not.
+		local stack = if processed then nil else stackAt(UserInputService:GetMouseLocation())
 		if stack ~= hovered then
 			showHover(stack)
 		end

@@ -13,6 +13,7 @@ local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Toast = require(script.Parent.Parent.UI.Components.Toast)
 local PlayerPicker = require(script.Parent.PlayerPicker)
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 
 local ReactionRail = {}
 
@@ -81,7 +82,10 @@ function ReactionRail.start(rail)
 		if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then
 			return
 		end
-		local at = Vector2.new(input.Position.X, input.Position.Y)
+		-- Viewport space, as PlayerPicker.playerAt expects (touch positions skip the top bar inset).
+		local at = if kind == Enum.UserInputType.MouseButton1
+			then UserInputService:GetMouseLocation()
+			else Vector2.new(input.Position.X, input.Position.Y) + GuiService:GetGuiInset()
 		if PlayerPicker.playerAt(at) then
 			return -- that click opens the player's card
 		end
