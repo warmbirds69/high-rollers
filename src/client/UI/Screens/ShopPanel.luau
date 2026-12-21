@@ -2,7 +2,7 @@
 -- The chip shop (Config/SessionShop), opened from the room's left rail or the chip pill
 -- in the room header. Tabs per category; each item shows its tier, price and state:
 --   Buy (session) · Keep (keepsake, saved for good, asks to confirm) · Wear / Worn
---   Play (one-off reactions)
+--   Buy 5 (reaction / Toast packs, played from the left rail: ReactionRail)
 -- Every purchase is a server request (Shop_Buy / Shop_Equip); the server checks it.
 
 local Players = game:GetService("Players")
@@ -164,15 +164,23 @@ local function row(item, order: number, owned, kept, worn): Frame
 	local have = balance()
 	local price = ChipRules.format(item.price)
 
-	if item.kind == "oneoff" then
-		local ready = have >= item.price
-		if item.needs then
-			local attribute = SessionShop.ATTRIBUTE[item.needs]
-			ready = ready and attribute ~= nil and Players.LocalPlayer:GetAttribute(attribute) ~= nil
+	if item.kind == "uses" then
+		-- Packs of plays; you fire them from the buttons on the left of the screen.
+		local left =
+			SessionShop.decodeUses(Players.LocalPlayer:GetAttribute(SessionShop.USES_ATTRIBUTE))[item.id]
+		if left and left > 0 then
+			Chip.new({ text = `{left} left`, tone = "purple", layoutOrder = 1 }).Instance.Parent = actions
 		end
-		actionButton(`Play · {price}`, if ready then "primary" else "secondary", 1, function()
-			request("Shop_Buy", { itemId = item.id, keepsake = false })
-		end).Parent =
+		actionButton(
+			`Buy {item.uses or 1} · {price}`,
+			if have >= item.price then "primary" else "secondary",
+			2,
+			function()
+				request("Shop_Buy", { itemId = item.id, keepsake = false }, function()
+					Toast.show(`{item.name} added to the buttons on the left`, "success", 3)
+				end)
+			end
+		).Parent =
 			actions
 	else
 		if owned or kept then
@@ -352,7 +360,8 @@ local function getPanel(): Panel.Panel
 	})
 	panel = p
 	local player = Players.LocalPlayer
-	local watched = { "HR_Chips", "HR_ShopOwned", "HR_Keepsakes", SessionShop.DRINK_UNTIL }
+	local watched =
+		{ "HR_Chips", "HR_ShopOwned", "HR_Keepsakes", SessionShop.DRINK_UNTIL, SessionShop.USES_ATTRIBUTE }
 	for _, attribute in SessionShop.ATTRIBUTE do
 		table.insert(watched, attribute)
 	end

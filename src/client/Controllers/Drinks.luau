@@ -1,8 +1,10 @@
 --!nonstrict
 -- Chip-shop drinks (mocktails), drawn by every client:
---   * HR_Drink on a player = the glass they hold (built from parts, welded to the right
---     hand). The server clears it when the 10 minutes run out.
---   * Shop_Effect "drink_toast": the player raises their glass with a clink and sparkle.
+--   * HR_Drink on a player = the glass they hold. The right arm bends into a holding
+--     pose (Motor6D C0, no animation upload), the glass is built from parts and welded
+--     to the hand, and every so often they take a sip. The server clears HR_Drink when
+--     the 10 minutes run out.
+--   * Shop_Effect "drink_toast": the player raises their glass high with a clink.
 -- Works in rooms and the Lounge (drinks are only sold in rooms, so the Lounge has none).
 
 local Players = game:GetService("Players")
@@ -20,6 +22,7 @@ local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 local CLINK = "rbxasset://sounds/electronicpingshort.wav"
 
 local UPRIGHT = CFrame.Angles(0, 0, math.rad(90)) -- a Cylinder's axis is X; this stands it up
+local SCALE = 1.5 -- glasses are a little larger than life so they read from the room camera
 
 local function glassPart(
 	model: Model,
@@ -31,6 +34,7 @@ local function glassPart(
 	material: Enum.Material,
 	transparency: number?
 )
+	y, height, diameter = y * SCALE, height * SCALE, diameter * SCALE
 	local p = Instance.new("Part")
 	p.Shape = Enum.PartType.Cylinder
 	p.Size = Vector3.new(height, diameter, diameter)
@@ -95,16 +99,112 @@ BUILDERS.drink_flute = function(model: Model, base: CFrame, item)
 	return drink
 end
 
-local function handOf(character: Model): (BasePart?, CFrame)
-	local hand = character:FindFirstChild("RightHand")
-	if hand and hand:IsA("BasePart") then
-		return hand, CFrame.new(0, -0.3, -0.3)
+---------------------------------------------------------------- arm poses
+
+-- The right arm's joints (R15: shoulder + elbow; R6: shoulder only) and their rest C0.
+type Arm = {
+	shoulder: Motor6D,
+	elbow: Motor6D?,
+	rest: CFrame,
+	elbowRest: CFrame?,
+	r6: boolean,
+	tween: { Tween },
+}
+
+local arms: { [Model]: Arm } = {}
+local holding: { [Model]: boolean } = {} -- characters holding a glass
+local busy: { [Model]: boolean } = {} -- mid sip or toast
+
+local function armOf(character: Model): Arm?
+	local existing = arms[character]
+	if existing then
+		return existing
 	end
-	local arm = character:FindFirstChild("Right Arm") -- R6
-	if arm and arm:IsA("BasePart") then
-		return arm, CFrame.new(0, -1.1, -0.35)
+	local upper = character:FindFirstChild("RightUpperArm")
+	local shoulder = upper and upper:FindFirstChild("RightShoulder")
+	local lower = character:FindFirstChild("RightLowerArm")
+	local elbow = lower and lower:FindFirstChild("RightElbow")
+	local arm: Arm? = nil
+	if shoulder and shoulder:IsA("Motor6D") then
+		arm = {
+			shoulder = shoulder,
+			elbow = if elbow and elbow:IsA("Motor6D") then elbow else nil,
+			rest = shoulder.C0,
+			elbowRest = if elbow and elbow:IsA("Motor6D") then elbow.C0 else nil,
+			r6 = false,
+			tween = {},
+		}
+	else
+		local torso = character:FindFirstChild("Torso") -- R6
+		local joint = torso and torso:FindFirstChild("Right Shoulder")
+		if joint and joint:IsA("Motor6D") then
+			arm = { shoulder = joint, rest = joint.C0, r6 = true, tween = {} }
+		end
 	end
-	return nil, CFrame.identity
+	if arm then
+		arms[character] = arm
+		character.AncestryChanged:Connect(function()
+			if not character.Parent then
+				arms[character] = nil
+				holding[character] = nil
+				busy[character] = nil
+			end
+		end)
+	end
+	return arm
+end
+
+-- Raise the upper arm forward by `lift` degrees and bend the elbow by `bend` degrees.
+local function pose(arm: Arm, lift: number, bend: number, seconds: number)
+	for _, t in arm.tween do
+		t:Cancel()
+	end
+	table.clear(arm.tween)
+	local shoulderGoal = arm.rest
+		* (
+			if arm.r6
+				then CFrame.Angles(0, 0, math.rad(lift + bend * 0.5))
+				else CFrame.Angles(math.rad(lift), 0, 0)
+		)
+	local info = TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	local function go(joint: Motor6D, goal: CFrame)
+		if seconds <= 0 then
+			joint.C0 = goal
+		else
+			local t = TweenService:Create(joint, info, { C0 = goal })
+			table.insert(arm.tween, t)
+			t:Play()
+		end
+	end
+	go(arm.shoulder, shoulderGoal)
+	if arm.elbow and arm.elbowRest then
+		go(arm.elbow, arm.elbowRest * CFrame.Angles(math.rad(bend), 0, 0))
+	end
+end
+
+local HOLD = { lift = 35, bend = 70 } -- glass in front of the chest
+local SIP = { lift = 55, bend = 125 } -- glass at the mouth
+local RAISE = { lift = 150, bend = 10 } -- the Toast: glass held high
+
+---------------------------------------------------------------- the glass
+
+local function handOf(character: Model): BasePart?
+	local hand = character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
+	return if hand and hand:IsA("BasePart") then hand else nil
+end
+
+local function removeGlass(character: Model)
+	local old = character:FindFirstChild(GLASS_NAME)
+	if old then
+		old:Destroy()
+	end
+	if holding[character] then
+		holding[character] = nil
+		local arm = armOf(character)
+		if arm then
+			pose(arm, 0, 0, 0.4)
+		end
+	end
 end
 
 local function apply(player: Player)
@@ -114,22 +214,35 @@ local function apply(player: Player)
 	end
 	local item = SessionShop.get(player:GetAttribute(SessionShop.ATTRIBUTE.drink))
 	local old = character:FindFirstChild(GLASS_NAME)
-	if old and (not item or old:GetAttribute("ItemId") ~= item.id) then
-		old:Destroy()
-		old = nil
+	if old and item and old:GetAttribute("ItemId") == item.id then
+		return
 	end
+	removeGlass(character)
 	local build = item and BUILDERS[item.id]
-	if not build or old then
+	if not build then
 		return
 	end
-	local hand, offset = handOf(character)
-	if not hand then
+	local hand = handOf(character)
+	local arm = armOf(character)
+	local rootPart = character:FindFirstChild("HumanoidRootPart")
+	if not (hand and rootPart) then
 		return
 	end
+	-- Bend the arm first, then build the glass upright in the hand where it now is.
+	if arm then
+		pose(arm, HOLD.lift, HOLD.bend, 0)
+		holding[character] = true
+	end
+	task.wait() -- let the joints move the hand
+	if player:GetAttribute(SessionShop.ATTRIBUTE.drink) ~= item.id or not hand.Parent then
+		return
+	end
+	local facing = rootPart.CFrame - rootPart.CFrame.Position
+	local base = CFrame.new(hand.Position) * facing * CFrame.new(0, -0.35 * SCALE, -0.1)
 	local model = Instance.new("Model")
 	model.Name = GLASS_NAME
 	model:SetAttribute("ItemId", item.id)
-	local top = build(model, hand.CFrame * offset, item)
+	local top = build(model, base, item)
 	model.PrimaryPart = top
 	for _, p in model:GetChildren() do
 		if p:IsA("BasePart") then
@@ -156,23 +269,26 @@ local function track(player: Player)
 	end
 end
 
----------------------------------------------------------------- the Toast
+---------------------------------------------------------------- sips and the Toast
 
-local function shoulderOf(character: Model): (Motor6D?, CFrame)
-	local upper = character:FindFirstChild("RightUpperArm")
-	local joint = upper and upper:FindFirstChild("RightShoulder")
-	if joint and joint:IsA("Motor6D") then
-		return joint, CFrame.Angles(math.rad(105), 0, 0)
+local function gesture(character: Model, target, hold: number)
+	local arm = armOf(character)
+	if not arm or busy[character] then
+		return
 	end
-	local torso = character:FindFirstChild("Torso") -- R6
-	joint = torso and torso:FindFirstChild("Right Shoulder")
-	if joint and joint:IsA("Motor6D") then
-		return joint, CFrame.Angles(0, 0, math.rad(105))
-	end
-	return nil, CFrame.identity
+	busy[character] = true
+	pose(arm, target.lift, target.bend, 0.45)
+	task.delay(0.45 + hold, function()
+		busy[character] = nil
+		if character.Parent then
+			if holding[character] then
+				pose(arm, HOLD.lift, HOLD.bend, 0.5)
+			else
+				pose(arm, 0, 0, 0.5)
+			end
+		end
+	end)
 end
-
-local raising: { [Motor6D]: boolean } = {}
 
 local function toast(userId: number)
 	local player = Players:GetPlayerByUserId(userId)
@@ -180,23 +296,7 @@ local function toast(userId: number)
 	if not character then
 		return
 	end
-	local joint, lift = shoulderOf(character)
-	if joint and not raising[joint] then
-		raising[joint] = true
-		local rest = joint.C0
-		local up =
-			TweenService:Create(joint, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-				C0 = rest * lift,
-			})
-		up:Play()
-		task.delay(1.6, function()
-			local down = TweenService:Create(joint, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { C0 = rest })
-			down.Completed:Connect(function()
-				raising[joint] = nil
-			end)
-			down:Play()
-		end)
-	end
+	gesture(character, RAISE, 1.4)
 	-- Clink and a little sparkle at the glass, once the glass is up.
 	task.delay(0.35, function()
 		local glass = character:FindFirstChild(GLASS_NAME)
@@ -237,6 +337,17 @@ function Drinks.start()
 	for _, player in Players:GetPlayers() do
 		track(player)
 	end
+	-- Every so often, everyone holding a glass takes a sip (each at their own moment).
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for character in holding do
+				if not busy[character] and math.random() < 0.09 then
+					gesture(character, SIP, 1.1)
+				end
+			end
+		end
+	end)
 	Players.PlayerAdded:Connect(track)
 	NetClient.on("Shop_Effect", function(userId: number, itemId: string)
 		if itemId == "drink_toast" then

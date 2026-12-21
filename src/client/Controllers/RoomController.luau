@@ -20,6 +20,7 @@ local ShopPanel = require(script.Parent.Parent.UI.Screens.ShopPanel)
 local ChipStacks = require(script.Parent.ChipStacks)
 local SeatStyles = require(script.Parent.SeatStyles)
 local Entrances = require(script.Parent.Entrances)
+local ReactionRail = require(script.Parent.ReactionRail)
 local UIController = require(script.Parent.UIController)
 local Toast = require(script.Parent.Parent.UI.Components.Toast)
 
@@ -116,6 +117,7 @@ function RoomController.start()
 		if rail then
 			local shopButton = rail:add("ChipShop", "sparkles", "Chip shop", 3)
 			shopButton.Activated:Connect(ShopPanel.toggle)
+			ReactionRail.start(rail) -- your reaction / Toast plays
 		end
 		RoomHeader.new({
 			folder = folder,

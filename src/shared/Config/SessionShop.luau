@@ -2,7 +2,8 @@
 -- The chip shop in every room (Milestone 9). Prices are in Table Chips.
 --   session  lasts until you leave the room server
 --   timed    lasts `seconds`, then can be bought again
---   oneoff   plays once (reactions); `cooldown` seconds between uses
+--   uses     a pack of `uses` plays (reactions, the Toast), fired from the left rail;
+--            `cooldown` seconds between plays. Unused plays reset when you leave.
 -- keepsakePrice: the item can also be bought as a Keepsake, saved to your profile and
 -- shown in every server (nil = session only). Everything is cosmetic; nothing is random.
 -- unique: one per room server (Legendary); while someone owns it nobody else can buy it.
@@ -11,7 +12,7 @@
 -- Colours are hex strings so this file loads in unit tests.
 
 export type Category = string -- "seat" | "drink" | "nameplate" | "aura" | "entrance" | "reaction"
-export type Kind = string -- "session" | "timed" | "oneoff"
+export type Kind = string -- "session" | "timed" | "uses"
 
 export type Item = {
 	id: string,
@@ -23,6 +24,8 @@ export type Item = {
 	kind: Kind,
 	seconds: number?,
 	cooldown: number?,
+	uses: number?,
+	icon: string?, -- rail icon for "uses" items
 	keepsakePrice: number?,
 	unique: boolean?,
 	needs: string?,
@@ -119,10 +122,12 @@ local items: { Item } = {
 		id = "drink_toast",
 		category = "drink",
 		name = "Toast",
-		description = "Raise your glass to the room, with a clink. Needs a drink in your hand.",
+		description = "5 toasts: raise your glass to the room, with a clink. Needs a drink in your hand.",
 		tier = "Common",
-		price = 50,
-		kind = "oneoff",
+		price = 150,
+		kind = "uses",
+		uses = 5,
+		icon = "bell",
 		cooldown = 8,
 		needs = "drink",
 		colors = { GOLD },
@@ -222,15 +227,17 @@ local items: { Item } = {
 		colors = { "#B3202E", GOLD },
 	},
 
-	-- Reactions: one-off effects everyone sees.
+	-- Reactions: packs of plays everyone sees, fired from the left rail.
 	{
 		id = "reaction_confetti",
 		category = "reaction",
 		name = "Confetti",
-		description = "A burst of confetti above you.",
+		description = "5 bursts of confetti above you.",
 		tier = "Common",
-		price = 50,
-		kind = "oneoff",
+		price = 200,
+		kind = "uses",
+		uses = 5,
+		icon = "star",
 		cooldown = 5,
 		colors = { GOLD, PURPLE_SOFT, "#FFFFFF" },
 	},
@@ -238,10 +245,12 @@ local items: { Item } = {
 		id = "reaction_applause",
 		category = "reaction",
 		name = "Applause",
-		description = "Clapping hands and gold sparks rise above you.",
+		description = "5 rounds of clapping hands and gold sparks.",
 		tier = "Common",
-		price = 50,
-		kind = "oneoff",
+		price = 200,
+		kind = "uses",
+		uses = 5,
+		icon = "hand",
 		cooldown = 5,
 		colors = { GOLD_SOFT },
 	},
@@ -249,10 +258,12 @@ local items: { Item } = {
 		id = "reaction_hearts",
 		category = "reaction",
 		name = "Hearts",
-		description = "Hearts float up above you.",
+		description = "5 bunches of hearts floating up above you.",
 		tier = "Common",
-		price = 50,
-		kind = "oneoff",
+		price = 200,
+		kind = "uses",
+		uses = 5,
+		icon = "smile",
 		cooldown = 5,
 		colors = { "#E87896" },
 	},
@@ -307,7 +318,7 @@ function SessionShop.isWorn(category: string): boolean
 	return SessionShop.ATTRIBUTE[category] ~= nil
 end
 
-export type Refusal = "Unknown" | "NotKeepsake" | "Owned" | "TooPoor" | "Cooldown" | "Taken" | "Needs"
+export type Refusal = "Unknown" | "NotKeepsake" | "Owned" | "TooPoor" | "Cooldown" | "Taken" | "Needs" | "NoUses"
 
 -- What the room knows about a purchase: `taken` = another player owns this unique item;
 -- `hasNeed` = the player has the item's `needs` category (for example a drink).
@@ -321,8 +332,8 @@ function SessionShop.check(
 	balance: number,
 	ownedSession: boolean,
 	ownedKeepsake: boolean,
-	lastUsed: number?,
-	now: number,
+	_lastUsed: number?, -- unused since reactions became packs (plays are checked by checkUse)
+	_now: number,
 	room: RoomState?
 ): (boolean, Refusal?, number?)
 	if not item then
@@ -331,9 +342,7 @@ function SessionShop.check(
 	if item.unique and room and room.taken then
 		return false, "Taken", nil
 	end
-	if item.needs and not (room and room.hasNeed) then
-		return false, "Needs", nil
-	end
+
 	if asKeepsake then
 		if not item.keepsakePrice then
 			return false, "NotKeepsake", nil
@@ -349,17 +358,63 @@ function SessionShop.check(
 		return true, nil, price
 	end
 	-- Session items once per visit; a timed item (drink) again only after it runs out.
-	if item.kind ~= "oneoff" and (ownedSession or ownedKeepsake) then
+	-- Packs of plays ("uses") can be bought again any time.
+	if item.kind ~= "uses" and (ownedSession or ownedKeepsake) then
 		return false, "Owned", nil
-	end
-	if item.kind == "oneoff" and lastUsed and now - lastUsed < (item.cooldown or 0) then
-		return false, "Cooldown", nil
 	end
 	if balance < item.price then
 		return false, "TooPoor", item.price
 	end
 	return true, nil, item.price
 end
+
+-- Whether a "uses" item can be played now: plays left, the cooldown, and its `needs`.
+function SessionShop.checkUse(
+	item: Item?,
+	left: number,
+	lastUsed: number?,
+	now: number,
+	room: RoomState?
+): (boolean, Refusal?)
+	if not item or item.kind ~= "uses" then
+		return false, "Unknown"
+	end
+	if left <= 0 then
+		return false, "NoUses"
+	end
+	if lastUsed and now - lastUsed < (item.cooldown or 0) then
+		return false, "Cooldown"
+	end
+	if item.needs and not (room and room.hasNeed) then
+		return false, "Needs"
+	end
+	return true, nil
+end
+
+-- "reaction_confetti=3,drink_toast=5" <-> { reaction_confetti = 3, drink_toast = 5 }
+function SessionShop.encodeUses(uses: { [string]: number }): string
+	local parts = {}
+	for id, count in uses do
+		if count > 0 then
+			table.insert(parts, `{id}={count}`)
+		end
+	end
+	table.sort(parts)
+	return table.concat(parts, ",")
+end
+
+function SessionShop.decodeUses(text: any): { [string]: number }
+	local result: { [string]: number } = {}
+	if type(text) == "string" then
+		for id, count in string.gmatch(text, "([%w_]+)=(%d+)") do
+			result[id] = tonumber(count) :: number
+		end
+	end
+	return result
+end
+
+-- Player attribute with the plays left of every "uses" item.
+SessionShop.USES_ATTRIBUTE = "HR_ShopUses"
 
 SessionShop.REFUSAL_TEXT = table.freeze({
 	Unknown = "That item isn't in the shop.",
@@ -369,6 +424,7 @@ SessionShop.REFUSAL_TEXT = table.freeze({
 	Cooldown = "Give it a few seconds.",
 	Taken = "Someone in this room already has that. Only one per room.",
 	Needs = "You need a drink in your hand first.",
+	NoUses = "You're out of those. Get more in the Chip shop.",
 } :: { [string]: string })
 
 return table.freeze(SessionShop)

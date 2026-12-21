@@ -8,7 +8,8 @@
 --   * Unique items (Royal Throne): one owner per room; the owner's name is published on
 --     ReplicatedStorage.HR_Room as attribute "Taken_<itemId>".
 --   * Keepsakes are saved to the profile (CosmeticsService) and worn in every server.
---   * One-off items (reactions, the Toast) are played for everyone with Shop_Effect.
+--   * "uses" items (reactions, the Toast) are packs of plays; Shop_Use spends one and
+--     plays it for everyone with Shop_Effect. Plays left: attribute HR_ShopUses.
 --   * Entrances play (Shop_Effect) each time the player takes a table seat.
 -- Worn items are Player attributes (SessionShop.ATTRIBUTE), drawn by every client.
 -- HR_ShopOwned lists the session-owned ids (comma-separated) for the owner's panel.
@@ -32,6 +33,19 @@ type Result = { ok: boolean, message: string? }
 -- true = owned for the session; a number = timed, owned until that os.clock().
 local owned: { [Player]: { [string]: boolean | number } } = {}
 local lastUsed: { [Player]: { [string]: number } } = {}
+local usesLeft: { [Player]: { [string]: number } } = {}
+
+local function publishUses(player: Player)
+	player:SetAttribute(SessionShop.USES_ATTRIBUTE, SessionShop.encodeUses(usesLeft[player] or {}))
+end
+
+local function hasNeed(player: Player, item: SessionShop.Item): boolean
+	if not item.needs then
+		return true
+	end
+	local attribute = SessionShop.ATTRIBUTE[item.needs]
+	return attribute ~= nil and player:GetAttribute(attribute) ~= nil
+end
 
 local function roomFolder(): Instance?
 	return ReplicatedStorage:FindFirstChild("HR_Room")
@@ -139,10 +153,6 @@ local function buy(player: Player, request: { itemId: string, keepsake: boolean 
 			local owner = ownerOf(item.id)
 			room.taken = owner ~= nil and owner ~= player
 		end
-		if item.needs then
-			local attribute = SessionShop.ATTRIBUTE[item.needs]
-			room.hasNeed = attribute ~= nil and player:GetAttribute(attribute) ~= nil
-		end
 	end
 	local ok, reason, price = SessionShop.check(
 		item,
@@ -172,6 +182,12 @@ local function buy(player: Player, request: { itemId: string, keepsake: boolean 
 
 	if request.keepsake then
 		CosmeticsService.addKeepsake(player, item.id)
+	elseif item.kind == "uses" then
+		local left = usesLeft[player]
+		if left then
+			left[item.id] = (left[item.id] or 0) + (item.uses or 1)
+			publishUses(player)
+		end
 	elseif item.kind == "session" then
 		set[item.id] = true
 	elseif item.kind == "timed" then
@@ -192,9 +208,8 @@ local function buy(player: Player, request: { itemId: string, keepsake: boolean 
 		publishUnique(item.id)
 	end
 
-	if item.kind == "oneoff" then
-		uses[item.id] = now
-		NetServer.fireAll("Shop_Effect", player.UserId, item.id)
+	if item.kind == "uses" then
+		NetServer.fireAll("Shop_Announce", `{player.DisplayName} picked up {item.uses or 1} {item.name}`)
 	else
 		wear(player, item)
 		local verb = if request.keepsake
@@ -208,6 +223,28 @@ local function buy(player: Player, request: { itemId: string, keepsake: boolean 
 		end
 	end
 	Log.info("Shop", `{player.Name} {if request.keepsake then "kept" else "bought"} {item.id} for {price}`)
+	return { ok = true }
+end
+
+-- One play of a reaction or the Toast.
+local function use(player: Player, request: { itemId: string }): Result
+	local item = SessionShop.get(request.itemId)
+	local left = usesLeft[player]
+	local uses = lastUsed[player]
+	if not item or not left or not uses then
+		return { ok = false, message = SessionShop.REFUSAL_TEXT.Unknown }
+	end
+	local now = os.clock()
+	local ok, reason = SessionShop.checkUse(item, left[item.id] or 0, uses[item.id], now, {
+		hasNeed = hasNeed(player, item),
+	})
+	if not ok then
+		return { ok = false, message = SessionShop.REFUSAL_TEXT[reason or "Unknown"] }
+	end
+	left[item.id] = (left[item.id] or 0) - 1
+	uses[item.id] = now
+	publishUses(player)
+	NetServer.fireAll("Shop_Effect", player.UserId, item.id)
 	return { ok = true }
 end
 
@@ -268,10 +305,13 @@ end
 function SessionShopService.init()
 	NetServer.handle("Shop_Buy", buy)
 	NetServer.handle("Shop_Equip", equip)
+	NetServer.handle("Shop_Use", use)
 	local function onJoin(player: Player)
 		owned[player] = {}
 		lastUsed[player] = {}
+		usesLeft[player] = {}
 		publishOwned(player)
+		publishUses(player)
 		watchSeat(player)
 	end
 	Players.PlayerAdded:Connect(onJoin)
@@ -285,6 +325,7 @@ function SessionShopService.start()
 		local set = owned[player]
 		owned[player] = nil
 		lastUsed[player] = nil
+		usesLeft[player] = nil
 		-- Free any one-per-room item the player had.
 		if set then
 			for id in set do

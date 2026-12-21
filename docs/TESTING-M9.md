@@ -90,3 +90,9 @@ If the clink/chime makes no sound or prints a sound warning in Output, tell me a
 - [ ] Studio starts you at 50,000: about two and a half towers of gold chips.
 - [ ] Buy something: chips lift off the stack, and a 1,000 chip breaks into change, so the stack always adds up to your balance.
 - [ ] Towers taller than 14 chips sway gently.
+
+## Drinks and reaction plays (update)
+- [ ] Buy a drink: your right arm bends to hold a bigger glass in front of you, and every 10 seconds or so you take a sip (arm to mouth and back).
+- [ ] Reactions and the Toast are packs: "Buy 5 · 200" (Toast 5 for 150). After buying, a button with a count badge appears on the left rail. Each click plays one for the room and the count goes down; at 0 the button goes away.
+- [ ] The Toast button with a drink: you raise your glass high with a clink. Without a drink it says you need one first.
+- [ ] Plays you haven't used reset when you leave the room.

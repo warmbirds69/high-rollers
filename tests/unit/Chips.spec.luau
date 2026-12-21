@@ -88,10 +88,23 @@ return function()
 			H.equal(reason, "NotKeepsake", "reaction")
 		end)
 
-		H.test("reactions have a cooldown", function()
-			local _, reason = SessionShop.check(confetti, false, 500, false, false, 10, 12)
+		H.test("reactions are packs of plays with a cooldown", function()
+			H.equal(confetti.uses, 5, "five plays a pack")
+			H.equal((SessionShop.check(confetti, false, 500, true, false, nil, 0)), true, "buy more any time")
+			local _, none = SessionShop.checkUse(confetti, 0, nil, 0)
+			H.equal(none, "NoUses", "out of plays")
+			local _, reason = SessionShop.checkUse(confetti, 3, 10, 12)
 			H.equal(reason, "Cooldown", "too soon")
-			H.equal((SessionShop.check(confetti, false, 500, false, false, 10, 16)), true, "after")
+			H.equal((SessionShop.checkUse(confetti, 3, 10, 16)), true, "after")
+		end)
+
+		H.test("uses round-trip through the attribute", function()
+			local text =
+				SessionShop.encodeUses({ reaction_hearts = 2, drink_toast = 5, reaction_confetti = 0 })
+			H.equal(text, "drink_toast=5,reaction_hearts=2", "sorted, zeros dropped")
+			local back = SessionShop.decodeUses(text)
+			H.equal(back.drink_toast, 5, "toast")
+			H.equal(back.reaction_hearts, 2, "hearts")
 		end)
 
 		H.test("one Royal Throne per room, and it can't be kept", function()
@@ -114,13 +127,14 @@ return function()
 			local _, active = SessionShop.check(coupe, false, 999, true, false, nil, 0)
 			H.equal(active, "Owned", "still drinking")
 			H.equal((SessionShop.check(coupe, false, 999, false, false, nil, 0)), true, "after it runs out")
-			local _, needs = SessionShop.check(toast, false, 999, false, false, nil, 0, { hasNeed = false })
-			H.equal(needs, "Needs", "no glass")
 			H.equal(
-				(SessionShop.check(toast, false, 999, false, false, nil, 0, { hasNeed = true })),
+				(SessionShop.check(toast, false, 999, false, false, nil, 0)),
 				true,
-				"glass"
+				"toasts can be bought any time"
 			)
+			local _, needs = SessionShop.checkUse(toast, 5, nil, 0, { hasNeed = false })
+			H.equal(needs, "Needs", "no glass")
+			H.equal((SessionShop.checkUse(toast, 5, nil, 0, { hasNeed = true })), true, "glass")
 		end)
 
 		H.test("catalogue is sane", function()

@@ -81,6 +81,18 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 8, refillPerSecond = 2 },
 	},
 
+	-- Play one of your reaction / Toast plays (left rail). { ok, message? }
+	Shop_Use = {
+		kind = "Function",
+		from = "Client",
+		args = {
+			Validate.struct({
+				itemId = Validate.string({ maxLength = 40 }),
+			}),
+		},
+		rate = { capacity = 6, refillPerSecond = 2 },
+	},
+
 	-- Everyone: play a one-off shop effect (userId, itemId).
 	Shop_Effect = {
 		kind = "Event",
