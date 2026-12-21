@@ -8,6 +8,7 @@
 local ChipRules = {}
 
 ChipRules.START = 100 -- on arrival, once per session
+ChipRules.STUDIO_START = 50000 -- Studio test sessions only (RunService:IsStudio), never live
 ChipRules.TICK_SECONDS = 120 -- time rewards are paid every 2 minutes
 ChipRules.TIME = 10 -- for being in the room
 ChipRules.TABLE_BONUS = 5 -- extra for sitting at the table

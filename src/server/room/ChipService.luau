@@ -7,6 +7,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local ChipRules = require(ReplicatedStorage.Shared.Room.ChipRules)
 local Seating = require(ReplicatedStorage.Shared.Room.Seating)
@@ -57,7 +58,9 @@ end
 local function onJoin(player: Player)
 	balances[player] = 0
 	earners[player] = ChipRules.newEarner(os.clock())
-	ChipService.give(player, ChipRules.START, "arrival")
+	-- Studio test sessions start rich so every shop item can be tried. Never in the live game.
+	local start = if RunService:IsStudio() then ChipRules.STUDIO_START else ChipRules.START
+	ChipService.give(player, start, "arrival")
 end
 
 local function payTimeRewards()
