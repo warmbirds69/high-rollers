@@ -8,7 +8,7 @@
 --   * Unique items (Royal Throne): one owner per room; the owner's name is published on
 --     ReplicatedStorage.HR_Room as attribute "Taken_<itemId>".
 --   * Keepsakes are saved to the profile (CosmeticsService) and worn in every server.
---   * "uses" items (reactions, the Toast) are packs of plays; Shop_Use spends one and
+--   * "uses" items (emotes) are packs of plays; Shop_Use spends one and
 --     plays it for everyone with Shop_Effect. Plays left: attribute HR_ShopUses.
 --   * Entrances play (Shop_Effect) each time the player takes a table seat.
 -- Worn items are Player attributes (SessionShop.ATTRIBUTE), drawn by every client.
@@ -225,7 +225,7 @@ local function buy(player: Player, request: { itemId: string, keepsake: boolean 
 	return { ok = true }
 end
 
--- One play of a reaction or the Toast.
+-- One play of an emote.
 local function use(player: Player, request: { itemId: string }): Result
 	local item = SessionShop.get(request.itemId)
 	local left = usesLeft[player]
@@ -320,8 +320,19 @@ function SessionShopService.init()
 			end)
 		end
 	end)
+	-- A toast: free while holding a drink (Q), a short cooldown.
+	local lastToast: { [Player]: number } = {}
+	NetServer.on("Shop_Toast", function(player: Player)
+		local now = os.clock()
+		if player:GetAttribute(SessionShop.ATTRIBUTE.drink) == nil or now - (lastToast[player] or 0) < 3 then
+			return
+		end
+		lastToast[player] = now
+		NetServer.fireAll("Shop_Effect", player.UserId, "toast")
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		lastSip[player] = nil
+		lastToast[player] = nil
 		drinkSips[player] = nil
 	end)
 	local function onJoin(player: Player)

@@ -120,11 +120,17 @@ return function()
 			H.equal(keep, "NotKeepsake", "legendary is session only")
 		end)
 
-		H.test("drinks: a number of chugs, again once finished; the Toast needs a drink", function()
+		H.test("drinks: a number of chugs, again once finished; needs-a-drink rule", function()
 			local coupe = SessionShop.get("drink_soda")
-			local toast = SessionShop.get("drink_toast")
+			-- An item that needs a drink in hand (none in the shop right now; the rule stays).
+			local toast =
+				{ id = "test_toast", kind = "uses", needs = "drink", cooldown = 0, price = 1 } :: any
 			H.equal(coupe.sips, 8, "8 chugs")
-			H.equal((SessionShop.get("drink_grape") :: any).sips > coupe.sips, true, "the pricier drink has more")
+			H.equal(
+				(SessionShop.get("drink_grape") :: any).sips > coupe.sips,
+				true,
+				"the pricier drink has more"
+			)
 			local _, active = SessionShop.check(coupe, false, 999, true, false, nil, 0)
 			H.equal(active, "Owned", "still drinking")
 			H.equal((SessionShop.check(coupe, false, 999, false, false, nil, 0)), true, "after it runs out")

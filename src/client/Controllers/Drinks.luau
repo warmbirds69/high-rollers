@@ -5,7 +5,7 @@
 --   * Shop_Effect "sip" (click any empty part of the screen while holding one): a chug.
 --     The drink goes up to the mouth, the head tips back and bobs with each swallow,
 --     drops fly, the level drops (HR_DrinkSips of the drink's `sips`) and a face pops up.
---   * Shop_Effect "drink_toast": the drink goes up high with a clink.
+--   * Shop_Effect "toast" (Q while holding one, free): the drink goes up high with a clink.
 -- Poses are real animations: KeyframeSequences built here and registered on this client
 -- (KeyframeSequenceProvider), so nothing has to be uploaded. They need an R15 avatar;
 -- R6 avatars just hold the drink. The server clears HR_Drink when the drink is finished.
@@ -13,6 +13,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local SessionShop = require(ReplicatedStorage.Shared.Config.SessionShop)
@@ -96,21 +97,24 @@ local function fizz(parent: BasePart, color: Color3, rate: number)
 	return e
 end
 
--- Each builder takes the base (bottom centre under the hand) and the fill level 0..1,
--- and returns the part at the drink's mouth.
+-- Each builder takes the base (bottom centre under the hand) and builds the container
+-- (its main part named "Body") plus the liquid: a part named "Liquid" and a part named
+-- "Surface" (foam or fizz on top). It returns the part at the drink's mouth and where
+-- the liquid sits: { x, bottom, length } in studs before SIZE. The liquid is not welded:
+-- every frame it is drawn from the container's tilt and the fill level (see `flow`).
 local BUILDERS = {}
 
 -- A big glass pitcher of draft soda with a foamy head and a handle.
-BUILDERS.drink_soda = function(model: Model, base: CFrame, item, level: number)
+BUILDERS.drink_soda = function(model: Model, base: CFrame, item)
 	local H, D = 1.7, 1.05
 	local soda = Color3.fromHex(item.colors[1])
 	local foamColor = Color3.fromHex(item.colors[2])
 	local x = 0 -- held out in front, facing the room
 	cylinder(model, base, x, 0, 0.08, D, GLASS, Enum.Material.Glass, 0.3)
-	cylinder(model, base, x, 0.08, H, D, GLASS, Enum.Material.Glass, 0.65)
-	local fill = math.max(0.08, (H - 0.35) * level)
-	cylinder(model, base, x, 0.1, fill, D - 0.1, soda, Enum.Material.Glass, 0.05)
-	local foam = cylinder(model, base, x, 0.1 + fill, 0.24, D - 0.08, foamColor, Enum.Material.SmoothPlastic)
+	cylinder(model, base, x, 0.08, H, D, GLASS, Enum.Material.Glass, 0.65).Name = "Body"
+	cylinder(model, base, x, 0.1, H - 0.3, D - 0.1, soda, Enum.Material.Glass, 0.05).Name = "Liquid"
+	local foam = cylinder(model, base, x, H - 0.2, 0.22, D - 0.1, foamColor, Enum.Material.SmoothPlastic)
+	foam.Name = "Surface"
 	fizz(foam, foamColor, 3)
 	-- Handle on the hand side.
 	local hx = x + D / 2 + 0.17
@@ -141,20 +145,33 @@ BUILDERS.drink_soda = function(model: Model, base: CFrame, item, level: number)
 		Enum.Material.Glass,
 		0.4
 	)
-	return foam
+	local rim = cylinder(model, base, x, H, 0.06, D, GLASS, Enum.Material.Glass, 0.5)
+	return rim, { x = x, bottom = 0.1, length = H - 0.1 }
 end
 
 -- A huge dark bottle of sparkling grape juice with a gold foil top and a label.
-BUILDERS.drink_grape = function(model: Model, base: CFrame, item, level: number)
+BUILDERS.drink_grape = function(model: Model, base: CFrame, item)
 	local H, D = 1.6, 0.82
 	local grape = Color3.fromHex(item.colors[1])
 	local gold = Color3.fromHex(item.colors[2])
 	local bottle = Color3.fromRGB(28, 60, 40)
 	local x = 0
-	cylinder(model, base, x, 0, H, D, bottle, Enum.Material.Glass, 0.45)
-	local fill = math.max(0.08, (H - 0.1) * level)
-	local juice = cylinder(model, base, x, 0.05, fill, D - 0.1, grape, Enum.Material.Neon, 0.25)
+	cylinder(model, base, x, 0, H, D, bottle, Enum.Material.Glass, 0.45).Name = "Body"
+	local juice = cylinder(model, base, x, 0.05, H - 0.1, D - 0.1, grape, Enum.Material.Neon, 0.25)
+	juice.Name = "Liquid"
 	fizz(juice, Color3.fromRGB(230, 210, 255), 8)
+	local surface = cylinder(
+		model,
+		base,
+		x,
+		H - 0.1,
+		0.05,
+		D - 0.12,
+		Color3.fromRGB(214, 180, 255),
+		Enum.Material.Neon,
+		0.2
+	)
+	surface.Name = "Surface"
 	local light = Instance.new("PointLight")
 	light.Color = grape
 	light.Range = 5
@@ -175,7 +192,8 @@ BUILDERS.drink_grape = function(model: Model, base: CFrame, item, level: number)
 	-- Shoulder, neck and foil.
 	cylinder(model, base, x, H, 0.25, D * 0.7, bottle, Enum.Material.Glass, 0.45)
 	cylinder(model, base, x, H + 0.25, 0.55, D * 0.36, bottle, Enum.Material.Glass, 0.45)
-	return cylinder(model, base, x, H + 0.55, 0.32, D * 0.4, gold, Enum.Material.Metal)
+	local top = cylinder(model, base, x, H + 0.55, 0.32, D * 0.4, gold, Enum.Material.Metal)
+	return top, { x = x, bottom = 0.05, length = H - 0.05 }
 end
 
 -- The hand's height above the drink's base for each drink (where it grips), before SIZE.
@@ -318,7 +336,59 @@ local function levelOf(player: Player, item): number
 	if type(left) ~= "number" then
 		return 1
 	end
-	return math.clamp(left / (item.sips or 1), 0.08, 1)
+	return math.clamp(left / (item.sips or 1), 0, 1)
+end
+
+-- Liquid drawn each frame: it slides towards the mouth as the drink tips up, its free
+-- surface stays level, and its amount eases towards `target` as it is drunk.
+type Flow = {
+	model: Model,
+	body: BasePart,
+	liquid: BasePart,
+	surface: BasePart,
+	bottom: CFrame, -- the liquid's bottom centre, in the body's space
+	length: number, -- liquid length when full
+	surfaceH: number,
+	fill: number,
+	target: number,
+	rate: number, -- fill per second while draining
+}
+
+local flows: { [Model]: Flow } = {}
+
+local function flow(f: Flow, dt: number)
+	if f.fill > f.target then
+		f.fill = math.max(f.target, f.fill - f.rate * dt)
+	else
+		f.fill = f.target
+	end
+	local bottom = f.body.CFrame * f.bottom
+	local up = bottom.UpVector
+	local tilt = math.deg(math.acos(math.clamp(up:Dot(Vector3.yAxis), -1, 1)))
+	-- 0 upright .. 1 tipped right up: the liquid runs towards the mouth.
+	local toMouth = math.clamp((tilt - 25) / 70, 0, 1)
+	local length = f.length * f.fill
+	if length < 0.03 then
+		f.liquid.Transparency = 1
+		f.surface.Transparency = 1
+		return
+	end
+	f.liquid.Transparency = f.liquid:GetAttribute("Transparency") :: number
+	f.surface.Transparency = f.surface:GetAttribute("Transparency") :: number
+	local centre = length / 2 + (f.length - length) * toMouth
+	local d = f.liquid.Size.Y
+	f.liquid.Size = Vector3.new(length, d, d)
+	f.liquid.CFrame = bottom * CFrame.new(0, centre, 0) * UPRIGHT
+	-- The free surface: a level disc at whichever end of the liquid is higher.
+	local a = (bottom * CFrame.new(0, centre + length / 2, 0)).Position
+	local b = (bottom * CFrame.new(0, centre - length / 2, 0)).Position
+	local top = if a.Y >= b.Y then a else b
+	local thickness = f.surfaceH * (1 - 0.7 * toMouth)
+	local sd = f.surface.Size.Y
+	f.surface.Size = Vector3.new(thickness, sd, sd)
+	local look = Vector3.new(bottom.LookVector.X, 0, bottom.LookVector.Z)
+	local yaw = if look.Magnitude > 0.01 then CFrame.lookAt(Vector3.zero, look) else CFrame.identity
+	f.surface.CFrame = CFrame.new(top - Vector3.new(0, thickness / 2, 0)) * yaw * UPRIGHT
 end
 
 local function build(player: Player, character: Model, item, hand: BasePart, offset: CFrame)
@@ -330,7 +400,7 @@ local function build(player: Player, character: Model, item, hand: BasePart, off
 	model.Name = DRINK_NAME
 	model:SetAttribute("ItemId", item.id)
 	local base = hand.CFrame * offset
-	local mouth = BUILDERS[item.id](model, base, item, levelOf(player, item))
+	local mouth, spec = BUILDERS[item.id](model, base, item)
 	model.PrimaryPart = mouth
 	-- Scale the whole drink up around its base.
 	for _, p in model:GetChildren() do
@@ -340,15 +410,37 @@ local function build(player: Player, character: Model, item, hand: BasePart, off
 			p.CFrame = base * (rel - rel.Position + rel.Position * SIZE)
 		end
 	end
+	local body = model:FindFirstChild("Body") :: BasePart
+	local liquid = model:FindFirstChild("Liquid") :: BasePart
+	local surface = model:FindFirstChild("Surface") :: BasePart
 	for _, p in model:GetChildren() do
 		if p:IsA("BasePart") then
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = hand
-			weld.Part1 = p
-			weld.Parent = p
+			if p == liquid or p == surface then
+				-- Drawn each frame instead of welded.
+				p.Anchored = true
+				p:SetAttribute("Transparency", p.Transparency)
+			else
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = hand
+				weld.Part1 = p
+				weld.Parent = p
+			end
 		end
 	end
 	model.Parent = character
+	local level = levelOf(player, item)
+	flows[character] = {
+		model = model,
+		body = body,
+		liquid = liquid,
+		surface = surface,
+		bottom = body.CFrame:ToObjectSpace(base * CFrame.new(spec.x * SIZE, spec.bottom * SIZE, 0)),
+		length = spec.length * SIZE,
+		surfaceH = surface.Size.X,
+		fill = level,
+		target = level,
+		rate = 0.3,
+	}
 end
 
 local function removeDrink(character: Model)
@@ -356,6 +448,7 @@ local function removeDrink(character: Model)
 	if old then
 		old:Destroy()
 	end
+	flows[character] = nil
 	gripOffset[character] = nil
 	local set = tracks[character]
 	if set then
@@ -493,11 +586,13 @@ local function chug(player: Player)
 				else "😋"
 			popFace(head, face)
 		end
-		-- The level has dropped: rebuild the drink in the hand.
-		local hand = handOf(character)
-		local offset = gripOffset[character]
-		if item and BUILDERS[item.id] and hand and offset and character:FindFirstChild(DRINK_NAME) then
-			build(player, character, item, hand, offset)
+	end)
+	-- Drains while the head bobs: from the first swallow to the last.
+	task.delay(0.45, function()
+		local f = flows[character]
+		if f and item then
+			f.target = levelOf(player, item)
+			f.rate = math.max(0.02, (f.fill - f.target) / 1.3)
 		end
 	end)
 end
@@ -564,8 +659,17 @@ function Drinks.start()
 		end
 		if itemId == "sip" then
 			chug(player)
-		elseif itemId == "drink_toast" then
+		elseif itemId == "toast" then
 			toast(player)
+		end
+	end)
+	RunService.RenderStepped:Connect(function(dt)
+		for character, f in flows do
+			if f.model.Parent and f.body.Parent then
+				flow(f, dt)
+			else
+				flows[character] = nil
+			end
 		end
 	end)
 end

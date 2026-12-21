@@ -1,9 +1,9 @@
 --!nonstrict
--- Your reaction and Toast plays (chip-shop "uses" items) as buttons on the left rail,
+-- Your emote plays (chip-shop "uses" items) as buttons on the left rail,
 -- each with a badge of plays left. A button appears once you own plays and goes when
 -- they run out. Clicking plays one for the whole room (Shop_Use; the server checks it).
 -- While you hold a drink, clicking or tapping any empty part of the screen (not the UI,
--- not a player) takes a free gulp (Shop_Sip).
+-- not a player) takes a free chug (Shop_Sip), and Q raises a toast (Shop_Toast).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -71,6 +71,10 @@ function ReactionRail.start(rail)
 
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed or player:GetAttribute(SessionShop.ATTRIBUTE.drink) == nil then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.Q then
+			NetClient.fire("Shop_Toast")
 			return
 		end
 		local kind = input.UserInputType

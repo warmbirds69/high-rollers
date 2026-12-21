@@ -112,3 +112,8 @@ If the clink/chime makes no sound or prints a sound warning in Output, tell me a
 - [ ] The level in the glass drops after each chug. On the last chug you get 🥴, the drink disappears and chat says you finished it. You can buy another.
 - [ ] Toast: the drink goes up high with a clink.
 - [ ] These animations are built in code on each screen. They need an R15 avatar (R6 just holds the drink). Please also check them once in the live game.
+
+## Sloshing liquid and the free toast (update)
+- [ ] Toast is no longer in the shop. While holding a drink, press **Q**: you raise it high with a clink. (Not while typing in chat.)
+- [ ] When you chug, the liquid runs towards the mouth of the pitcher/bottle as it tips up, and its top stays level.
+- [ ] The level goes down smoothly while you swallow, a bit each chug, until it's empty.

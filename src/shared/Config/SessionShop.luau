@@ -3,12 +3,12 @@
 --   session  lasts until you leave the room server
 --   sips     a drink with `sips` gulps in it; it's gone when you finish it, then can be
 --            bought again
---   uses     a pack of `uses` plays (reactions, the Toast), fired from the left rail;
+--   uses     a pack of `uses` plays (emotes), fired from the left rail;
 --            `cooldown` seconds between plays. Unused plays reset when you leave.
 -- keepsakePrice: the item can also be bought as a Keepsake, saved to your profile and
 -- shown in every server (nil = session only). Everything is cosmetic; nothing is random.
 -- unique: one per room server (Legendary); while someone owns it nobody else can buy it.
--- needs: a worn category the player must have first (the Toast needs a drink).
+-- needs: a worn category the player must have first (for example "drink").
 -- Drinks are mocktails.
 -- Colours are hex strings so this file loads in unit tests.
 
@@ -85,7 +85,8 @@ local items: { Item } = {
 		colors = { GOLD_SOFT, PURPLE },
 	},
 
-	-- Drinks: huge, held in your hand; click an empty part of the screen to chug.
+	-- Drinks: huge, held in your hand; click an empty part of the screen to chug, press Q
+	-- to toast (free while you hold one).
 	{
 		id = "drink_soda",
 		category = "drink",
@@ -107,20 +108,6 @@ local items: { Item } = {
 		kind = "sips",
 		sips = 16,
 		colors = { "#7B2FBF", GOLD },
-	},
-	{
-		id = "drink_toast",
-		category = "drink",
-		name = "Toast",
-		description = "5 toasts: raise your drink to the room, with a clink. Needs a drink in your hand.",
-		tier = "Common",
-		price = 150,
-		kind = "uses",
-		uses = 5,
-		icon = "bell",
-		cooldown = 8,
-		needs = "drink",
-		colors = { GOLD },
 	},
 
 	-- Flair: nameplates, auras and entrances.

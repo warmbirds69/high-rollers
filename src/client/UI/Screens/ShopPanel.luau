@@ -2,7 +2,7 @@
 -- The chip shop (Config/SessionShop), opened from the room's left rail or the chip pill
 -- in the room header. Tabs per category; each item shows its tier, price and state:
 --   Buy (session) · Keep (keepsake, saved for good, asks to confirm) · Wear / Worn
---   Buy 5 (reaction / Toast packs, played from the left rail: ReactionRail)
+--   Buy 5 (emote packs, played from the left rail: ReactionRail)
 -- Every purchase is a server request (Shop_Buy / Shop_Equip); the server checks it.
 
 local Players = game:GetService("Players")

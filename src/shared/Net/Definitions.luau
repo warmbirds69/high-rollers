@@ -81,7 +81,7 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 8, refillPerSecond = 2 },
 	},
 
-	-- Play one of your reaction / Toast plays (left rail). { ok, message? }
+	-- Play one of your emote plays (left rail). { ok, message? }
 	Shop_Use = {
 		kind = "Function",
 		from = "Client",
@@ -95,6 +95,14 @@ local Definitions: { [string]: Definition } = {
 
 	-- Take a gulp of the drink in your hand (free; played for everyone as Shop_Effect "sip").
 	Shop_Sip = {
+		kind = "Event",
+		from = "Client",
+		args = {},
+		rate = { capacity = 2, refillPerSecond = 0.5 },
+	},
+
+	-- Raise your drink to the room (Q; free; played for everyone as Shop_Effect "toast").
+	Shop_Toast = {
 		kind = "Event",
 		from = "Client",
 		args = {},
