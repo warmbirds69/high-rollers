@@ -115,6 +115,28 @@ local function move(player: Player, kind: Seating.Kind, index: number?)
 	sitPlayer(player)
 end
 
+local REFUSED_AUDIENCE = {
+	Full = "The audience is full right now.",
+}
+
+-- Host tool: move a player from the table to any free audience spot.
+function SeatService.moveToAudience(player: Player): (boolean, string?)
+	local current = Seating.spotOf(state, player.UserId)
+	if current and current.kind == "audience" then
+		return false, "They're already in the audience."
+	end
+	local oldSpot = if current then { kind = current.kind, index = current.index } else nil
+	local spot, reason = Seating.request(state, player.UserId, "audience", nil, false)
+	if not spot then
+		return false, REFUSED_AUDIENCE[reason or ""] or "Couldn't move them right now."
+	end
+	setOwner(oldSpot, 0)
+	setOwner(spot, player.UserId)
+	publish(player)
+	sitPlayer(player)
+	return true, nil
+end
+
 local function watchSeat(seat: Seat)
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		local occupant = seat.Occupant

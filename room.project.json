@@ -3,11 +3,17 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "Shared": { "$path": "src/shared" }
+      "Shared": {
+        "$path": "src/shared"
+      }
     },
     "ServerScriptService": {
-      "Common": { "$path": "src/server/common" },
-      "Room": { "$path": "src/server/room" }
+      "Common": {
+        "$path": "src/server/common"
+      },
+      "Room": {
+        "$path": "src/server/room"
+      }
     },
     "StarterPlayer": {
       "$properties": {
@@ -17,27 +23,48 @@
         "EnableMouseLockOption": false
       },
       "StarterPlayerScripts": {
-        "Client": { "$path": "src/client" }
+        "Client": {
+          "$path": "src/client"
+        }
       }
     },
     "StarterGui": {
-      "$properties": { "ResetPlayerGuiOnSpawn": false }
+      "$properties": {
+        "ResetPlayerGuiOnSpawn": false
+      }
     },
     "Workspace": {
       "$className": "Workspace",
-      "GoldRoom": { "$path": "assets/maps/GoldRoom.rbxm" }
+      "GoldRoom": {
+        "$path": "assets/maps/GoldRoom.rbxm"
+      }
     },
     "Lighting": {
       "$className": "Lighting",
       "$properties": {
         "ClockTime": 0,
         "Brightness": 2,
-        "Ambient": [0.2, 0.17, 0.15],
-        "OutdoorAmbient": [0.12, 0.1, 0.1],
+        "Ambient": [
+          0.2,
+          0.17,
+          0.15
+        ],
+        "OutdoorAmbient": [
+          0.12,
+          0.1,
+          0.1
+        ],
         "EnvironmentDiffuseScale": 0.35,
         "EnvironmentSpecularScale": 0.6,
         "GlobalShadows": true,
         "ExposureCompensation": -0.25
+      }
+    },
+    "VoiceChatService": {
+      "$className": "VoiceChatService",
+      "$properties": {
+        "EnableDefaultVoice": false,
+        "UseAudioApi": "Enabled"
       }
     }
   }

@@ -13,6 +13,7 @@ local Style = require(script.Parent.Parent.Core.Style)
 local Layers = require(script.Parent.Parent.Core.Layers)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
 local ProfileCard = require(script.Parent.ProfileCard)
+local VoiceController = require(script.Parent.Parent.Parent.Controllers.VoiceController)
 
 export type Options = {
 	folder: Instance, -- ReplicatedStorage.HR_Room
@@ -70,7 +71,20 @@ function SeatRow.new(options: Options)
 	})
 	Layers.applyScale(root)
 
+	-- Live voice state on the avatars: green ring while talking, mic-off badge when muted.
+	local shown: { [number]: { avatar: any, ring: string } } = {}
+	local function paint(userId: number)
+		local item = shown[userId]
+		if item then
+			item.avatar:setRing(if VoiceController.isSpeaking(userId) then "voice" else item.ring)
+			item.avatar:setMuted(VoiceController.isMuted(userId) or VoiceController.isLocallyMuted(userId))
+		end
+	end
+	VoiceController.SpeakingChanged:Connect(paint)
+	VoiceController.MuteChanged:Connect(paint)
+
 	local function rebuild()
+		table.clear(shown)
 		for _, child in root:GetChildren() do
 			if child:IsA("GuiObject") then
 				child:Destroy()
@@ -91,6 +105,9 @@ function SeatRow.new(options: Options)
 					layoutOrder = 2,
 				})
 				ProfileCard.attach(avatar.Instance, userId)
+				shown[userId] =
+					{ avatar = avatar, ring = if isHost then "gold" elseif isMe then "purple" else "none" }
+				paint(userId)
 				Create("Frame", {
 					Name = `Seat_{index}`,
 					BackgroundTransparency = 1,

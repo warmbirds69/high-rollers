@@ -6,6 +6,7 @@
 local Validate = require(script.Parent.Parent.Util.Validate)
 local Limits = require(script.Parent.Parent.Config.Limits)
 local Activities = require(script.Parent.Parent.Config.Activities)
+local HostActions = require(script.Parent.Parent.Room.HostActions)
 
 local ActivityIds: { any } = {}
 for id in Activities.byId do
@@ -138,6 +139,25 @@ local Definitions: { [string]: Definition } = {
 		from = "Client",
 		args = { Validate.number({ min = 1, integer = true }) },
 		rate = { capacity = 6, refillPerSecond = 1 },
+	},
+
+	-- Room host tools. Returns { ok = true } or { ok = false, message }.
+	Host_Action = {
+		kind = "Function",
+		from = "Client",
+		args = {
+			Validate.struct({
+				action = Validate.oneOf(HostActions.ALL :: { any }),
+				userId = Validate.number({ min = 1, integer = true }),
+			}),
+		},
+		rate = { capacity = 6, refillPerSecond = 1 },
+	},
+
+	-- Tells a player the host changed something for them (text for a toast).
+	Moderation_Notice = {
+		kind = "Event",
+		from = "Server",
 	},
 
 	-- Studio only: tells the offending client that a request was dropped,

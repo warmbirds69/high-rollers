@@ -87,6 +87,11 @@ function UIController.start()
 	UIController.rail = rail
 	task.spawn(hideRobloxDuplicates)
 	watchDataStatus()
+	NetClient.on("Moderation_Notice", function(text: string)
+		if type(text) == "string" then
+			Toast.show(text, "info", 5)
+		end
+	end)
 
 	-- Chat column (right). Starts hidden on phones, where it would cover the room.
 	local chat = ChatPanel.new()

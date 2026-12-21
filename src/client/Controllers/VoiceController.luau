@@ -1,17 +1,220 @@
 --!strict
--- Reports whether Roblox voice chat is available to this player.
--- Uses Roblox's own eligibility check; HIGH ROLLERS never bypasses it.
+-- Client side of Roblox voice chat (audio API).
+--
+--  * Eligibility: Roblox's own check (IsVoiceEnabledForUserIdAsync); never bypassed.
+--  * Room mix: when the project's EnableDefaultVoice is off, every other player's
+--    voice input ("HR_Voice", made by the server's VoiceService) is wired through
+--    a per-player AudioFader into one AudioDeviceOutput, so everyone sounds the same
+--    wherever they sit. The per-player fader is what "Mute for me" turns down.
+--    If default voice is on, Roblox plays voices itself and only detection runs.
+--  * Speaking detection: an AudioAnalyzer on each input, read here on the client.
+--    Levels aren't replicated, so each client measures for itself; the indicator is
+--    for display only and never decides anything on the server.
+--
+-- Everything is wrapped so a missing or changed audio API only turns indicators off.
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local VoiceChatService = game:GetService("VoiceChatService")
 
 local Value = require(script.Parent.Parent.UI.Core.Value)
+local Signal = require(game:GetService("ReplicatedStorage").Shared.Util.Signal)
 
 export type Status = "checking" | "available" | "unavailable" | "error"
 
 local VoiceController = {}
 
 VoiceController.Status = (Value.new("checking") :: any) :: Value.Value<Status>
+-- (userId, speaking)
+VoiceController.SpeakingChanged = Signal.new() :: Signal.Signal<number, boolean>
+-- (userId) mic mute, host mute or "mute for me" changed
+VoiceController.MuteChanged = Signal.new() :: Signal.Signal<number>
+
+local SPEAK_LEVEL = 0.02 -- RmsLevel above this counts as talking
+local SILENCE_HOLD = 0.45 -- seconds below the level before the ring turns off
+local POLL = 0.1
+
+type Entry = {
+	player: Player,
+	input: AudioDeviceInput,
+	analyzer: AudioAnalyzer,
+	fader: AudioFader?,
+	instances: { Instance },
+	speaking: boolean,
+	lastLoud: number,
+}
+
+local entries: { [number]: Entry } = {}
+local locallyMuted: { [number]: boolean } = {}
+local mixFolder: Folder? = nil
+local output: AudioDeviceOutput? = nil
+local mixing = false
+
+local function defaultVoiceOn(): boolean
+	local ok, value = pcall(function()
+		return (VoiceChatService :: any).EnableDefaultVoice
+	end)
+	return not ok or value ~= false
+end
+
+local function wire(source: Instance, target: Instance, parent: Instance): Wire
+	local w = Instance.new("Wire")
+	w.SourceInstance = source
+	w.TargetInstance = target
+	w.Parent = parent
+	return w
+end
+
+local function folder(): Folder
+	if mixFolder then
+		return mixFolder
+	end
+	local f = Instance.new("Folder")
+	f.Name = "HR_VoiceMix"
+	-- Client-only instances: other players never see this mix.
+	f.Parent = game:GetService("SoundService")
+	mixFolder = f
+	return f
+end
+
+local function getOutput(): AudioDeviceOutput
+	if output then
+		return output
+	end
+	local out = Instance.new("AudioDeviceOutput")
+	out.Name = "RoomOutput"
+	out.Parent = folder()
+	output = out
+	return out
+end
+
+local function setSpeaking(entry: Entry, speaking: boolean)
+	if entry.speaking ~= speaking then
+		entry.speaking = speaking
+		VoiceController.SpeakingChanged:Fire(entry.player.UserId, speaking)
+	end
+end
+
+local function untrack(userId: number)
+	local entry = entries[userId]
+	if not entry then
+		return
+	end
+	entries[userId] = nil
+	setSpeaking(entry, false)
+	for _, item in entry.instances do
+		item:Destroy()
+	end
+end
+
+local function track(player: Player, input: AudioDeviceInput)
+	untrack(player.UserId)
+	local ok, err = pcall(function()
+		local parent = folder()
+		local analyzer = Instance.new("AudioAnalyzer")
+		analyzer.Name = `Analyzer_{player.UserId}`
+		analyzer.Parent = parent
+		local instances: { Instance } = { analyzer, wire(input, analyzer, parent) }
+
+		local fader: AudioFader? = nil
+		-- Never play your own voice back to yourself.
+		if mixing and player ~= Players.LocalPlayer then
+			local f = Instance.new("AudioFader")
+			f.Name = `Fader_{player.UserId}`
+			f.Volume = if locallyMuted[player.UserId] then 0 else 1
+			f.Parent = parent
+			table.insert(instances, f)
+			table.insert(instances, wire(input, f, parent))
+			table.insert(instances, wire(f, getOutput(), parent))
+			fader = f
+		end
+
+		local entry: Entry = {
+			player = player,
+			input = input,
+			analyzer = analyzer,
+			fader = fader,
+			instances = instances,
+			speaking = false,
+			lastLoud = 0,
+		}
+		entries[player.UserId] = entry
+		input:GetPropertyChangedSignal("Muted"):Connect(function()
+			VoiceController.MuteChanged:Fire(player.UserId)
+		end)
+		VoiceController.MuteChanged:Fire(player.UserId)
+	end)
+	if not ok then
+		warn(`[HR:Voice] couldn't set up voice for {player.Name}: {err}`)
+	end
+end
+
+local function watchPlayer(player: Player)
+	local function check(child: Instance)
+		if child:IsA("AudioDeviceInput") then
+			track(player, child)
+		end
+	end
+	player.ChildAdded:Connect(check)
+	for _, child in player:GetChildren() do
+		check(child)
+	end
+	player:GetAttributeChangedSignal("HR_VoiceMuted"):Connect(function()
+		VoiceController.MuteChanged:Fire(player.UserId)
+	end)
+end
+
+---------------------------------------------------------------- queries
+
+function VoiceController.hasVoice(userId: number): boolean
+	return entries[userId] ~= nil
+end
+
+function VoiceController.isSpeaking(userId: number): boolean
+	local entry = entries[userId]
+	return entry ~= nil and entry.speaking
+end
+
+-- Muted by their own mic button or by the host.
+function VoiceController.isMuted(userId: number): boolean
+	local player = Players:GetPlayerByUserId(userId)
+	if player and player:GetAttribute("HR_VoiceMuted") == true then
+		return true
+	end
+	local entry = entries[userId]
+	if not entry then
+		return false
+	end
+	local ok, muted = pcall(function()
+		return entry.input.Muted
+	end)
+	return ok and muted == true
+end
+
+-- "Mute for me" is only possible with the room mix (default voice off).
+function VoiceController.canMuteLocally(userId: number): boolean
+	local entry = entries[userId]
+	return entry ~= nil and entry.fader ~= nil
+end
+
+function VoiceController.isLocallyMuted(userId: number): boolean
+	return locallyMuted[userId] == true
+end
+
+function VoiceController.setLocallyMuted(userId: number, muted: boolean)
+	if muted then
+		locallyMuted[userId] = true
+	else
+		locallyMuted[userId] = nil
+	end
+	local entry = entries[userId]
+	if entry and entry.fader then
+		entry.fader.Volume = if muted then 0 else 1
+	end
+	VoiceController.MuteChanged:Fire(userId)
+end
+
+---------------------------------------------------------------- start
 
 function VoiceController.start()
 	task.spawn(function()
@@ -25,6 +228,41 @@ function VoiceController.start()
 			VoiceController.Status:set("available")
 		else
 			VoiceController.Status:set("unavailable")
+		end
+	end)
+
+	mixing = not defaultVoiceOn()
+	Players.PlayerAdded:Connect(watchPlayer)
+	for _, player in Players:GetPlayers() do
+		task.spawn(watchPlayer, player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		untrack(player.UserId)
+	end)
+
+	local elapsed = 0
+	RunService.Heartbeat:Connect(function(dt)
+		elapsed += dt
+		if elapsed < POLL then
+			return
+		end
+		elapsed = 0
+		local now = os.clock()
+		for _, entry in entries do
+			local ok, level = pcall(function()
+				return entry.analyzer.RmsLevel
+			end)
+			if
+				ok
+				and type(level) == "number"
+				and level > SPEAK_LEVEL
+				and not VoiceController.isMuted(entry.player.UserId)
+			then
+				entry.lastLoud = now
+				setSpeaking(entry, true)
+			elseif now - entry.lastLoud > SILENCE_HOLD then
+				setSpeaking(entry, false)
+			end
 		end
 	end)
 end

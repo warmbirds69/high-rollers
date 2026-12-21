@@ -19,6 +19,7 @@ local Avatar = require(script.Parent.Parent.Components.Avatar)
 local Tooltip = require(script.Parent.Parent.Components.Tooltip)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local ProfileCard = require(script.Parent.ProfileCard)
+local VoiceController = require(script.Parent.Parent.Parent.Controllers.VoiceController)
 
 export type Options = {
 	folder: Instance, -- ReplicatedStorage.HR_Room
@@ -147,6 +148,14 @@ function RoomHeader.new(options: Options)
 	Layers.applyScale(root)
 
 	local shownHostId = 0
+	local function paintHost(userId: number)
+		if userId == shownHostId and shownHostId ~= 0 then
+			hostAvatar:setRing(if VoiceController.isSpeaking(userId) then "voice" else "gold")
+			hostAvatar:setMuted(VoiceController.isMuted(userId))
+		end
+	end
+	VoiceController.SpeakingChanged:Connect(paintHost)
+	VoiceController.MuteChanged:Connect(paintHost)
 	local pending = false
 	local pendingToken = 0
 	local leaving = false
@@ -191,6 +200,7 @@ function RoomHeader.new(options: Options)
 				ProfileCard.attach(hostAvatar.Instance, hostId)
 			end
 			hostAvatar:setUserId(hostId)
+			paintHost(hostId)
 			local host = Players:GetPlayerByUserId(hostId)
 			local hostName = if host then host.DisplayName else "away"
 			table.insert(

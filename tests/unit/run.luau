@@ -11,6 +11,7 @@ for _, suite in
 		require("./Seating.spec"),
 		require("./JoinCode.spec"),
 		require("./Profile.spec"),
+		require("./HostActions.spec"),
 	}
 do
 	suite()

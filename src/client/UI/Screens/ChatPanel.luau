@@ -553,6 +553,12 @@ function ChatPanel.new(): ChatPanel
 			sending = false
 			if not ok then
 				systemLine("That message couldn't be sent.", Theme.Color.DangerSoft)
+			elseif
+				result
+				and result.Status == Enum.TextChatMessageStatus.InvalidTextChannelPermissions
+				and localPlayer:GetAttribute("HR_ChatMuted") == true
+			then
+				systemLine("The host muted you in chat.", Theme.Color.DangerSoft)
 			elseif result and STATUS_TEXT[result.Status] then
 				systemLine(STATUS_TEXT[result.Status], Theme.Color.DangerSoft)
 			end

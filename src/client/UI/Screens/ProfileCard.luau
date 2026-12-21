@@ -25,6 +25,7 @@ local Chip = require(script.Parent.Parent.Components.Chip)
 local IconButton = require(script.Parent.Parent.Components.IconButton)
 local Skeleton = require(script.Parent.Parent.Components.Skeleton)
 local Toast = require(script.Parent.Parent.Components.Toast)
+local VoiceController = require(script.Parent.Parent.Parent.Controllers.VoiceController)
 
 local ProfileCard = {}
 
@@ -272,6 +273,170 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			actions
 	end
 
+	---------------------------------------------------------------- voice: mute for me
+	local voiceRow: Frame? = nil
+	if target and not isMe and VoiceController.canMuteLocally(userId) then
+		local muteForMe =
+			Button.new({ text = "", variant = "secondary", icon = "volume-2", width = UDim.new(1, 0) })
+		local function label()
+			muteForMe:setText(
+				if VoiceController.isLocallyMuted(userId) then "Unmute for me" else "Mute for me"
+			)
+		end
+		label()
+		muteForMe.Activated:Connect(function()
+			VoiceController.setLocallyMuted(userId, not VoiceController.isLocallyMuted(userId))
+			label()
+		end)
+		voiceRow = Create("Frame", {
+			Name = "Voice",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(WIDTH - 32, Theme.Size.ControlHeight),
+			LayoutOrder = 5,
+			Children = { muteForMe.Instance },
+		})
+	end
+
+	---------------------------------------------------------------- host controls (room host only)
+	local hostTools: Frame? = nil
+	local inRoom = ReplicatedStorage:FindFirstChild("HR_Room") ~= nil
+	if target and inRoom and not isMe and not isHost and hostUserId() == localPlayer.UserId then
+		local half = UDim.new(0.5, -4)
+		local grid: Frame = Create("Frame", {
+			Name = "Grid",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(WIDTH - 32, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			LayoutOrder = 2,
+			Children = {
+				Create("UIGridLayout", {
+					CellSize = UDim2.new(half, UDim.new(0, Theme.Size.ControlHeight)),
+					CellPadding = UDim2.fromOffset(8, 8),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+			},
+		})
+		local busy = false
+		local function run(actionName: string, after: (() -> ())?)
+			if busy then
+				return
+			end
+			busy = true
+			task.spawn(function()
+				local ok, result =
+					pcall(NetClient.invoke, "Host_Action", { action = actionName, userId = userId })
+				busy = false
+				if token ~= myToken then
+					return
+				end
+				if ok and type(result) == "table" and result.ok then
+					if after then
+						after()
+					end
+				else
+					local message = if ok
+							and type(result) == "table"
+							and type(result.message) == "string"
+						then result.message
+						else "That didn't work. Try again in a moment."
+					Toast.show(message, "error", 3)
+				end
+			end)
+		end
+
+		local chat = Button.new({
+			text = "",
+			variant = "secondary",
+			icon = "message-circle",
+			layoutOrder = 1,
+			width = half,
+		})
+		local voice =
+			Button.new({ text = "", variant = "secondary", icon = "mic-off", layoutOrder = 2, width = half })
+		local audience = Button.new({
+			text = "To audience",
+			variant = "secondary",
+			icon = "users",
+			layoutOrder = 3,
+			width = half,
+		})
+		local remove = Button.new({
+			text = "Remove",
+			variant = "danger",
+			icon = "door-open",
+			layoutOrder = 4,
+			width = half,
+		})
+		for _, b in { chat, voice, audience, remove } do
+			b.Instance.Parent = grid
+		end
+
+		local confirming = false
+		local function refresh()
+			chat:setText(if target:GetAttribute("HR_ChatMuted") == true then "Unmute chat" else "Mute chat")
+			voice:setText(
+				if target:GetAttribute("HR_VoiceMuted") == true then "Unmute voice" else "Mute voice"
+			)
+			local spot = target:GetAttribute("HR_Spot")
+			audience:setDisabled(not (type(spot) == "string" and string.sub(spot, 1, 6) == "table:"))
+			remove:setText(if confirming then "Tap to confirm" else "Remove")
+		end
+		refresh()
+		for _, name in { "HR_ChatMuted", "HR_VoiceMuted", "HR_Spot" } do
+			local conn = target:GetAttributeChangedSignal(name):Connect(refresh)
+			holder.Destroying:Connect(function()
+				conn:Disconnect()
+			end)
+		end
+
+		chat.Activated:Connect(function()
+			run(if target:GetAttribute("HR_ChatMuted") == true then "chatUnmute" else "chatMute")
+		end)
+		voice.Activated:Connect(function()
+			run(if target:GetAttribute("HR_VoiceMuted") == true then "voiceUnmute" else "voiceMute")
+		end)
+		audience.Activated:Connect(function()
+			run("toAudience")
+		end)
+		remove.Activated:Connect(function()
+			if not confirming then
+				confirming = true
+				refresh()
+				task.delay(3, function()
+					confirming = false
+					if token == myToken then
+						refresh()
+					end
+				end)
+				return
+			end
+			run("remove", ProfileCard.close)
+		end)
+
+		hostTools = Create("Frame", {
+			Name = "HostTools",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(WIDTH - 32, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			LayoutOrder = 6,
+			Children = {
+				Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Left),
+				Style.text("Label", "HOST CONTROLS", { LayoutOrder = 1, TextColor3 = Theme.Color.Gold }),
+				grid,
+			},
+		})
+	end
+
+	local reportHint = if target and not isMe
+		then Style.text("Meta", "To report someone, use the Roblox menu (Esc > Report).", {
+			Name = "ReportHint",
+			LayoutOrder = 7,
+			Size = UDim2.fromOffset(WIDTH - 32, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			TextWrapped = true,
+		})
+		else nil
+
 	local card: Frame = Create("Frame", {
 		Name = "Card",
 		BackgroundColor3 = Theme.Color.Panel,
@@ -287,6 +452,9 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			stats,
 			notice,
 			actions,
+			voiceRow,
+			hostTools,
+			reportHint,
 		},
 		Parent = holder,
 	})
