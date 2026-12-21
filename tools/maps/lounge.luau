@@ -1,12 +1,11 @@
 --!nonstrict
 -- Builds assets/maps/Lounge.rbxm, the Lounge (the start place): a small black room
--- with one huge LED wall. Run from the repo root:  lune run tools/maps/lounge
+-- with one huge LED wall and no seats. Run from the repo root:  lune run tools/maps/lounge
 --
 -- The Lounge client relies on this structure:
 --   Lounge (Model, attribute HR_EnvironmentId = "Lounge")
 --     Screen          the LED wall; its front (-Z of the room, Front face) shows the
 --                     leaderboard, ticker and live server list (LoungeScreen on the client)
---     Seating/*       normal Roblox seats: walk up and sit
 --     Spawn           players arrive at the back, facing the screen
 -- Positions: the room is centred at the origin, floor top at y = 0.2. The screen is on
 -- the north wall (-Z) and faces +Z.
@@ -57,7 +56,6 @@ end
 
 local Structure = folder("Structure", root)
 local Decor = folder("Decor", root)
-local Seating = folder("Seating", root)
 
 local function part(props)
 	local p = Instance.new(props.class or "Part")
@@ -95,7 +93,7 @@ local function light(parent, class, props)
 end
 
 ---------------------------------------------------------------- room shell
-local HALF_X, Z_MIN, Z_MAX, HEIGHT = 30, -22, 22, 24
+local HALF_X, Z_MIN, Z_MAX, HEIGHT = 42, -32, 32, 32
 local CENTER_Z = (Z_MIN + Z_MAX) / 2
 
 part({
@@ -161,7 +159,7 @@ trimRing(FLOOR_Y + HEIGHT - 0.4, "CeilingGlow", true)
 
 -- Two thin gold vertical lines on each side wall, like panel seams.
 for _, x in { -HALF_X + 0.05, HALF_X - 0.05 } do
-	for _, z in { -8, 8 } do
+	for _, z in { -12, 12 } do
 		part({
 			name = "Seam",
 			size = Vector3.new(0.12, HEIGHT - 1, 0.12),
@@ -176,7 +174,7 @@ for _, x in { -HALF_X + 0.05, HALF_X - 0.05 } do
 end
 
 ---------------------------------------------------------------- the LED wall
-local SCREEN_W, SCREEN_H = 48, 19
+local SCREEN_W, SCREEN_H = 64, 26
 local SCREEN_Y = FLOOR_Y + 3 + SCREEN_H / 2
 local SCREEN_Z = Z_MIN + 0.9
 
@@ -210,13 +208,13 @@ local screen = part({
 	castShadow = false,
 	parent = root,
 })
-screen:SetAttribute("HR_PixelsPerStud", 50)
+screen:SetAttribute("HR_PixelsPerStud", 40)
 -- The screen lights the room in a soft cool-white glow.
 light(screen, "SurfaceLight", {
 	Face = Enum.NormalId.Front,
 	Color = Color3.fromRGB(190, 180, 230),
-	Brightness = 1.6,
-	Range = 26,
+	Brightness = 2.5,
+	Range = 40,
 	Angle = 80,
 	Shadows = false,
 })
@@ -242,98 +240,9 @@ part({
 	parent = Decor,
 })
 
----------------------------------------------------------------- seating
--- Black leather sofas facing the screen. Each sofa has three normal Roblox seats.
-local function sofa(name: string, center: Vector3, width: number)
-	local facing = Vector3.new(center.X, center.Y, Z_MIN)
-	local look = lookAt(center, facing)
-	local model = Instance.new("Model")
-	model.Name = name
-	model.Parent = Seating
-	part({
-		name = "Base",
-		size = Vector3.new(width, 1.4, 3.2),
-		cframe = look * CFrame.new(0, -0.9, 0.2),
-		color = C.Leather,
-		material = Enum.Material.Leather,
-		parent = model,
-	})
-	part({
-		name = "Back",
-		size = Vector3.new(width, 3, 0.8),
-		cframe = look * CFrame.new(0, 0.9, 1.6),
-		color = C.Leather,
-		material = Enum.Material.Leather,
-		parent = model,
-	})
-	part({
-		name = "BackTrim",
-		size = Vector3.new(width + 0.1, 0.12, 0.9),
-		cframe = look * CFrame.new(0, 2.44, 1.6),
-		color = C.Gold,
-		material = Enum.Material.Metal,
-		castShadow = false,
-		parent = model,
-	})
-	for _, side in { -1, 1 } do
-		part({
-			name = "Arm",
-			size = Vector3.new(0.8, 2, 3.2),
-			cframe = look * CFrame.new(side * (width / 2 + 0.4), -0.2, 0.2),
-			color = C.Leather,
-			material = Enum.Material.Leather,
-			parent = model,
-		})
-	end
-	local seats = 3
-	for i = 1, seats do
-		local x = -width / 2 + width * (i - 0.5) / seats
-		local seat = part({
-			class = "Seat",
-			name = `Seat_{i}`,
-			size = Vector3.new(width / seats - 0.2, 0.4, 2.4),
-			cframe = look * CFrame.new(x, 0, 0),
-			color = C.Leather,
-			material = Enum.Material.Leather,
-			parent = model,
-		})
-		seat.Disabled = false
-	end
-end
-
-local SEAT_Y = FLOOR_Y + 1.6
-sofa("SofaFrontLeft", Vector3.new(-10, SEAT_Y, 0), 12)
-sofa("SofaFrontRight", Vector3.new(10, SEAT_Y, 0), 12)
-sofa("SofaBackLeft", Vector3.new(-12, SEAT_Y, 9), 12)
-sofa("SofaBackRight", Vector3.new(12, SEAT_Y, 9), 12)
-
--- A gold-rimmed rug under the seating.
-part({
-	name = "Rug",
-	size = Vector3.new(44, 0.06, 18),
-	cframe = CFrame.new(0, FLOOR_Y + 0.03, 4),
-	color = Color3.fromRGB(20, 16, 26),
-	material = Enum.Material.Fabric,
-	canCollide = false,
-	castShadow = false,
-	parent = Decor,
-})
-for _, z in { 4 - 9, 4 + 9 } do
-	part({
-		name = "RugEdge",
-		size = Vector3.new(44, 0.08, 0.2),
-		cframe = CFrame.new(0, FLOOR_Y + 0.04, z),
-		color = C.Gold,
-		material = Enum.Material.Metal,
-		canCollide = false,
-		castShadow = false,
-		parent = Decor,
-	})
-end
-
 ---------------------------------------------------------------- lights
--- Warm downlights over the seating; the screen does most of the lighting.
-for _, pos in { Vector3.new(-12, FLOOR_Y + HEIGHT - 1, 4), Vector3.new(12, FLOOR_Y + HEIGHT - 1, 4) } do
+-- Two warm downlights over the floor; the screen does most of the lighting.
+for _, pos in { Vector3.new(-18, FLOOR_Y + HEIGHT - 1, 6), Vector3.new(18, FLOOR_Y + HEIGHT - 1, 6) } do
 	local can = part({
 		name = "Downlight",
 		size = Vector3.new(1.6, 0.3, 1.6),
@@ -347,7 +256,7 @@ for _, pos in { Vector3.new(-12, FLOOR_Y + HEIGHT - 1, 4), Vector3.new(12, FLOOR
 	light(can, "SpotLight", {
 		Color = C.Warm,
 		Brightness = 2.2,
-		Range = 30,
+		Range = 40,
 		Angle = 70,
 		Face = Enum.NormalId.Bottom,
 		Shadows = true,
@@ -370,4 +279,4 @@ spawn.CanCollide = false
 
 fs.writeDir("assets/maps")
 fs.writeFile("assets/maps/Lounge.rbxm", roblox.serializeModel({ root }))
-print(`wrote assets/maps/Lounge.rbxm ({#Seating:GetChildren()} sofas)`)
+print("wrote assets/maps/Lounge.rbxm")

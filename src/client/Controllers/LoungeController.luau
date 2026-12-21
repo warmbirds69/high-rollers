@@ -49,10 +49,19 @@ function LoungeController.start()
 		local map = workspace:WaitForChild("Lounge", 30)
 		local screen = map and map:WaitForChild("Screen", 30)
 		local data = ReplicatedStorage:WaitForChild("HR_Lounge", 30)
-		if screen and screen:IsA("BasePart") and data and data:IsA("Folder") then
-			LoungeScreen.start(screen, data)
+		if not (screen and screen:IsA("BasePart")) then
+			warn("[HR] Lounge screen: Workspace.Lounge.Screen not found. Is the Lounge map synced?")
+			return
+		end
+		if not (data and data:IsA("Folder")) then
+			warn("[HR] Lounge screen: no data from the server (ReplicatedStorage.HR_Lounge).")
+			return
+		end
+		local ok, err = pcall(LoungeScreen.start, screen, data)
+		if ok then
+			print("[HR] Lounge screen ready")
 		else
-			warn("[HR] Lounge screen not found: is assets/maps/Lounge.rbxm synced into Workspace?")
+			warn(`[HR] Lounge screen failed: {err}`)
 		end
 	end)
 	PanelHost.Changed:Connect(function(panel)

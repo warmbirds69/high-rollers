@@ -1,8 +1,8 @@
 # The Lounge (black room + LED wall): how to test
 
 ## What changed
-- The Lounge now has its own room: a small black room with gold trim, black leather sofas, and one huge LED wall.
-- You can walk around the Lounge and sit on the sofas. Rooms still seat you straight away, with no walking.
+- The Lounge now has its own room: a black room with gold trim and one huge LED wall.
+- You can walk around the Lounge (no seats). Rooms still seat you straight away, with no walking.
 - The LED wall shows:
   - Left: a leaderboard that switches every 10 seconds between "Top hosts" (rooms created) and "Most time in the club".
   - Right: "LIVE SERVERS", the busiest open rooms, each with a Join button.
@@ -21,7 +21,7 @@
 
 ## Studio test (Play, solo)
 - [ ] You spawn at the back of the black room, facing the LED wall.
-- [ ] WASD walks and Space jumps. You can sit on a sofa and get up again.
+- [ ] WASD walks and Space jumps. There are no seats.
 - [ ] The wall shows HIGH ROLLERS, a leaderboard card, a LIVE SERVERS card and a scrolling ticker at the bottom.
 - [ ] The leaderboard title switches every 10 seconds (1 / 2, then 2 / 2).
 - [ ] With no rooms open, the server card says "No rooms are open right now..."
