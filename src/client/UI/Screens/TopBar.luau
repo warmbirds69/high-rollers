@@ -24,6 +24,8 @@ export type TopBar = {
 	Instance: Frame,
 	MenuActivated: Signal.Signal<>,
 	setMenuOpen: (self: TopBar, open: boolean) -> (),
+	-- In a room: shows the room's name and join code in a second pill.
+	setRoomInfo: (self: TopBar, name: string, code: string, private: boolean) -> (),
 }
 
 local PILL_HEIGHT = 44
@@ -137,6 +139,63 @@ function TopBar.new(): TopBar
 
 	function self:setMenuOpen(open: boolean)
 		menu:setVariant(if open then "active" else "ghost")
+	end
+
+	local roomPill: Frame? = nil
+	function self:setRoomInfo(name: string, code: string, private: boolean)
+		if roomPill then
+			roomPill:Destroy()
+			roomPill = nil
+		end
+		if name == "" and code == "" then
+			return
+		end
+		local children: { Instance } = {
+			Style.spacer(6, 1, 0),
+			Style.icon(
+				if private then "lock" else "door-open",
+				18,
+				Theme.Color.TextMuted,
+				{ LayoutOrder = 1 }
+			),
+			Style.text("BodyStrong", name, {
+				Name = "RoomName",
+				LayoutOrder = 2,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}),
+		}
+		if code ~= "" then
+			table.insert(
+				children,
+				Create("Frame", {
+					Name = "Divider",
+					BackgroundColor3 = Theme.Color.Line,
+					BorderSizePixel = 0,
+					Size = UDim2.fromOffset(1, 20),
+					LayoutOrder = 3,
+				})
+			)
+			table.insert(children, Style.text("Meta", "Code", { LayoutOrder = 4 }))
+			table.insert(
+				children,
+				Style.text(
+					"BodyStrong",
+					code,
+					{ Name = "Code", LayoutOrder = 5, TextColor3 = Theme.Color.Gold }
+				)
+			)
+		end
+		table.insert(children, Style.spacer(10, 1, 6))
+		local frame = pill("Room", 2, children)
+		local list = frame:FindFirstChildOfClass("UIListLayout")
+		if list then
+			list.Padding = UDim.new(0, 8)
+		end
+		if code ~= "" then
+			Tooltip.attach(frame, "Share the code so friends can join from the Lounge")
+		end
+		frame.Parent = root
+		roomPill = frame
 	end
 
 	return self

@@ -13,6 +13,7 @@ local Places = require(ReplicatedStorage.Shared.Config.Places)
 local Environments = require(ReplicatedStorage.Shared.Config.Environments)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local SeatBar = require(script.Parent.Parent.UI.Screens.SeatBar)
+local UIController = require(script.Parent.UIController)
 
 local RoomController = {}
 
@@ -102,6 +103,22 @@ function RoomController.start()
 		end
 		for i = 1, env.audienceSpots do
 			audienceSpots[i] = audienceFolder:WaitForChild(`Spot_{i}`) :: BasePart
+		end
+
+		local topBar = UIController.topBar
+		if topBar then
+			local function showInfo()
+				local name = folder:GetAttribute("RoomName")
+				local code = folder:GetAttribute("JoinCode")
+				topBar:setRoomInfo(
+					if type(name) == "string" and name ~= "" then name else env.displayName,
+					if type(code) == "string" then code else "",
+					folder:GetAttribute("Private") == true
+				)
+			end
+			folder:GetAttributeChangedSignal("RoomName"):Connect(showInfo)
+			folder:GetAttributeChangedSignal("JoinCode"):Connect(showInfo)
+			showInfo()
 		end
 
 		SeatBar.new({

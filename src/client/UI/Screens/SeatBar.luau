@@ -102,6 +102,8 @@ function SeatBar.new(options: Options)
 		Button.new({ text = "Take a table seat", variant = "primary", icon = "armchair", layoutOrder = 6 })
 	local toAudience =
 		Button.new({ text = "Back to audience", variant = "secondary", icon = "users", layoutOrder = 7 })
+	local leave = Button.new({ text = "Leave", variant = "danger", icon = "door-open", layoutOrder = 9 })
+	Tooltip.attach(leave.Instance, "Back to the Lounge")
 
 	local root: Frame = Create("Frame", {
 		Name = "SeatBar",
@@ -128,6 +130,8 @@ function SeatBar.new(options: Options)
 			divider(5),
 			toTable.Instance,
 			toAudience.Instance,
+			divider(8),
+			leave.Instance,
 		},
 		Parent = Layers.get().Main,
 	})
@@ -208,6 +212,20 @@ function SeatBar.new(options: Options)
 	end)
 	toAudience.Activated:Connect(function()
 		request("audience")
+	end)
+
+	local leaving = false
+	leave.Activated:Connect(function()
+		if leaving then
+			return
+		end
+		leaving = true
+		leave:setLoading(true)
+		NetClient.fire("Room_Leave")
+	end)
+	NetClient.on("Teleport_Failed", function()
+		leaving = false
+		leave:setLoading(false)
 	end)
 
 	player:GetAttributeChangedSignal("HR_Spot"):Connect(function()

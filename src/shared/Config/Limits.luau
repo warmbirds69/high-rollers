@@ -8,6 +8,7 @@ Limits.Room = table.freeze({
 	AudienceSpots = 16,
 	MaxPlayers = 25,
 	TopicMaxLength = 60,
+	NameMinLength = 3,
 	MaxCategories = 3,
 })
 

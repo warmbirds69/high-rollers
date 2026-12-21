@@ -9,12 +9,17 @@ local Viewport = require(script.Parent.Parent.UI.Core.Viewport)
 local Layers = require(script.Parent.Parent.UI.Core.Layers)
 local Icons = require(script.Parent.Parent.UI.Core.Icons)
 local Toast = require(script.Parent.Parent.UI.Components.Toast)
+local NetClient = require(game:GetService("ReplicatedStorage").Shared.Net.Client)
 local PanelHost = require(script.Parent.Parent.UI.Screens.PanelHost)
 local TopBar = require(script.Parent.Parent.UI.Screens.TopBar)
 local LeftRail = require(script.Parent.Parent.UI.Screens.LeftRail)
 local SettingsPanel = require(script.Parent.Parent.UI.Screens.SettingsPanel)
 
 local UIController = {}
+
+-- Set by start(); other controllers add their screens to these.
+UIController.topBar = nil :: TopBar.TopBar?
+UIController.rail = nil :: LeftRail.LeftRail?
 
 function UIController.start()
 	Viewport.start()
@@ -23,6 +28,12 @@ function UIController.start()
 	local topBar = TopBar.new()
 	local rail = LeftRail.new()
 	local settings = SettingsPanel.new()
+	UIController.topBar = topBar
+	UIController.rail = rail
+
+	NetClient.on("Teleport_Failed", function(message: string)
+		Toast.show(message, "error", 6)
+	end)
 
 	topBar.MenuActivated:Connect(function()
 		PanelHost.toggle(settings)

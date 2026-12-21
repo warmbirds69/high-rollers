@@ -60,6 +60,45 @@ local Definitions: { [string]: Definition } = {
 		from = "Server",
 	},
 
+	-- Lounge: create a room. Returns { ok = true } (the teleport follows) or
+	-- { ok = false, message = string }. nil means the request was dropped (too fast).
+	Room_Create = {
+		kind = "Function",
+		from = "Client",
+		args = {
+			Validate.struct({
+				name = Validate.string({
+					minLength = Limits.Room.NameMinLength,
+					maxLength = Limits.Room.TopicMaxLength,
+				}),
+				private = Validate.boolean(),
+			}),
+		},
+		rate = { capacity = 2, refillPerSecond = 0.1 },
+	},
+
+	-- Lounge: join a room by its 6-character code. Same result shape as Room_Create.
+	Room_JoinByCode = {
+		kind = "Function",
+		from = "Client",
+		args = { Validate.string({ minLength = 1, maxLength = 12 }) },
+		rate = { capacity = 5, refillPerSecond = 0.5 },
+	},
+
+	-- Room: go back to the Lounge.
+	Room_Leave = {
+		kind = "Event",
+		from = "Client",
+		args = {},
+		rate = { capacity = 2, refillPerSecond = 0.2 },
+	},
+
+	-- Server tells a player a teleport they asked for failed, with a readable message.
+	Teleport_Failed = {
+		kind = "Event",
+		from = "Server",
+	},
+
 	-- Studio only: tells the offending client that a request was dropped,
 	-- so remote safety can be tested from the UI Gallery.
 	Debug_Violation = {

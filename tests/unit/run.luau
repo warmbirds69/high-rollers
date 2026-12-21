@@ -9,6 +9,7 @@ for _, suite in
 		require("./Signal.spec"),
 		require("./Palette.spec"),
 		require("./Seating.spec"),
+		require("./JoinCode.spec"),
 	}
 do
 	suite()
