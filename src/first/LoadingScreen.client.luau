@@ -14,7 +14,7 @@ local TeleportService = game:GetService("TeleportService")
 local TweenService = game:GetService("TweenService")
 local ContentProvider = game:GetService("ContentProvider")
 
-local LOGO_IMAGE = 0 -- set to the uploaded logo's image id
+local LOGO_IMAGE = 95433695121875 -- HIGH ROLLERS logo (uploaded by ayds)
 local LOGO_ASPECT = 1536 / 1024
 local MIN_SHOW = 2.5
 local MAX_WAIT = 20
