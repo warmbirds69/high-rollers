@@ -8,6 +8,7 @@ local Room = ServerScriptService.Room
 local Bootstrap = require(Common.Bootstrap)
 
 local services: { [string]: Bootstrap.Service } = {
+	ProfileService = require(Common.ProfileService),
 	PlayerSettingsService = require(Common.PlayerSettingsService),
 	RoomBrowserService = require(Common.RoomBrowserService),
 	RoomStateService = require(Room.RoomStateService),
@@ -15,6 +16,7 @@ local services: { [string]: Bootstrap.Service } = {
 }
 
 Bootstrap.run("Room", services, {
+	"ProfileService",
 	"PlayerSettingsService",
 	"RoomBrowserService",
 	"RoomStateService",

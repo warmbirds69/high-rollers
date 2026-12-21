@@ -2,6 +2,7 @@
 -- Builds the HIGH ROLLERS interface and wires screens together.
 -- Each later milestone registers its own screens here (browser, chat, seat bar...).
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
@@ -46,6 +47,35 @@ local function hideRobloxDuplicates()
 	end
 end
 
+-- Tells the player when their progress isn't being saved in this server.
+local DATA_NOTICES: { [string]: { text: string, kind: Toast.Kind } } = {
+	Offline = {
+		text = if RunService:IsStudio()
+			then "Saving is off in Studio. Turn on Studio access to API services to test saving."
+			else "Your progress can't be saved in this server right now.",
+		kind = "info",
+	},
+	Lost = { text = "You joined from another server, so this one stopped saving.", kind = "error" },
+}
+
+local function watchDataStatus()
+	local player = Players.LocalPlayer
+	local shown: { [string]: boolean } = {}
+	local function check()
+		local status = player:GetAttribute("HR_DataStatus")
+		if type(status) ~= "string" then
+			return
+		end
+		local notice = DATA_NOTICES[status]
+		if notice and not shown[status] then
+			shown[status] = true
+			Toast.show(notice.text, notice.kind, 6)
+		end
+	end
+	player:GetAttributeChangedSignal("HR_DataStatus"):Connect(check)
+	check()
+end
+
 function UIController.start()
 	Viewport.start()
 	Layers.get()
@@ -56,6 +86,7 @@ function UIController.start()
 	UIController.topBar = topBar
 	UIController.rail = rail
 	task.spawn(hideRobloxDuplicates)
+	watchDataStatus()
 
 	-- Chat column (right). Starts hidden on phones, where it would cover the room.
 	local chat = ChatPanel.new()

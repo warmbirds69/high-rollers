@@ -28,6 +28,7 @@ local Style = require(script.Parent.Parent.Core.Style)
 local Layers = require(script.Parent.Parent.Core.Layers)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
 local IconButton = require(script.Parent.Parent.Components.IconButton)
+local ProfileCard = require(script.Parent.ProfileCard)
 
 local ChatPanel = {}
 
@@ -375,7 +376,13 @@ function ChatPanel.new(): ChatPanel
 							if color == Theme.Color.Gold
 								then Style.icon("crown", 14, Theme.Color.Gold, { LayoutOrder = 0 })
 								else nil,
-							shadowed(Style.text("BodyStrong", name, { LayoutOrder = 1, TextColor3 = color })),
+							shadowed(
+								Style.text(
+									"BodyStrong",
+									name,
+									{ Name = "UserName", LayoutOrder = 1, TextColor3 = color }
+								)
+							),
 							shadowed(Style.text("Meta", clock(), { LayoutOrder = 2 })),
 						},
 					}),
@@ -390,6 +397,13 @@ function ChatPanel.new(): ChatPanel
 			},
 		})
 
+		local avatarFrame = if continued
+			then nil
+			else Avatar.new({
+				userId = userId,
+				size = AVATAR,
+				ring = if color == Theme.Color.Gold then "gold" else "none",
+			}).Instance
 		local main: Frame = Create("Frame", {
 			Name = "Main",
 			LayoutOrder = 1,
@@ -397,16 +411,22 @@ function ChatPanel.new(): ChatPanel
 			Size = UDim2.fromOffset(ROW_W - ROW_PAD_X * 2, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Children = {
-				if continued
-					then nil
-					else Avatar.new({
-						userId = userId,
-						size = AVATAR,
-						ring = if color == Theme.Color.Gold then "gold" else "none",
-					}).Instance,
+				if continued then nil else avatarFrame,
 				content,
 			},
 		})
+
+		-- Name and avatar open the player's profile card.
+		if not continued then
+			if avatarFrame then
+				ProfileCard.attach(avatarFrame, userId)
+			end
+			local header = content:FindFirstChild("Header")
+			local nameLabel = header and header:FindFirstChild("UserName")
+			if nameLabel and nameLabel:IsA("GuiObject") then
+				ProfileCard.attach(nameLabel, userId)
+			end
+		end
 
 		local replyButton: TextButton = Create("TextButton", {
 			Name = "Reply",

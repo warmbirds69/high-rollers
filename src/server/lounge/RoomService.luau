@@ -18,6 +18,7 @@ local JoinCode = require(ReplicatedStorage.Shared.Room.JoinCode)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local RoomRecords = require(script.Parent.Parent.Common.RoomRecords)
 local Teleporter = require(script.Parent.Parent.Common.Teleporter)
+local ProfileService = require(script.Parent.Parent.Common.ProfileService)
 
 local RoomService = {}
 
@@ -104,6 +105,10 @@ local function create(player: Player, name: string, private: boolean): Result
 		"Rooms",
 		`{player.Name} created "{name}" ({joinCode}, {if private then "private" else "public"})`
 	)
+
+	ProfileService.update(player, function(profile)
+		profile.roomsCreated += 1
+	end)
 
 	local moved, message = Teleporter.toRoom(player, accessCode)
 	if not moved then

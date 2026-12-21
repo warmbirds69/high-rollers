@@ -12,6 +12,7 @@ local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Layers = require(script.Parent.Parent.Core.Layers)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
+local ProfileCard = require(script.Parent.ProfileCard)
 
 export type Options = {
 	folder: Instance, -- ReplicatedStorage.HR_Room
@@ -89,6 +90,7 @@ function SeatRow.new(options: Options)
 					role = if isHost then "Host" else nil,
 					layoutOrder = 2,
 				})
+				ProfileCard.attach(avatar.Instance, userId)
 				Create("Frame", {
 					Name = `Seat_{index}`,
 					BackgroundTransparency = 1,

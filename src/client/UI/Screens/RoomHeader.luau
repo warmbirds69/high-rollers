@@ -18,6 +18,7 @@ local Button = require(script.Parent.Parent.Components.Button)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
 local Tooltip = require(script.Parent.Parent.Components.Tooltip)
 local Toast = require(script.Parent.Parent.Components.Toast)
+local ProfileCard = require(script.Parent.ProfileCard)
 
 export type Options = {
 	folder: Instance, -- ReplicatedStorage.HR_Room
@@ -145,6 +146,7 @@ function RoomHeader.new(options: Options)
 	})
 	Layers.applyScale(root)
 
+	local shownHostId = 0
 	local pending = false
 	local pendingToken = 0
 	local leaving = false
@@ -180,6 +182,14 @@ function RoomHeader.new(options: Options)
 		local hostId = attr(folder, "HostUserId", 0)
 		hostAvatar.Instance.Visible = hostId ~= 0
 		if hostId ~= 0 then
+			if hostId ~= shownHostId then
+				shownHostId = hostId
+				local old = hostAvatar.Instance:FindFirstChild("ProfileHit")
+				if old then
+					old:Destroy()
+				end
+				ProfileCard.attach(hostAvatar.Instance, hostId)
+			end
 			hostAvatar:setUserId(hostId)
 			local host = Players:GetPlayerByUserId(hostId)
 			local hostName = if host then host.DisplayName else "away"

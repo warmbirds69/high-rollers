@@ -10,6 +10,7 @@ for _, suite in
 		require("./Palette.spec"),
 		require("./Seating.spec"),
 		require("./JoinCode.spec"),
+		require("./Profile.spec"),
 	}
 do
 	suite()

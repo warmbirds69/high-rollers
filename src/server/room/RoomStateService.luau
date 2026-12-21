@@ -24,6 +24,7 @@ local Log = require(ReplicatedStorage.Shared.Util.Log)
 local RoomRecords = require(script.Parent.Parent.Common.RoomRecords)
 local RoomIndex = require(script.Parent.Parent.Common.RoomIndex)
 local Teleporter = require(script.Parent.Parent.Common.Teleporter)
+local ProfileService = require(script.Parent.Parent.Common.ProfileService)
 
 local RoomStateService = {}
 
@@ -142,6 +143,11 @@ local function startListing(current: RoomRecords.Record, activityId: string)
 end
 
 function RoomStateService.start()
+	-- Every arrival in a room counts towards the player's "rooms visited".
+	ProfileService.Loaded:Connect(function(_player, profile)
+		profile.roomsVisited += 1
+	end)
+
 	local current = record
 	if current and not current.private then
 		local activityId = folder:GetAttribute("ActivityId")

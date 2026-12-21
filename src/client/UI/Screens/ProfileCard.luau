@@ -1,0 +1,363 @@
+--!nonstrict
+-- Profile card that pops up next to a name or avatar (the references' profile popover).
+-- Shows the player's saved stats from their profile (Profile_Get) and Roblox's own
+-- social actions: Add friend and Block use Roblox's prompts, View avatar opens Roblox's
+-- avatar inspect menu. Reporting stays in the Roblox menu (Esc > Report).
+--
+-- One card at a time. It closes on a click outside it, on Esc, or with the x.
+-- Usage: ProfileCard.attach(guiObject, userId) makes any element open the card.
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
+
+local Theme = require(ReplicatedStorage.Shared.Theme)
+local NetClient = require(ReplicatedStorage.Shared.Net.Client)
+local ProfileSchema = require(ReplicatedStorage.Shared.Data.ProfileSchema)
+local Create = require(script.Parent.Parent.Core.Create)
+local Style = require(script.Parent.Parent.Core.Style)
+local Layers = require(script.Parent.Parent.Core.Layers)
+local Avatar = require(script.Parent.Parent.Components.Avatar)
+local Button = require(script.Parent.Parent.Components.Button)
+local Chip = require(script.Parent.Parent.Components.Chip)
+local IconButton = require(script.Parent.Parent.Components.IconButton)
+local Skeleton = require(script.Parent.Parent.Components.Skeleton)
+local Toast = require(script.Parent.Parent.Components.Toast)
+
+local ProfileCard = {}
+
+local WIDTH = 300
+local GAP = 8
+
+local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
+
+local current: Frame? = nil
+local token = 0
+
+local function hostUserId(): number
+	local room = ReplicatedStorage:FindFirstChild("HR_Room")
+	local id = room and room:GetAttribute("HostUserId")
+	return if type(id) == "number" then id else 0
+end
+
+local function monthYear(timestamp: number): string
+	local date = os.date("*t", timestamp)
+	return `{MONTHS[date.month]} {date.year}`
+end
+
+function ProfileCard.close()
+	token += 1
+	if current then
+		current:Destroy()
+		current = nil
+	end
+end
+
+local function statCell(label: string, order: number): (Frame, (string?) -> ())
+	local holder: Frame = Create("Frame", {
+		Name = label,
+		BackgroundColor3 = Theme.Color.Card,
+		LayoutOrder = order,
+		Children = {
+			Style.corner(Theme.Radius.Control),
+			Style.padding(8, 10, 8, 10),
+			Style.list(Enum.FillDirection.Vertical, 2, Enum.HorizontalAlignment.Left),
+			Style.text("Label", string.upper(label), { LayoutOrder = 1 }),
+		},
+	})
+	local value = Skeleton.new(UDim2.fromOffset(70, 16), 4, 2)
+	value.Parent = holder
+	local function set(text: string?)
+		value:Destroy()
+		value = Style.text("BodyStrong", text or "–", { LayoutOrder = 2 })
+		value.Parent = holder
+	end
+	return holder, set
+end
+
+local function action(label: string, variant: string, order: number, width: UDim, run: () -> ()): any
+	local button = Button.new({ text = label, variant = variant, layoutOrder = order, width = width })
+	button.Activated:Connect(function()
+		local ok, err = pcall(run)
+		if not ok then
+			warn(`[HR:Profile] {label} failed: {err}`)
+			Toast.show("That isn't available right now.", "error", 3)
+		end
+	end)
+	return button
+end
+
+-- Opens the card for userId next to `anchor` (a GuiObject on screen).
+function ProfileCard.open(userId: number, anchor: GuiObject)
+	ProfileCard.close()
+	local myToken = token
+	local container = Layers.popoverRootFor(anchor)
+	if not container then
+		return
+	end
+	local localPlayer = Players.LocalPlayer
+	local target = Players:GetPlayerByUserId(userId)
+	local isMe = userId == localPlayer.UserId
+	local isHost = userId ~= 0 and userId == hostUserId()
+
+	local holder: Frame = Create("Frame", {
+		Name = "ProfileCard",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Parent = container,
+	})
+	current = holder
+	local catcher: TextButton = Create("TextButton", {
+		Name = "Catcher",
+		Text = "",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Selectable = false,
+		Parent = holder,
+	})
+	catcher.Activated:Connect(ProfileCard.close)
+
+	---------------------------------------------------------------- header
+	local closeButton = IconButton.new({ icon = "x", accessibleName = "Close", variant = "ghost", size = 28 })
+	closeButton.Instance.AnchorPoint = Vector2.new(1, 0)
+	closeButton.Instance.Position = UDim2.new(1, 0, 0, 0)
+	closeButton.Activated:Connect(ProfileCard.close)
+
+	local tags: Frame = Create("Frame", {
+		Name = "Tags",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(0, 24),
+		AutomaticSize = Enum.AutomaticSize.X,
+		LayoutOrder = 3,
+		Children = {
+			Style.list(
+				Enum.FillDirection.Horizontal,
+				6,
+				Enum.HorizontalAlignment.Left,
+				Enum.VerticalAlignment.Center
+			),
+			if isHost
+				then Chip.new({ text = "Host", tone = "gold", icon = "crown", layoutOrder = 1 }).Instance
+				else nil,
+			if isMe then Chip.new({ text = "You", tone = "purple", layoutOrder = 2 }).Instance else nil,
+		},
+	})
+	tags.Visible = isHost or isMe
+
+	local header: Frame = Create("Frame", {
+		Name = "Header",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(WIDTH - 32, 64),
+		LayoutOrder = 1,
+		Children = {
+			Avatar.new({
+				userId = userId,
+				size = 64,
+				ring = if isHost then "gold" elseif isMe then "purple" else "none",
+			}).Instance,
+			Create("Frame", {
+				Name = "Names",
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(76, 0),
+				Size = UDim2.new(1, -76 - 28, 1, 0),
+				Children = {
+					Style.list(
+						Enum.FillDirection.Vertical,
+						2,
+						Enum.HorizontalAlignment.Left,
+						Enum.VerticalAlignment.Center
+					),
+					Style.text("Heading", if target then target.DisplayName else "Player", {
+						LayoutOrder = 1,
+						AutomaticSize = Enum.AutomaticSize.None,
+						Size = UDim2.new(1, 0, 0, 24),
+						TextTruncate = Enum.TextTruncate.AtEnd,
+					}),
+					Style.text("Meta", if target then `@{target.Name}` else "", { LayoutOrder = 2 }),
+					tags,
+				},
+			}),
+			closeButton.Instance,
+		},
+	})
+
+	---------------------------------------------------------------- stats
+	local cellW = (WIDTH - 32 - 8) / 2
+	local since, setSince = statCell("Member since", 1)
+	local played, setPlayed = statCell("Time played", 2)
+	local created, setCreated = statCell("Rooms created", 3)
+	local visited, setVisited = statCell("Rooms visited", 4)
+	local stats: Frame = Create("Frame", {
+		Name = "Stats",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(WIDTH - 32, 2 * 58 + 8),
+		LayoutOrder = 2,
+		Children = {
+			Create("UIGridLayout", {
+				CellSize = UDim2.fromOffset(cellW, 58),
+				CellPadding = UDim2.fromOffset(8, 8),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			since,
+			played,
+			created,
+			visited,
+		},
+	})
+	local notice = Style.text("Meta", "", {
+		Name = "Notice",
+		LayoutOrder = 3,
+		Visible = false,
+		Size = UDim2.fromOffset(WIDTH - 32, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		TextWrapped = true,
+	})
+
+	---------------------------------------------------------------- actions (Roblox's own prompts)
+	local actions: Frame = Create("Frame", {
+		Name = "Actions",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(WIDTH - 32, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = 4,
+		Visible = not isMe and target ~= nil,
+		Children = {
+			Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Center),
+		},
+	})
+	if target and not isMe then
+		local half = UDim.new(0.5, -4)
+		local row: Frame = Create("Frame", {
+			Name = "Main",
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, Theme.Size.ControlHeight),
+			LayoutOrder = 1,
+			Children = {
+				Style.list(
+					Enum.FillDirection.Horizontal,
+					8,
+					Enum.HorizontalAlignment.Left,
+					Enum.VerticalAlignment.Center
+				),
+			},
+			Parent = actions,
+		})
+		local addFriend = action("Add friend", "primary", 1, half, function()
+			StarterGui:SetCore("PromptSendFriendRequest", target)
+		end)
+		addFriend.Instance.Visible = false
+		addFriend.Instance.Parent = row
+		local friendsChip = Chip.new({ text = "Friends", tone = "purple", icon = "users", layoutOrder = 1 })
+		friendsChip.Instance.Visible = false
+		friendsChip.Instance.Parent = row
+		task.spawn(function()
+			local ok, friends = pcall(localPlayer.IsFriendsWith, localPlayer, userId)
+			if token ~= myToken then
+				return
+			end
+			addFriend.Instance.Visible = not (ok and friends)
+			friendsChip.Instance.Visible = ok and friends == true
+		end)
+		action("View avatar", "secondary", 2, half, function()
+			GuiService:InspectPlayerFromUserId(userId)
+			ProfileCard.close()
+		end).Instance.Parent =
+			row
+		action("Block", "ghost", 2, UDim.new(1, 0), function()
+			StarterGui:SetCore("PromptBlockPlayer", target)
+			ProfileCard.close()
+		end).Instance.Parent =
+			actions
+	end
+
+	local card: Frame = Create("Frame", {
+		Name = "Card",
+		BackgroundColor3 = Theme.Color.Panel,
+		Size = UDim2.fromOffset(WIDTH, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Active = true,
+		Children = {
+			Style.corner(Theme.Radius.Panel),
+			Style.stroke(Theme.Color.Line),
+			Style.padding(16, 16, 16, 16),
+			Style.list(Enum.FillDirection.Vertical, 12, Enum.HorizontalAlignment.Left),
+			header,
+			stats,
+			notice,
+			actions,
+		},
+		Parent = holder,
+	})
+	local scale = Layers.applyScale(card)
+
+	-- Place it beside the anchor, kept fully on screen.
+	local function place()
+		local s = scale.Scale
+		local size = card.AbsoluteSize
+		local bounds = container.AbsoluteSize
+		local from = Layers.positionIn(container, anchor)
+		local x = from.X - size.X - GAP * s -- left of the anchor (chat is on the right)
+		if x < GAP then
+			x = from.X + anchor.AbsoluteSize.X + GAP * s
+		end
+		local y = from.Y
+		x = math.clamp(x, GAP, math.max(GAP, bounds.X - size.X - GAP))
+		y = math.clamp(y, GAP, math.max(GAP, bounds.Y - size.Y - GAP))
+		card.Position = UDim2.fromOffset(x, y)
+	end
+	card:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	place()
+
+	---------------------------------------------------------------- data
+	task.spawn(function()
+		local ok, result = pcall(NetClient.invoke, "Profile_Get", userId)
+		if token ~= myToken then
+			return
+		end
+		if ok and type(result) == "table" and result.ok and type(result.profile) == "table" then
+			local p = result.profile
+			setSince(monthYear(p.memberSince))
+			setPlayed(ProfileSchema.formatPlaytime(p.playSeconds))
+			setCreated(tostring(p.roomsCreated))
+			setVisited(tostring(p.roomsVisited))
+		else
+			for _, set in { setSince, setPlayed, setCreated, setVisited } do
+				set(nil)
+			end
+			notice.Text = if ok
+					and type(result) == "table"
+					and type(result.message) == "string"
+				then result.message
+				else "Couldn't load this profile. Try again in a moment."
+			notice.Visible = true
+		end
+	end)
+end
+
+-- Makes `object` open the card for userId when clicked or tapped.
+function ProfileCard.attach(object: GuiObject, userId: number)
+	if userId <= 0 then
+		return
+	end
+	local hit: TextButton = Create("TextButton", {
+		Name = "ProfileHit",
+		Text = "",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = object.ZIndex + 2,
+		Parent = object,
+	})
+	hit.Activated:Connect(function()
+		ProfileCard.open(userId, object)
+	end)
+end
+
+UserInputService.InputBegan:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.Escape and current then
+		ProfileCard.close()
+	end
+end)
+
+return ProfileCard

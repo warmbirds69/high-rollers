@@ -131,6 +131,15 @@ local Definitions: { [string]: Definition } = {
 		from = "Server",
 	},
 
+	-- Profile card for a player in this server.
+	-- Returns { ok = true, profile = ProfileSchema.Summary } or { ok = false, message }.
+	Profile_Get = {
+		kind = "Function",
+		from = "Client",
+		args = { Validate.number({ min = 1, integer = true }) },
+		rate = { capacity = 6, refillPerSecond = 1 },
+	},
+
 	-- Studio only: tells the offending client that a request was dropped,
 	-- so remote safety can be tested from the UI Gallery.
 	Debug_Violation = {
