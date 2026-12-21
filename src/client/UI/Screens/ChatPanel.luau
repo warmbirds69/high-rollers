@@ -402,7 +402,6 @@ function ChatPanel.new(): ChatPanel
 			else Avatar.new({
 				userId = userId,
 				size = AVATAR,
-				ring = if color == Theme.Color.Gold then "gold" else "none",
 			}).Instance
 		local main: Frame = Create("Frame", {
 			Name = "Main",

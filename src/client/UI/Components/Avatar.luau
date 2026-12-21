@@ -27,6 +27,7 @@ export type Avatar = {
 	setRing: (self: Avatar, ring: Ring) -> (),
 	setRole: (self: Avatar, role: RoleBadge.Role?) -> (),
 	setMuted: (self: Avatar, muted: boolean) -> (),
+	setVoiceLevel: (self: Avatar, level: number) -> (),
 }
 
 local RING_COLORS: { [string]: Color3 } = {
@@ -61,13 +62,28 @@ function Avatar.new(props: Props): Avatar
 		},
 	})
 
+	-- Voice border: a green halo behind the picture that grows with how loud the
+	-- person is talking and disappears when they're quiet.
+	local glow: Frame = Create("Frame", {
+		Name = "VoiceGlow",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Theme.Color.Success,
+		BackgroundTransparency = 1,
+		ZIndex = 0,
+		Children = { Style.corner(Theme.Radius.Pill) },
+	})
+	image.ZIndex = 1
+
 	local root: Frame = Create("Frame", {
 		Name = "Avatar",
 		BackgroundTransparency = 1,
 		Size = UDim2.fromOffset(size, size),
 		LayoutOrder = props.layoutOrder or 0,
-		Children = { image },
+		Children = { glow, image },
 	})
+	local maxGlow = math.max(4, math.floor(size * 0.14))
 
 	local roleBadge: Frame? = nil
 	local muteBadge: Frame? = nil
@@ -121,6 +137,17 @@ function Avatar.new(props: Props): Avatar
 			muteBadge:Destroy()
 			muteBadge = nil
 		end
+	end
+
+	-- level 0..1 (0 = silent)
+	function self:setVoiceLevel(level: number)
+		if level <= 0.02 then
+			glow.BackgroundTransparency = 1
+			return
+		end
+		local grow = 2 + math.floor(level * maxGlow + 0.5)
+		glow.Size = UDim2.new(1, grow * 2, 1, grow * 2)
+		glow.BackgroundTransparency = 0.45 - 0.35 * level
 	end
 
 	self:setRing(props.ring or "none")

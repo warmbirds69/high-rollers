@@ -27,12 +27,16 @@ local VoiceController = {}
 VoiceController.Status = (Value.new("checking") :: any) :: Value.Value<Status>
 -- (userId, speaking)
 VoiceController.SpeakingChanged = Signal.new() :: Signal.Signal<number, boolean>
+-- (userId, level 0..1) how loud someone is right now, for the voice border
+VoiceController.LevelChanged = Signal.new() :: Signal.Signal<number, number>
 -- (userId) mic mute, host mute or "mute for me" changed
 VoiceController.MuteChanged = Signal.new() :: Signal.Signal<number>
 
 local SPEAK_LEVEL = 0.02 -- RmsLevel above this counts as talking
 local SILENCE_HOLD = 0.45 -- seconds below the level before the ring turns off
-local POLL = 0.1
+local POLL = 1 / 30
+local QUIET = 0.008 -- RmsLevel treated as silence (room noise)
+local LOUD = 0.12 -- RmsLevel that fills the border completely
 
 type Entry = {
 	player: Player,
@@ -42,6 +46,7 @@ type Entry = {
 	instances: { Instance },
 	speaking: boolean,
 	lastLoud: number,
+	level: number,
 }
 
 local entries: { [number]: Entry } = {}
@@ -102,6 +107,7 @@ local function untrack(userId: number)
 	end
 	entries[userId] = nil
 	setSpeaking(entry, false)
+	VoiceController.LevelChanged:Fire(userId, 0)
 	for _, item in entry.instances do
 		item:Destroy()
 	end
@@ -137,8 +143,10 @@ local function track(player: Player, input: AudioDeviceInput)
 			instances = instances,
 			speaking = false,
 			lastLoud = 0,
+			level = 0,
 		}
 		entries[player.UserId] = entry
+		print(`[HR:Voice] listening to {player.Name} ({if fader then "room mix" else "level only"})`)
 		input:GetPropertyChangedSignal("Muted"):Connect(function()
 			VoiceController.MuteChanged:Fire(player.UserId)
 		end)
@@ -168,6 +176,11 @@ end
 
 function VoiceController.hasVoice(userId: number): boolean
 	return entries[userId] ~= nil
+end
+
+function VoiceController.level(userId: number): number
+	local entry = entries[userId]
+	return if entry then entry.level else 0
 end
 
 function VoiceController.isSpeaking(userId: number): boolean
@@ -240,6 +253,16 @@ function VoiceController.start()
 		untrack(player.UserId)
 	end)
 
+	-- Tells the tester why there is no voice border, instead of failing silently.
+	task.delay(10, function()
+		if not entries[Players.LocalPlayer.UserId] then
+			warn(
+				"[HR:Voice] no voice input for you yet. Check: voice enabled on your account, "
+					.. "VoiceChatService.UseAudioApi = Enabled, and the mic isn't muted."
+			)
+		end
+	end)
+
 	local elapsed = 0
 	RunService.Heartbeat:Connect(function(dt)
 		elapsed += dt
@@ -249,15 +272,29 @@ function VoiceController.start()
 		elapsed = 0
 		local now = os.clock()
 		for _, entry in entries do
-			local ok, level = pcall(function()
+			local userId = entry.player.UserId
+			local ok, rms = pcall(function()
 				return entry.analyzer.RmsLevel
 			end)
-			if
-				ok
-				and type(level) == "number"
-				and level > SPEAK_LEVEL
-				and not VoiceController.isMuted(entry.player.UserId)
-			then
+			local muted = VoiceController.isMuted(userId)
+			local raw = if ok
+					and type(rms) == "number"
+					and not muted
+				then math.clamp((rms - QUIET) / (LOUD - QUIET), 0, 1)
+				else 0
+			-- Rise fast, fall slowly, so the border breathes with the voice.
+			local target = math.sqrt(raw)
+			local level = if target > entry.level
+				then entry.level + (target - entry.level) * 0.6
+				else entry.level + (target - entry.level) * 0.18
+			if level < 0.02 then
+				level = 0
+			end
+			if math.abs(level - entry.level) > 0.01 or (level == 0 and entry.level ~= 0) then
+				entry.level = level
+				VoiceController.LevelChanged:Fire(userId, level)
+			end
+			if ok and type(rms) == "number" and rms > SPEAK_LEVEL and not muted then
 				entry.lastLoud = now
 				setSpeaking(entry, true)
 			elseif now - entry.lastLoud > SILENCE_HOLD then

@@ -51,7 +51,7 @@ function RoomHeader.new(options: Options)
 
 	-- One dark bar, centred over the room:
 	-- [host avatar] [crown Room name / Hosted by X · Code · seated · watching] | [move] [Leave]
-	local hostAvatar = Avatar.new({ userId = 1, size = 40, ring = "gold", layoutOrder = 1 })
+	local hostAvatar = Avatar.new({ userId = 1, size = 40, layoutOrder = 1 })
 	Tooltip.attach(hostAvatar.Instance, "Room host")
 
 	local title = Style.text("Heading", "", {
@@ -150,11 +150,15 @@ function RoomHeader.new(options: Options)
 	local shownHostId = 0
 	local function paintHost(userId: number)
 		if userId == shownHostId and shownHostId ~= 0 then
-			hostAvatar:setRing(if VoiceController.isSpeaking(userId) then "voice" else "gold")
+			hostAvatar:setVoiceLevel(VoiceController.level(userId))
 			hostAvatar:setMuted(VoiceController.isMuted(userId))
 		end
 	end
-	VoiceController.SpeakingChanged:Connect(paintHost)
+	VoiceController.LevelChanged:Connect(function(userId, level)
+		if userId == shownHostId and shownHostId ~= 0 then
+			hostAvatar:setVoiceLevel(level)
+		end
+	end)
 	VoiceController.MuteChanged:Connect(paintHost)
 	local pending = false
 	local pendingToken = 0

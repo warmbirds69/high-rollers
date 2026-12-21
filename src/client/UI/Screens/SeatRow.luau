@@ -50,8 +50,6 @@ local function nameTag(text: string, isHost: boolean): Frame
 end
 
 function SeatRow.new(options: Options)
-	local localPlayer = Players.LocalPlayer
-
 	local root: Frame = Create("Frame", {
 		Name = "SeatRow",
 		BackgroundTransparency = 1,
@@ -72,15 +70,20 @@ function SeatRow.new(options: Options)
 	Layers.applyScale(root)
 
 	-- Live voice state on the avatars: green ring while talking, mic-off badge when muted.
-	local shown: { [number]: { avatar: any, ring: string } } = {}
+	local shown: { [number]: any } = {}
 	local function paint(userId: number)
-		local item = shown[userId]
-		if item then
-			item.avatar:setRing(if VoiceController.isSpeaking(userId) then "voice" else item.ring)
-			item.avatar:setMuted(VoiceController.isMuted(userId) or VoiceController.isLocallyMuted(userId))
+		local avatar = shown[userId]
+		if avatar then
+			avatar:setVoiceLevel(VoiceController.level(userId))
+			avatar:setMuted(VoiceController.isMuted(userId) or VoiceController.isLocallyMuted(userId))
 		end
 	end
-	VoiceController.SpeakingChanged:Connect(paint)
+	VoiceController.LevelChanged:Connect(function(userId, level)
+		local avatar = shown[userId]
+		if avatar then
+			avatar:setVoiceLevel(level)
+		end
+	end)
 	VoiceController.MuteChanged:Connect(paint)
 
 	local function rebuild()
@@ -96,17 +99,14 @@ function SeatRow.new(options: Options)
 			if type(userId) == "number" and userId ~= 0 then
 				local player = Players:GetPlayerByUserId(userId)
 				local isHost = userId == hostId
-				local isMe = userId == localPlayer.UserId
 				local avatar = Avatar.new({
 					userId = userId,
 					size = AVATAR_SIZE,
-					ring = if isHost then "gold" elseif isMe then "purple" else "none",
 					role = if isHost then "Host" else nil,
 					layoutOrder = 2,
 				})
 				ProfileCard.attach(avatar.Instance, userId)
-				shown[userId] =
-					{ avatar = avatar, ring = if isHost then "gold" elseif isMe then "purple" else "none" }
+				shown[userId] = avatar
 				paint(userId)
 				Create("Frame", {
 					Name = `Seat_{index}`,

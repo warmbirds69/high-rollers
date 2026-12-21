@@ -156,7 +156,6 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			Avatar.new({
 				userId = userId,
 				size = 64,
-				ring = if isHost then "gold" elseif isMe then "purple" else "none",
 			}).Instance,
 			Create("Frame", {
 				Name = "Names",
