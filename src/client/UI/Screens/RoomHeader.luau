@@ -1,8 +1,7 @@
 --!nonstrict
 -- Room header at the top centre (the references' room title block):
---   "Room name"
---   Code K7M2QA · Seat 3 · 4/9 at the table · 2/16 in the audience
---   [Leave]  [Take a table seat | Back to audience]  [host avatar  crown  host name]
+--   [host avatar] crown Room name                              | [Take a table seat] [Leave]
+--                 Hosted by X · Code K7M2QA · 4/9 seated · 2/16 watching
 -- Everything shown is live. Moving is a request; the server decides and the header
 -- updates only when the server has moved you.
 
@@ -48,88 +47,99 @@ function RoomHeader.new(options: Options)
 	local player = Players.LocalPlayer
 	local folder = options.folder
 
+	-- One dark bar, centred over the room:
+	-- [host avatar] [crown Room name / Hosted by X · Code · seated · watching] | [move] [Leave]
+	local hostAvatar = Avatar.new({ userId = 1, size = 40, ring = "gold", layoutOrder = 1 })
+	Tooltip.attach(hostAvatar.Instance, "Room host")
+
 	local title = Style.text("Heading", "", {
 		Name = "Title",
-		LayoutOrder = 1,
+		LayoutOrder = 2,
+		TextSize = 18,
 		TextColor3 = Theme.Color.Text,
-		TextStrokeTransparency = 0.6,
 	})
 	local meta = Style.text("Meta", "", {
 		Name = "Meta",
 		LayoutOrder = 2,
-		TextColor3 = Theme.Color.Text,
-		TextTransparency = 0.15,
-		TextStrokeTransparency = 0.7,
+		TextColor3 = Theme.Color.TextMuted,
 		RichText = true,
 	})
-
-	local leave = Button.new({ text = "Leave", variant = "danger", icon = "door-open", layoutOrder = 1 })
-	Tooltip.attach(leave.Instance, "Back to the Lounge")
-	local toTable =
-		Button.new({ text = "Take a table seat", variant = "primary", icon = "armchair", layoutOrder = 2 })
-	Tooltip.attach(toTable.Instance, "Or tap any free chair")
-	local toAudience =
-		Button.new({ text = "Back to audience", variant = "secondary", icon = "users", layoutOrder = 3 })
-
-	local hostAvatar = Avatar.new({ userId = 1, size = 32, ring = "gold", layoutOrder = 1 })
-	local hostName = Style.text("BodyStrong", "", { Name = "HostName", LayoutOrder = 3 })
-	local hostPill: Frame = Create("Frame", {
-		Name = "Host",
-		BackgroundColor3 = Theme.Color.Panel,
-		BackgroundTransparency = Theme.Transparency.Panel,
-		Size = UDim2.fromOffset(0, Theme.Size.ControlHeight),
+	local titleRow: Frame = Create("Frame", {
+		Name = "TitleRow",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(0, 22),
 		AutomaticSize = Enum.AutomaticSize.X,
-		LayoutOrder = 4,
+		LayoutOrder = 1,
 		Children = {
-			Style.corner(Theme.Radius.Pill),
-			Style.stroke(Theme.Color.Line),
-			Style.padding(0, 14, 0, 4),
 			Style.list(
 				Enum.FillDirection.Horizontal,
 				6,
 				Enum.HorizontalAlignment.Left,
 				Enum.VerticalAlignment.Center
 			),
-			hostAvatar.Instance,
-			Style.icon("crown", 16, Theme.Color.Gold, { LayoutOrder = 2 }),
-			hostName,
+			Style.icon("crown", 16, Theme.Color.Gold, { LayoutOrder = 1 }),
+			title,
 		},
 	})
-	Tooltip.attach(hostPill, "Room host")
-
-	local actions: Frame = Create("Frame", {
-		Name = "Actions",
+	local info: Frame = Create("Frame", {
+		Name = "Info",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(0, Theme.Size.ControlHeight),
-		AutomaticSize = Enum.AutomaticSize.X,
-		LayoutOrder = 3,
+		Size = UDim2.fromOffset(0, 0),
+		AutomaticSize = Enum.AutomaticSize.XY,
+		LayoutOrder = 2,
 		Children = {
 			Style.list(
-				Enum.FillDirection.Horizontal,
-				Theme.Space.S,
-				Enum.HorizontalAlignment.Center,
+				Enum.FillDirection.Vertical,
+				2,
+				Enum.HorizontalAlignment.Left,
 				Enum.VerticalAlignment.Center
 			),
-			leave.Instance,
-			toTable.Instance,
-			toAudience.Instance,
-			hostPill,
+			titleRow,
+			meta,
 		},
 	})
+
+	local divider: Frame = Create("Frame", {
+		Name = "Divider",
+		BackgroundColor3 = Theme.Color.Line,
+		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(1, 32),
+		LayoutOrder = 3,
+	})
+
+	local toTable =
+		Button.new({ text = "Take a table seat", variant = "primary", icon = "armchair", layoutOrder = 4 })
+	Tooltip.attach(toTable.Instance, "Or tap any free chair")
+	local toAudience =
+		Button.new({ text = "Back to audience", variant = "secondary", icon = "users", layoutOrder = 5 })
+	local leave = Button.new({ text = "Leave", variant = "danger", icon = "door-open", layoutOrder = 6 })
+	Tooltip.attach(leave.Instance, "Back to the Lounge")
 
 	local root: Frame = Create("Frame", {
 		Name = "RoomHeader",
-		BackgroundTransparency = 1,
+		BackgroundColor3 = Theme.Color.Panel,
+		BackgroundTransparency = Theme.Transparency.Panel,
 		AnchorPoint = Vector2.new(0.5, 0),
 		-- Centred in the space left of the chat column.
 		Position = UDim2.new(0.5, -196, 0, Theme.Space.S),
-		Size = UDim2.fromOffset(0, 0),
-		AutomaticSize = Enum.AutomaticSize.XY,
+		Size = UDim2.fromOffset(0, 56),
+		AutomaticSize = Enum.AutomaticSize.X,
 		Children = {
-			Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Center),
-			title,
-			meta,
-			actions,
+			Style.corner(Theme.Radius.Panel),
+			Style.stroke(Theme.Color.Line),
+			Style.padding(0, 8, 0, 8),
+			Style.list(
+				Enum.FillDirection.Horizontal,
+				12,
+				Enum.HorizontalAlignment.Left,
+				Enum.VerticalAlignment.Center
+			),
+			hostAvatar.Instance,
+			info,
+			divider,
+			toTable.Instance,
+			toAudience.Instance,
+			leave.Instance,
 		},
 		Parent = Layers.get().Main,
 	})
@@ -164,36 +174,30 @@ function RoomHeader.new(options: Options)
 
 	local function refresh()
 		local name = attr(folder, "RoomName", "")
-		title.Text = `"{if name ~= "" then name else options.fallbackName}"`
+		title.Text = if name ~= "" then name else options.fallbackName
 
 		local parts = {}
+		local hostId = attr(folder, "HostUserId", 0)
+		hostAvatar.Instance.Visible = hostId ~= 0
+		if hostId ~= 0 then
+			hostAvatar:setUserId(hostId)
+			local host = Players:GetPlayerByUserId(hostId)
+			local hostName = if host then host.DisplayName else "away"
+			table.insert(
+				parts,
+				`Hosted by <font color="#D4AF37">{(string.gsub(hostName, "[<>&]", ""))}</font>`
+			)
+		end
 		local code = attr(folder, "JoinCode", "")
 		if code ~= "" then
 			local lock = if attr(folder, "Private", false) then "Private · " else ""
 			table.insert(parts, `{lock}Code <b>{code}</b>`)
 		end
-		local spot = Seating.decode(tostring(player:GetAttribute("HR_Spot") or ""))
-		if spot then
-			if spot.kind == "table" and spot.index == options.hostSeat then
-				table.insert(parts, "Host seat")
-			elseif spot.kind == "table" then
-				table.insert(parts, `Seat {spot.index}`)
-			else
-				table.insert(parts, `Audience {spot.index}`)
-			end
-		end
-		table.insert(parts, `{count(options.tableSeats)}/{#options.tableSeats} at the table`)
+		table.insert(parts, `{count(options.tableSeats)}/{#options.tableSeats} seated`)
 		table.insert(parts, `{count(options.audienceSpots)}/{#options.audienceSpots} watching`)
 		meta.Text = table.concat(parts, "  ·  ")
 
-		local hostId = attr(folder, "HostUserId", 0)
-		hostPill.Visible = hostId ~= 0
-		if hostId ~= 0 then
-			hostAvatar:setUserId(hostId)
-			local host = Players:GetPlayerByUserId(hostId)
-			hostName.Text = if host then host.DisplayName else "Host (away)"
-		end
-
+		local spot = Seating.decode(tostring(player:GetAttribute("HR_Spot") or ""))
 		local atTable = spot ~= nil and spot.kind == "table"
 		toTable.Instance.Visible = not atTable
 		toAudience.Instance.Visible = atTable
