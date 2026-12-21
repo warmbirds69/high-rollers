@@ -152,52 +152,6 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			if isMe then Chip.new({ text = "You", tone = "purple", layoutOrder = 2 }).Instance else nil,
 		},
 	})
-	-- Career rank and level (from the club XP everyone can see), and Prestige if any.
-	-- On its own row under Host/You so the card never overflows.
-	local rankRow: Frame = Create("Frame", {
-		Name = "Rank",
-		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(0, 24),
-		AutomaticSize = Enum.AutomaticSize.X,
-		LayoutOrder = 4,
-		Children = {
-			Style.list(
-				Enum.FillDirection.Horizontal,
-				6,
-				Enum.HorizontalAlignment.Left,
-				Enum.VerticalAlignment.Center
-			),
-		},
-	})
-	local rankChip = Chip.new({ text = "", tone = "neutral", icon = "star", layoutOrder = 1 })
-	rankChip.Instance.Parent = rankRow
-	local prestigeChip = Chip.new({ text = "", tone = "gold", icon = "crown", layoutOrder = 2 })
-	prestigeChip.Instance.Parent = rankRow
-	local function showRank()
-		local xp = if target then target:GetAttribute("HR_XP") else nil
-		local prestige = if target then target:GetAttribute("HR_Prestige") else nil
-		rankChip.Instance.Visible = type(xp) == "number"
-		if type(xp) == "number" then
-			local level = EconomyRules.levelOf(xp)
-			local rank = EconomyRules.rankOf(level)
-			rankChip:setText(`{rank.name} · Lv {level}`)
-			local label = rankChip.Instance:FindFirstChild("Label", true)
-			if label and label:IsA("TextLabel") then
-				label.TextColor3 = Color3.fromHex(rank.color)
-			end
-		end
-		prestigeChip.Instance.Visible = type(prestige) == "number" and prestige > 0
-		prestigeChip:setText(`{if type(prestige) == "number" then prestige else 0} Prestige`)
-	end
-	if target then
-		local a = target:GetAttributeChangedSignal("HR_XP"):Connect(showRank)
-		local b = target:GetAttributeChangedSignal("HR_Prestige"):Connect(showRank)
-		holder.Destroying:Connect(function()
-			a:Disconnect()
-			b:Disconnect()
-		end)
-	end
-	showRank()
 	tags.Visible = isHost or isMe
 
 	-- Equipped title, beside the @name (hidden for "No title").
@@ -212,7 +166,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 	local header: Frame = Create("Frame", {
 		Name = "Header",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(WIDTH - 32, 92),
+		Size = UDim2.fromOffset(WIDTH - 32, 64),
 		LayoutOrder = 1,
 		Children = {
 			Avatar.new({
@@ -256,7 +210,6 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 						},
 					}),
 					tags,
-					rankRow,
 				},
 			}),
 			closeButton.Instance,
@@ -269,21 +222,111 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 	local played, setPlayed = statCell("All-time chips", 2)
 	local created, setCreated = statCell("Rooms created", 3)
 	local visited, setVisited = statCell("Rooms visited", 4)
+	-- Career rank: full-width card in the same style as the stats, with an XP line.
+	local rankName = Style.text("BodyStrong", "–", { LayoutOrder = 2 })
+	local levelValue = Style.text("BodyStrong", "–", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, 18),
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
+	local xpFill: Frame = Create("Frame", {
+		Name = "Fill",
+		BackgroundColor3 = Theme.Color.Purple,
+		Size = UDim2.fromScale(0, 1),
+		Children = { Style.corner(Theme.Radius.Pill) },
+	})
+	local rankCard: Frame = Create("Frame", {
+		Name = "Rank",
+		BackgroundColor3 = Theme.Color.Card,
+		Size = UDim2.fromOffset(WIDTH - 32, 58),
+		LayoutOrder = 1,
+		Children = {
+			Style.corner(Theme.Radius.Control),
+			Create("Frame", {
+				Name = "Left",
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				Children = {
+					Style.padding(8, 10, 8, 10),
+					Style.list(Enum.FillDirection.Vertical, 2, Enum.HorizontalAlignment.Left),
+					Style.text("Label", "RANK", { LayoutOrder = 1 }),
+					rankName,
+				},
+			}),
+			Create("Frame", {
+				Name = "Right",
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				Children = {
+					Style.padding(8, 10, 8, 10),
+					Style.text("Label", "LEVEL", {
+						AnchorPoint = Vector2.new(1, 0),
+						Position = UDim2.fromScale(1, 0),
+						TextXAlignment = Enum.TextXAlignment.Right,
+					}),
+					levelValue,
+				},
+			}),
+			Create("Frame", {
+				Name = "Xp",
+				BackgroundColor3 = Theme.Color.Base,
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.new(0.5, 0, 1, -5),
+				Size = UDim2.new(1, -20, 0, 3),
+				Children = { Style.corner(Theme.Radius.Pill), xpFill },
+			}),
+		},
+	})
+	local function showRank()
+		local xp = if target then target:GetAttribute("HR_XP") else nil
+		local prestige = if target then target:GetAttribute("HR_Prestige") else nil
+		if type(xp) ~= "number" then
+			return
+		end
+		local level, into, need = EconomyRules.levelOf(xp)
+		local rank = EconomyRules.rankOf(level)
+		rankName.Text = rank.name
+		rankName.TextColor3 = Color3.fromHex(rank.color)
+		levelValue.Text = if type(prestige) == "number" and prestige > 0
+			then `{level}  ·  {prestige} Prestige`
+			else tostring(level)
+		xpFill.Size = UDim2.fromScale(math.clamp(into / need, 0, 1), 1)
+	end
+	if target then
+		local a = target:GetAttributeChangedSignal("HR_XP"):Connect(showRank)
+		local b = target:GetAttributeChangedSignal("HR_Prestige"):Connect(showRank)
+		holder.Destroying:Connect(function()
+			a:Disconnect()
+			b:Disconnect()
+		end)
+	end
+	showRank()
+
 	local stats: Frame = Create("Frame", {
 		Name = "Stats",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(WIDTH - 32, 2 * 58 + 8),
+		Size = UDim2.fromOffset(WIDTH - 32, 58 + 8 + 2 * 58 + 8),
 		LayoutOrder = 2,
 		Children = {
-			Create("UIGridLayout", {
-				CellSize = UDim2.fromOffset(cellW, 58),
-				CellPadding = UDim2.fromOffset(8, 8),
-				SortOrder = Enum.SortOrder.LayoutOrder,
+			Style.list(Enum.FillDirection.Vertical, 8, Enum.HorizontalAlignment.Left),
+			rankCard,
+			Create("Frame", {
+				Name = "Grid",
+				BackgroundTransparency = 1,
+				Size = UDim2.fromOffset(WIDTH - 32, 2 * 58 + 8),
+				LayoutOrder = 2,
+				Children = {
+					Create("UIGridLayout", {
+						CellSize = UDim2.fromOffset(cellW, 58),
+						CellPadding = UDim2.fromOffset(8, 8),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+					since,
+					played,
+					created,
+					visited,
+				},
 			}),
-			since,
-			played,
-			created,
-			visited,
 		},
 	})
 	local notice = Style.text("Meta", "", {
