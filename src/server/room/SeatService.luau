@@ -73,7 +73,13 @@ local function lockHumanoid(humanoid: Humanoid)
 end
 
 -- Puts the player's character into the seat the server assigned.
-local function sitPlayer(player: Player)
+-- Moving seat to seat needs care: Roblox only lets a Humanoid sit once it has fully
+-- left its old seat (SeatPart cleared), which happens a moment after the weld goes.
+-- So: leave, wait for SeatPart to clear, move, sit, then check and retry.
+local SIT_ATTEMPTS = 4
+
+local sitPlayer: (player: Player) -> ()
+function sitPlayer(player: Player)
 	local spot = Seating.spotOf(state, player.UserId)
 	local character = player.Character
 	if not spot or not character or not character:IsDescendantOf(workspace) then
@@ -84,19 +90,47 @@ local function sitPlayer(player: Player)
 		return
 	end
 	local seat = seatFor(spot)
-	if humanoid.SeatPart == seat then
+	if humanoid.SeatPart == seat or moving[player] then
 		return
 	end
 
 	moving[player] = true
-	leaveSeat(humanoid)
-	local intruder = seat.Occupant
-	if intruder and intruder ~= humanoid then
-		leaveSeat(intruder)
+	for _ = 1, SIT_ATTEMPTS do
+		if humanoid.SeatPart and humanoid.SeatPart ~= seat then
+			leaveSeat(humanoid)
+			humanoid.Sit = false
+			local started = os.clock()
+			while humanoid.SeatPart ~= nil and os.clock() - started < 0.5 do
+				task.wait()
+			end
+		end
+		-- The assignment may have changed while we waited.
+		local now = Seating.spotOf(state, player.UserId)
+		if not now or not player.Parent or humanoid.Health <= 0 then
+			break
+		end
+		seat = seatFor(now)
+		local intruder = seat.Occupant
+		if intruder and intruder ~= humanoid then
+			leaveSeat(intruder)
+		end
+		character:PivotTo(seat.CFrame * CFrame.new(0, 2.5, 0))
+		seat:Sit(humanoid)
+		task.wait(0.2)
+		if humanoid.SeatPart == seat then
+			break
+		end
 	end
-	character:PivotTo(seat.CFrame * CFrame.new(0, 2.5, 0))
-	seat:Sit(humanoid)
 	moving[player] = nil
+	local final = Seating.spotOf(state, player.UserId)
+	if final and humanoid.SeatPart ~= seatFor(final) then
+		if seatFor(final) ~= seat then
+			-- They were given another spot while this move ran: go there now.
+			task.defer(sitPlayer, player)
+		else
+			Log.warn("Seats", `couldn't seat {player.Name} after {SIT_ATTEMPTS} tries`)
+		end
+	end
 end
 
 local function move(player: Player, kind: Seating.Kind, index: number?)
