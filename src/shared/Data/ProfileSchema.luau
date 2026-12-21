@@ -20,6 +20,11 @@ ProfileSchema.VISIT_GAP_SECONDS = 30 * 60
 -- followSpeakers: the room camera cuts to whoever talks (false = fixed room view).
 export type Settings = { uiScale: number, reducedMotion: boolean, followSpeakers: boolean }
 
+-- Equipped cosmetics (Config/Cosmetics ids; "" = the default item). Kept as plain
+-- strings here so this module stays pure; Cosmetics.resolve checks the ids on use.
+-- Added without a version bump: older code simply drops the field.
+export type Equipped = { border: string, frame: string, title: string }
+
 export type Profile = {
 	version: number,
 	createdAt: number, -- os.time() of the first join
@@ -29,6 +34,7 @@ export type Profile = {
 	roomsCreated: number,
 	roomsVisited: number,
 	settings: Settings,
+	cosmetics: Equipped,
 }
 
 local UI_SCALES = { 0.9, 1, 1.1, 1.25 }
@@ -47,6 +53,7 @@ function ProfileSchema.new(now: number): Profile
 		roomsCreated = 0,
 		roomsVisited = 0,
 		settings = ProfileSchema.defaultSettings(),
+		cosmetics = { border = "", frame = "", title = "" },
 	}
 end
 
@@ -79,6 +86,19 @@ local function settings(value: any): Settings
 		end
 		if type(value.followSpeakers) == "boolean" then
 			result.followSpeakers = value.followSpeakers
+		end
+	end
+	return result
+end
+
+local function equipped(value: any): Equipped
+	local result = { border = "", frame = "", title = "" }
+	if type(value) == "table" then
+		for _, key in { "border", "frame", "title" } do
+			local id = value[key]
+			if type(id) == "string" and #id <= 40 then
+				(result :: any)[key] = id
+			end
 		end
 	end
 	return result
@@ -118,6 +138,7 @@ function ProfileSchema.migrate(raw: any, now: number): (Profile?, string?)
 		roomsCreated = count(data.roomsCreated),
 		roomsVisited = count(data.roomsVisited),
 		settings = settings(data.settings),
+		cosmetics = equipped(data.cosmetics),
 	},
 		nil
 end

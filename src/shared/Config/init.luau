@@ -6,4 +6,5 @@ return table.freeze({
 	Environments = require(script.Environments),
 	Activities = require(script.Activities),
 	Leaderboards = require(script.Leaderboards),
+	Cosmetics = require(script.Cosmetics),
 })

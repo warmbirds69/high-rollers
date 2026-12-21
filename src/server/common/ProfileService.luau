@@ -253,6 +253,17 @@ function ProfileService.update(player: Player, change: (Profile) -> ()): boolean
 	return true
 end
 
+-- The player's public numbers with this session's play time included, or nil while
+-- the profile is loading.
+function ProfileService.stats(player: Player): ProfileSchema.Summary?
+	local session = sessions[player]
+	if not session or not session.loaded then
+		return nil
+	end
+	addPlayTime(session)
+	return ProfileSchema.summary(session.profile)
+end
+
 ---------------------------------------------------------------- lifecycle
 
 local function onPlayerAdded(player: Player)

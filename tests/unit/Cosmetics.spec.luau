@@ -1,0 +1,72 @@
+local H = require("./Harness")
+local Cosmetics = require("../../src/shared/Config/Cosmetics")
+local ProfileSchema = require("../../src/shared/Data/ProfileSchema")
+
+local function stats(overrides)
+	local s = { memberSince = 1_900_000_000, playSeconds = 0, visits = 0, roomsCreated = 0, roomsVisited = 0 }
+	for k, v in overrides or {} do
+		s[k] = v
+	end
+	return s
+end
+
+return function()
+	H.suite("Cosmetics", function()
+		H.test("every kind has its default, unlocked for everyone", function()
+			for _, kind in Cosmetics.KINDS do
+				local item = Cosmetics.get(Cosmetics.DEFAULT[kind])
+				H.equal(item ~= nil, true, `default {kind} exists`)
+				H.equal(item.kind, kind, "kind")
+				H.equal(Cosmetics.isUnlocked(item, stats()), true, "unlocked")
+			end
+		end)
+
+		H.test("ids are unique and every item has a colour unless it is 'No title'", function()
+			local seen = {}
+			for _, kind in Cosmetics.KINDS do
+				for _, item in Cosmetics.list(kind) do
+					H.equal(seen[item.id], nil, `duplicate {item.id}`)
+					seen[item.id] = true
+					if item.id ~= Cosmetics.DEFAULT.title then
+						H.equal(#item.colors >= 1, true, `{item.id} colour`)
+					end
+				end
+			end
+		end)
+
+		H.test("stat unlocks need the full amount", function()
+			local gold = Cosmetics.get("border_gold")
+			H.equal(Cosmetics.isUnlocked(gold, stats({ roomsCreated = 2 })), false, "2 of 3")
+			H.equal(Cosmetics.isUnlocked(gold, stats({ roomsCreated = 3 })), true, "3 of 3")
+			H.equal(Cosmetics.progressText(gold, stats({ roomsCreated = 7 })), "3/3", "capped")
+		end)
+
+		H.test("hours show as hours", function()
+			local ivory = Cosmetics.get("border_ivory")
+			H.equal(Cosmetics.progressText(ivory, stats({ playSeconds = 9000 })), "2.5/5 h", "2.5 h")
+			H.equal(Cosmetics.requirement(ivory), "Spend 5 hours in the club", "text")
+		end)
+
+		H.test("founding member depends on the first visit", function()
+			local founding = Cosmetics.get("title_founding")
+			H.equal(Cosmetics.isUnlocked(founding, stats({ memberSince = 1_766_000_000 })), true, "early")
+			H.equal(Cosmetics.isUnlocked(founding, stats({ memberSince = 1_900_000_000 })), false, "late")
+		end)
+
+		H.test("unknown or wrong-kind ids fall back to the default", function()
+			H.equal(Cosmetics.resolve("border", "nope").id, Cosmetics.DEFAULT.border, "unknown")
+			H.equal(Cosmetics.resolve("border", "frame_gilded").id, Cosmetics.DEFAULT.border, "wrong kind")
+			H.equal(Cosmetics.resolve("frame", "frame_gilded").id, "frame_gilded", "valid")
+		end)
+
+		H.test("profiles keep equipped ids and clean bad ones", function()
+			local p =
+				ProfileSchema.migrate({ version = 1, cosmetics = { border = "border_gold", frame = 5 } }, 100)
+			H.equal(p.cosmetics.border, "border_gold", "kept")
+			H.equal(p.cosmetics.frame, "", "bad type reset")
+			H.equal(p.cosmetics.title, "", "missing")
+			local fresh = ProfileSchema.migrate(nil, 100)
+			H.equal(fresh.cosmetics.title, "", "new profile")
+		end)
+	end)
+end

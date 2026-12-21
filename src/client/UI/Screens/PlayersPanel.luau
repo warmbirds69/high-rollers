@@ -81,6 +81,7 @@ function PlayersPanel.new(): Panel.Panel
 			size = 64,
 			role = if isHost then "Host" else nil,
 			layoutOrder = 1,
+			frame = true,
 		})
 		avatar:setVoiceLevel(VoiceController.level(player.UserId))
 		avatar:setMuted(

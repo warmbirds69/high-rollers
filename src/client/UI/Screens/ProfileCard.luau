@@ -28,6 +28,9 @@ local Slider = require(script.Parent.Parent.Components.Slider)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local VoiceController = require(script.Parent.Parent.Parent.Controllers.VoiceController)
 local SeatPicker = require(script.Parent.SeatPicker)
+local CustomizePanel = require(script.Parent.CustomizePanel)
+local CosmeticStyle = require(script.Parent.Parent.Core.CosmeticStyle)
+local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
 local PanelHost = require(script.Parent.PanelHost)
 
 local ProfileCard = {}
@@ -150,6 +153,15 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 	})
 	tags.Visible = isHost or isMe
 
+	-- Equipped title, beside the @name (hidden for "No title").
+	local titleLabel = Style.text("BodyStrong", "", { LayoutOrder = 2, Visible = false })
+	local stopTitle = CosmeticStyle.watch(userId, "title", function(item)
+		titleLabel.Visible = item.id ~= Cosmetics.DEFAULT.title
+		titleLabel.Text = `·  {item.name}`
+		CosmeticStyle.paint(titleLabel, item)
+	end)
+	holder.Destroying:Connect(stopTitle)
+
 	local header: Frame = Create("Frame", {
 		Name = "Header",
 		BackgroundTransparency = 1,
@@ -159,6 +171,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			Avatar.new({
 				userId = userId,
 				size = 64,
+				frame = true,
 			}).Instance,
 			Create("Frame", {
 				Name = "Names",
@@ -178,7 +191,23 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 						Size = UDim2.new(1, 0, 0, 24),
 						TextTruncate = Enum.TextTruncate.AtEnd,
 					}),
-					Style.text("Meta", if target then `@{target.Name}` else "", { LayoutOrder = 2 }),
+					Create("Frame", {
+						Name = "Handle",
+						BackgroundTransparency = 1,
+						Size = UDim2.fromOffset(0, 16),
+						AutomaticSize = Enum.AutomaticSize.X,
+						LayoutOrder = 2,
+						Children = {
+							Style.list(
+								Enum.FillDirection.Horizontal,
+								6,
+								Enum.HorizontalAlignment.Left,
+								Enum.VerticalAlignment.Center
+							),
+							Style.text("Meta", if target then `@{target.Name}` else "", { LayoutOrder = 1 }),
+							titleLabel,
+						},
+					}),
 					tags,
 				},
 			}),
@@ -342,6 +371,28 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		})
 	end
 
+	-- Your own card: pick your speaking border, frame and title.
+	local customize: Frame? = nil
+	if isMe then
+		local button = Button.new({
+			text = "Customize",
+			variant = "primary",
+			icon = "crown",
+			width = UDim.new(1, 0),
+		})
+		button.Activated:Connect(function()
+			ProfileCard.close()
+			CustomizePanel.open()
+		end)
+		customize = Create("Frame", {
+			Name = "Customize",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(WIDTH - 32, Theme.Size.ControlHeight),
+			LayoutOrder = 5,
+			Children = { button.Instance },
+		})
+	end
+
 	---------------------------------------------------------------- host controls (room host only)
 	local hostTools: Frame? = nil
 	local inRoom = ReplicatedStorage:FindFirstChild("HR_Room") ~= nil
@@ -496,6 +547,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			notice,
 			actions,
 			voiceRow,
+			customize,
 			selfSeat,
 			hostTools,
 			reportHint,

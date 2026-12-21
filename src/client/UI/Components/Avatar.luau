@@ -1,7 +1,8 @@
 --!nonstrict
 -- Round headshot of a real Roblox user, loaded with Roblox's thumbnail service.
--- Optional ring (gold = host, purple = selected/you, voice = speaking) and corner badges:
--- role (top-left) and muted mic (top-right), matching the seat bar in the references.
+-- Optional ring (gold = host, purple = selected/you) or, with frame = true, the user's
+-- equipped profile frame. While they talk, a halo in their equipped speaking border
+-- grows with their loudness. Corner badges: role (top-left) and muted mic (top centre).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -9,6 +10,7 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local RoleBadge = require(script.Parent.RoleBadge)
+local CosmeticStyle = require(script.Parent.Parent.Core.CosmeticStyle)
 
 export type Ring = "none" | "gold" | "purple" | "voice"
 
@@ -19,6 +21,8 @@ export type Props = {
 	role: RoleBadge.Role?,
 	muted: boolean?,
 	layoutOrder: number?,
+	-- Draw the user's equipped profile frame as the ring (profile card, players panel).
+	frame: boolean?,
 }
 
 export type Avatar = {
@@ -85,6 +89,37 @@ function Avatar.new(props: Props): Avatar
 	})
 	local maxGlow = math.max(4, math.floor(size * 0.14))
 
+	-- The speaking halo uses the user's equipped speaking border; the ring can show
+	-- their profile frame. Both follow the user's choice live.
+	local currentUserId = props.userId
+	local stopWatching: { () -> () } = {}
+	local function watchCosmetics()
+		for _, stop in stopWatching do
+			stop()
+		end
+		table.clear(stopWatching)
+		table.insert(
+			stopWatching,
+			CosmeticStyle.watch(currentUserId, "border", function(item)
+				CosmeticStyle.paint(glow, item)
+			end)
+		)
+		if props.frame then
+			table.insert(
+				stopWatching,
+				CosmeticStyle.watch(currentUserId, "frame", function(item)
+					CosmeticStyle.paint(ring, item)
+					ring.Thickness = if size >= 64 then 4 else 3
+				end)
+			)
+		end
+	end
+	root.Destroying:Connect(function()
+		for _, stop in stopWatching do
+			stop()
+		end
+	end)
+
 	local roleBadge: Frame? = nil
 	local muteBadge: Frame? = nil
 
@@ -92,9 +127,14 @@ function Avatar.new(props: Props): Avatar
 
 	function self:setUserId(userId: number)
 		image.Image = headshot(userId, size)
+		currentUserId = userId
+		watchCosmetics()
 	end
 
 	function self:setRing(value: Ring)
+		if props.frame then
+			return -- the profile frame owns the ring
+		end
 		ring.Color = RING_COLORS[value]
 		ring.Thickness = if value == "none" then 1 elseif size >= 64 then 3 else 2
 	end
@@ -153,6 +193,7 @@ function Avatar.new(props: Props): Avatar
 	end
 
 	self:setRing(props.ring or "none")
+	watchCosmetics()
 	self:setRole(props.role)
 	self:setMuted(props.muted == true)
 	return self

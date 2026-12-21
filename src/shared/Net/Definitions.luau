@@ -42,6 +42,19 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 5, refillPerSecond = 1 },
 	},
 
+	-- Equip an earned cosmetic (Config/Cosmetics). Returns { ok, message? }.
+	Cosmetics_Equip = {
+		kind = "Function",
+		from = "Client",
+		args = {
+			Validate.struct({
+				kind = Validate.oneOf({ "border", "frame", "title" }),
+				id = Validate.string({ maxLength = 40 }),
+			}),
+		},
+		rate = { capacity = 8, refillPerSecond = 2 },
+	},
+
 	-- Server confirms the settings it accepted (the client applies only these).
 	Settings_Changed = {
 		kind = "Event",
