@@ -115,6 +115,20 @@ local Definitions: { [string]: Definition } = {
 		from = "Server",
 	},
 
+	-- Club economy (M10). Open today's Daily Vault: { ok, message?, credits?, day? }.
+	Economy_ClaimVault = {
+		kind = "Function",
+		from = "Client",
+		args = {},
+		rate = { capacity = 3, refillPerSecond = 0.5 },
+	},
+
+	-- To one player: a Credits / level notice (text).
+	Economy_Notice = {
+		kind = "Event",
+		from = "Server",
+	},
+
 	-- Everyone: a purchase line for the chat ("aydenfart wears the Gold Nameplate").
 	Shop_Announce = {
 		kind = "Event",

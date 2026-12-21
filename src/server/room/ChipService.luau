@@ -14,6 +14,8 @@ local Seating = require(ReplicatedStorage.Shared.Room.Seating)
 local ProfileSchema = require(ReplicatedStorage.Shared.Data.ProfileSchema)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local ProfileService = require(script.Parent.Parent.Common.ProfileService)
+local EconomyService = require(script.Parent.Parent.Common.EconomyService)
+local EconomyRules = require(ReplicatedStorage.Shared.Economy.EconomyRules)
 local RoomStateService = require(script.Parent.RoomStateService)
 local CameraDirector = require(script.Parent.CameraDirector)
 
@@ -84,6 +86,11 @@ local function payTimeRewards()
 			local reward = ChipRules.tickReward(atTable(player), active)
 			local granted = ChipRules.grant(earner, reward, now, "time")
 			ChipService.give(player, granted, "time")
+			-- Club XP for time in the room (more at the table).
+			EconomyService.addXp(
+				player,
+				if atTable(player) then EconomyRules.TICK_XP_SEATED else EconomyRules.TICK_XP
+			)
 		end
 	end
 end

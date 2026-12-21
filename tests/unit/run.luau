@@ -11,6 +11,7 @@ for _, suite in
 		require("./Seating.spec"),
 		require("./JoinCode.spec"),
 		require("./Profile.spec"),
+		require("./Economy.spec"),
 		require("./HostActions.spec"),
 		require("./CameraRules.spec"),
 		require("./Leaderboards.spec"),

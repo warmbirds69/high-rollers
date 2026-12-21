@@ -22,6 +22,7 @@ local SettingsPanel = require(script.Parent.Parent.UI.Screens.SettingsPanel)
 local ChatPanel = require(script.Parent.Parent.UI.Screens.ChatPanel)
 local BrowserPanels = require(script.Parent.Parent.UI.Screens.BrowserPanels)
 local PlayersPanel = require(script.Parent.Parent.UI.Screens.PlayersPanel)
+local ClubPanel = require(script.Parent.Parent.UI.Screens.ClubPanel)
 
 local UIController = {}
 
@@ -132,6 +133,19 @@ function UIController.start()
 
 	NetClient.on("Teleport_Failed", function(message: string)
 		Toast.show(message, "error", 6)
+	end)
+
+	-- Club pill: Credits, level and the Daily Vault (M10).
+	topBar.ClubActivated:Connect(function()
+		PanelHost.toggle(ClubPanel.get())
+	end)
+	PanelHost.Changed:Connect(function(panel)
+		topBar:setClubOpen(panel ~= nil and panel == ClubPanel.get())
+	end)
+	NetClient.on("Economy_Notice", function(text: string)
+		if type(text) == "string" then
+			Toast.show(text, "success", 6)
+		end
 	end)
 
 	topBar.MenuActivated:Connect(function()

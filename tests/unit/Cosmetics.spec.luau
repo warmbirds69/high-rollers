@@ -10,6 +10,8 @@ local function stats(overrides)
 		roomsCreated = 0,
 		roomsVisited = 0,
 		chipsEarned = 0,
+		xp = 0,
+		prestige = 0,
 	}
 	for k, v in overrides or {} do
 		s[k] = v

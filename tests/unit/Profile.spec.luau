@@ -53,6 +53,8 @@ return function()
 			H.equal(profile.settings.uiScale, 1.25, "uiScale")
 			H.equal(profile.settings.reducedMotion, true, "reducedMotion")
 			H.equal(profile.chipsEarned, 0, "chipsEarned defaults to 0 for older saves")
+			H.equal(profile.economy.credits, 0, "credits default")
+			H.equal(profile.economy.vault.lastDay, 0, "vault default")
 		end)
 
 		H.test("formatCount adds thousands commas", function()

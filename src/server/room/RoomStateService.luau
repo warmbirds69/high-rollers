@@ -25,6 +25,7 @@ local RoomRecords = require(script.Parent.Parent.Common.RoomRecords)
 local RoomIndex = require(script.Parent.Parent.Common.RoomIndex)
 local Teleporter = require(script.Parent.Parent.Common.Teleporter)
 local ProfileService = require(script.Parent.Parent.Common.ProfileService)
+local EconomyService = require(script.Parent.Parent.Common.EconomyService)
 
 local RoomStateService = {}
 
@@ -144,8 +145,10 @@ end
 
 function RoomStateService.start()
 	-- Every arrival in a room counts towards the player's "rooms visited".
-	ProfileService.Loaded:Connect(function(_player, profile)
+	ProfileService.Loaded:Connect(function(player, profile)
 		profile.roomsVisited += 1
+		-- Daily first-room-visit Credits (EconomyService runs after Loaded handlers above it).
+		task.defer(EconomyService.roomVisit, player)
 	end)
 
 	local current = record

@@ -16,6 +16,7 @@ local UserInputService = game:GetService("UserInputService")
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local ProfileSchema = require(ReplicatedStorage.Shared.Data.ProfileSchema)
+local EconomyRules = require(ReplicatedStorage.Shared.Economy.EconomyRules)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Layers = require(script.Parent.Parent.Core.Layers)
@@ -151,7 +152,37 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			if isMe then Chip.new({ text = "You", tone = "purple", layoutOrder = 2 }).Instance else nil,
 		},
 	})
-	tags.Visible = isHost or isMe
+	-- Career rank and level (from the club XP everyone can see), and Prestige if any.
+	local rankChip = Chip.new({ text = "", tone = "neutral", icon = "star", layoutOrder = 3 })
+	rankChip.Instance.Parent = tags
+	local prestigeChip = Chip.new({ text = "", tone = "gold", icon = "crown", layoutOrder = 4 })
+	prestigeChip.Instance.Parent = tags
+	local function showRank()
+		local xp = if target then target:GetAttribute("HR_XP") else nil
+		local prestige = if target then target:GetAttribute("HR_Prestige") else nil
+		rankChip.Instance.Visible = type(xp) == "number"
+		if type(xp) == "number" then
+			local level = EconomyRules.levelOf(xp)
+			local rank = EconomyRules.rankOf(level)
+			rankChip:setText(`{rank.name} · Lv {level}`)
+			local label = rankChip.Instance:FindFirstChild("Label", true)
+			if label and label:IsA("TextLabel") then
+				label.TextColor3 = Color3.fromHex(rank.color)
+			end
+		end
+		prestigeChip.Instance.Visible = type(prestige) == "number" and prestige > 0
+		prestigeChip:setText(`{if type(prestige) == "number" then prestige else 0} Prestige`)
+	end
+	if target then
+		local a = target:GetAttributeChangedSignal("HR_XP"):Connect(showRank)
+		local b = target:GetAttributeChangedSignal("HR_Prestige"):Connect(showRank)
+		holder.Destroying:Connect(function()
+			a:Disconnect()
+			b:Disconnect()
+		end)
+	end
+	showRank()
+	tags.Visible = true
 
 	-- Equipped title, beside the @name (hidden for "No title").
 	local titleLabel = Style.text("BodyStrong", "", { LayoutOrder = 2, Visible = false })

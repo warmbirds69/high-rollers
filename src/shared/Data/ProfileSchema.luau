@@ -29,6 +29,15 @@ export type Equipped = { border: string, frame: string, title: string }
 -- servers. owned: item ids; worn: category -> item id ("" or missing = none).
 export type Keepsakes = { owned: { string }, worn: { [string]: string } }
 
+export type Economy = {
+	credits: number,
+	prestige: number,
+	xp: number,
+	vault: { streak: number, lastDay: number },
+	roomBonusDay: number, -- UTC day the first-room-visit bonus was last paid
+	allowanceAt: number, -- os.time() of the last House Allowance
+}
+
 export type Profile = {
 	version: number,
 	createdAt: number, -- os.time() of the first join
@@ -38,6 +47,7 @@ export type Profile = {
 	roomsCreated: number,
 	roomsVisited: number,
 	chipsEarned: number, -- Table Chips earned in all rooms, ever (never spent down)
+	economy: Economy,
 	settings: Settings,
 	cosmetics: Equipped,
 	keepsakes: Keepsakes,
@@ -47,6 +57,17 @@ local UI_SCALES = { 0.9, 1, 1.1, 1.25 }
 
 function ProfileSchema.defaultSettings(): Settings
 	return { uiScale = 1, reducedMotion = false, followSpeakers = true }
+end
+
+function ProfileSchema.newEconomy(): Economy
+	return {
+		credits = 0,
+		prestige = 0,
+		xp = 0,
+		vault = { streak = 0, lastDay = 0 },
+		roomBonusDay = 0,
+		allowanceAt = 0,
+	}
 end
 
 function ProfileSchema.new(now: number): Profile
@@ -59,6 +80,7 @@ function ProfileSchema.new(now: number): Profile
 		roomsCreated = 0,
 		roomsVisited = 0,
 		chipsEarned = 0,
+		economy = ProfileSchema.newEconomy(),
 		settings = ProfileSchema.defaultSettings(),
 		cosmetics = { border = "", frame = "", title = "" },
 		keepsakes = { owned = {}, worn = {} },
@@ -107,6 +129,21 @@ local function equipped(value: any): Equipped
 			if type(id) == "string" and #id <= 40 then
 				(result :: any)[key] = id
 			end
+		end
+	end
+	return result
+end
+
+local function economy(value: any): Economy
+	local result = ProfileSchema.newEconomy()
+	if type(value) == "table" then
+		result.credits = count(value.credits)
+		result.prestige = count(value.prestige)
+		result.xp = count(value.xp)
+		result.roomBonusDay = count(value.roomBonusDay)
+		result.allowanceAt = count(value.allowanceAt)
+		if type(value.vault) == "table" then
+			result.vault = { streak = count(value.vault.streak), lastDay = count(value.vault.lastDay) }
 		end
 	end
 	return result
@@ -177,6 +214,7 @@ function ProfileSchema.migrate(raw: any, now: number): (Profile?, string?)
 		roomsCreated = count(data.roomsCreated),
 		roomsVisited = count(data.roomsVisited),
 		chipsEarned = count(data.chipsEarned),
+		economy = economy(data.economy),
 		settings = settings(data.settings),
 		cosmetics = equipped(data.cosmetics),
 		keepsakes = keepsakes(data.keepsakes),
@@ -200,6 +238,8 @@ export type Summary = {
 	roomsCreated: number,
 	roomsVisited: number,
 	chipsEarned: number,
+	xp: number,
+	prestige: number,
 }
 
 function ProfileSchema.summary(profile: Profile): Summary
@@ -210,6 +250,8 @@ function ProfileSchema.summary(profile: Profile): Summary
 		roomsCreated = profile.roomsCreated,
 		roomsVisited = profile.roomsVisited,
 		chipsEarned = profile.chipsEarned,
+		xp = profile.economy.xp,
+		prestige = profile.economy.prestige,
 	}
 end
 

@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local EconomyRules = require(ReplicatedStorage.Shared.Economy.EconomyRules)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
@@ -25,6 +26,8 @@ export type TopBar = {
 	ServersActivated: Signal.Signal<>,
 	ChatActivated: Signal.Signal<>,
 	PlayersActivated: Signal.Signal<>,
+	ClubActivated: Signal.Signal<>, -- Credits, level and the Daily Vault
+	setClubOpen: (self: TopBar, open: boolean) -> (),
 	setPlayersOpen: (self: TopBar, open: boolean) -> (),
 	setMenuOpen: (self: TopBar, open: boolean) -> (),
 	setServersOpen: (self: TopBar, open: boolean) -> (),
@@ -174,10 +177,79 @@ function TopBar.new(): TopBar
 
 	local settings = roundIcon("settings", "Settings", "Settings")
 
+	-- Club pill: [Lv n]  [◆ Credits]  (gold dot while today's Daily Vault is unopened).
+	local me = Players.LocalPlayer
+	local levelText = Style.text("Meta", "Lv 1", { LayoutOrder = 1, TextColor3 = Theme.Color.PurpleSoft })
+	local creditText = Style.text("BodyStrong", "0", { LayoutOrder = 3, TextColor3 = Theme.Color.GoldSoft })
+	local readyDot: Frame = Create("Frame", {
+		Name = "VaultReady",
+		BackgroundColor3 = Theme.Color.Gold,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -6, 0, 6),
+		Size = UDim2.fromOffset(10, 10),
+		Visible = false,
+		ZIndex = 3,
+		Children = { Style.corner(Theme.Radius.Pill), Style.stroke(Theme.Color.Base, 2, 0) },
+	})
+	local club: TextButton = Create("TextButton", {
+		Name = "Club",
+		Text = "",
+		AutoButtonColor = false,
+		BackgroundColor3 = Theme.Color.Purple,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(0, PILL_HEIGHT - 4),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Children = {
+			Style.corner(Theme.Radius.Pill),
+			Style.padding(0, 14, 0, 12),
+			Style.list(
+				Enum.FillDirection.Horizontal,
+				8,
+				Enum.HorizontalAlignment.Left,
+				Enum.VerticalAlignment.Center
+			),
+			levelText,
+			Create("Frame", {
+				Name = "Coin",
+				BackgroundColor3 = Theme.Color.Gold,
+				Size = UDim2.fromOffset(12, 12),
+				Rotation = 45,
+				LayoutOrder = 2,
+				Children = { Style.corner(3), Style.stroke(Theme.Color.GoldSoft, 1, 0) },
+			}),
+			creditText,
+			readyDot,
+		},
+	})
+	Tooltip.attach(club, "Credits, level and your Daily Vault")
+	local clubActivated = Signal.new() :: Signal.Signal<>
+	club.Activated:Connect(function()
+		clubActivated:Fire()
+	end)
+	local function showClub()
+		local credits = me:GetAttribute("HR_Credits")
+		local xp = me:GetAttribute("HR_XP")
+		local lastDay = me:GetAttribute("HR_VaultDay")
+		creditText.Text = EconomyRules.format(if type(credits) == "number" then credits else 0)
+		levelText.Text = `Lv {EconomyRules.levelOf(if type(xp) == "number" then xp else 0)}`
+		readyDot.Visible = type(lastDay) == "number"
+			and EconomyRules.dayOf(workspace:GetServerTimeNow()) > lastDay
+	end
+	for _, attribute in { "HR_Credits", "HR_XP", "HR_VaultDay" } do
+		me:GetAttributeChangedSignal(attribute):Connect(showClub)
+	end
+	task.spawn(function()
+		-- The vault opens at the UTC day change, so look again every minute.
+		while true do
+			showClub()
+			task.wait(60)
+		end
+	end)
+
 	local left: Frame = Create("Frame", {
 		Name = "Left",
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, -PILL_HEIGHT - 8, 0, PILL_HEIGHT),
+		Size = UDim2.new(0.5, 0, 0, PILL_HEIGHT),
 		Children = {
 			Style.list(
 				Enum.FillDirection.Horizontal,
@@ -190,9 +262,23 @@ function TopBar.new(): TopBar
 			pill("PlayersPill", { players }, { LayoutOrder = 3 }),
 		},
 	})
-	local right = pill("SettingsPill", { settings.Instance }, {
+	local right: Frame = Create("Frame", {
+		Name = "Right",
+		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.fromScale(1, 0.5),
+		Size = UDim2.fromOffset(0, PILL_HEIGHT),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Children = {
+			Style.list(
+				Enum.FillDirection.Horizontal,
+				Theme.Space.S,
+				Enum.HorizontalAlignment.Right,
+				Enum.VerticalAlignment.Center
+			),
+			pill("ClubPill", { club }, { LayoutOrder = 1 }),
+			pill("SettingsPill", { settings.Instance }, { LayoutOrder = 2 }),
+		},
 	})
 
 	local root: Frame = Create("Frame", {
@@ -222,7 +308,12 @@ function TopBar.new(): TopBar
 		ServersActivated = serversActivated,
 		ChatActivated = chatActivated,
 		PlayersActivated = playersActivated,
+		ClubActivated = clubActivated,
 	} :: TopBar
+
+	function self:setClubOpen(open: boolean)
+		club.BackgroundTransparency = if open then 0 else 1
+	end
 
 	function self:setMenuOpen(open: boolean)
 		settings:setVariant(if open then "active" else "ghost")
