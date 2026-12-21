@@ -2,10 +2,19 @@
 -- Chat column on the right of the screen (the references' chat), built on Roblox's
 -- TextChatService: messages are sent with TextChannel:SendAsync and shown from
 -- TextChatService.MessageReceived, so Roblox's filtering, privacy settings and chat
--- restrictions all still apply. Bubble chat over avatars is unchanged.
+-- restrictions all still apply. Bubble chat is turned off in UIController.
 --
--- Messages from the same person within GROUP_SECONDS are grouped under one header,
--- like Discord. Joins and leaves appear as quiet system lines.
+-- Look: no panel box. Messages sit straight over the room with a soft text shadow and
+-- get a dark backing only when hovered, like the reference.
+--
+-- Replies: hover a message (tap on touch) and press Reply. The reply is sent with
+-- Metadata "hr.reply:<MessageId>" and every client draws the quoted strip from the
+-- message it already received, so quotes only ever show text Roblox has filtered.
+-- Metadata from other clients is treated as untrusted: anything that isn't that exact
+-- shape, or points at a message we don't have, just shows no quote.
+--
+-- Every row uses fixed pixel widths with AutomaticSize Y, so wrapped text always grows
+-- its row instead of being cut off.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,9 +33,21 @@ local ChatPanel = {}
 
 local WIDTH = 380
 local TOP_OFFSET = 8
+local SCROLLBAR = 4
+local ROW_PAD_X = 8
+local AVATAR = 32
+local GUTTER = AVATAR + 10 -- avatar column, text starts here
+local ROW_W = WIDTH - SCROLLBAR - 2
+local TEXT_W = ROW_W - ROW_PAD_X * 2 - GUTTER
+local INPUT_H = 46
+local BANNER_H = 30
 local MAX_ROWS = 120
 local GROUP_SECONDS = 120
 local MAX_LENGTH = 200
+local REPLY_PREFIX = "hr.reply:"
+
+local SHADOW = Color3.new(0, 0, 0)
+local SHADOW_T = 0.55
 
 local STATUS_TEXT = {
 	[Enum.TextChatMessageStatus.Floodchecked] = "You're sending messages too fast.",
@@ -43,6 +64,8 @@ export type ChatPanel = {
 	isVisible: (self: ChatPanel) -> boolean,
 }
 
+type Record = { userId: number, name: string, text: string, color: Color3 }
+
 local function hostUserId(): number
 	local room = ReplicatedStorage:FindFirstChild("HR_Room")
 	local id = room and room:GetAttribute("HostUserId")
@@ -53,31 +76,47 @@ local function clock(): string
 	return (string.gsub(os.date("%I:%M %p"), "^0", ""))
 end
 
+-- Roblox system messages arrive as rich text; show them as plain text.
+local ENTITIES = { lt = "<", gt = ">", amp = "&", quot = '"', apos = "'" }
+local function plain(text: string): string
+	local stripped = string.gsub(text, "<[^>]*>", "")
+	stripped = string.gsub(stripped, "&(%a+);", function(name)
+		return ENTITIES[name]
+	end)
+	return stripped
+end
+
+local function shadowed(label: TextLabel): TextLabel
+	label.TextStrokeColor3 = SHADOW
+	label.TextStrokeTransparency = SHADOW_T
+	return label
+end
+
 function ChatPanel.new(): ChatPanel
 	local localPlayer = Players.LocalPlayer
 	local visibilityChanged = Signal.new() :: Signal.Signal<boolean>
+	local touchOnly = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 
+	local layout = Create("UIListLayout", {
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		VerticalAlignment = Enum.VerticalAlignment.Bottom,
+		Padding = UDim.new(0, 2),
+	})
 	local list: ScrollingFrame = Create("ScrollingFrame", {
 		Name = "Messages",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 1, -64),
+		Size = UDim2.new(1, 0, 1, -(INPUT_H + 8)),
 		CanvasSize = UDim2.fromOffset(0, 0),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollBarThickness = 4,
+		ScrollBarThickness = SCROLLBAR,
 		ScrollBarImageColor3 = Theme.Color.Line,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
-		VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
-		Children = {
-			Style.padding(Theme.Space.S, Theme.Space.S, Theme.Space.S, Theme.Space.S),
-			Create("UIListLayout", {
-				SortOrder = Enum.SortOrder.LayoutOrder,
-				VerticalAlignment = Enum.VerticalAlignment.Bottom,
-				Padding = UDim.new(0, 6),
-			}),
-		},
+		VerticalScrollBarInset = Enum.ScrollBarInset.Always,
+		Children = { layout },
 	})
 
+	---------------------------------------------------------------- input + reply banner
 	local ring = Style.stroke(Theme.Color.Line)
 	local input: TextBox = Create("TextBox", {
 		Name = "Input",
@@ -86,16 +125,16 @@ function ChatPanel.new(): ChatPanel
 		FontFace = Theme.Font.Body,
 		TextSize = Theme.TextSize.Body,
 		TextColor3 = Theme.Color.Text,
-		PlaceholderText = 'Type a message ("/" to chat)',
+		PlaceholderText = 'Type... ("/" to chat)',
 		PlaceholderColor3 = Theme.Color.TextMuted,
 		Text = "",
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-		Position = UDim2.fromOffset(14, 0),
+		Position = UDim2.fromOffset(16, 0),
 		Size = UDim2.new(1, -62, 1, 0),
 	})
 	local send =
-		IconButton.new({ icon = "chevron-right", accessibleName = "Send", variant = "ghost", size = 36 })
+		IconButton.new({ icon = "chevron-right", accessibleName = "Send", variant = "ghost", size = 34 })
 	send.Instance.AnchorPoint = Vector2.new(1, 0.5)
 	send.Instance.Position = UDim2.new(1, -6, 0.5, 0)
 
@@ -103,14 +142,34 @@ function ChatPanel.new(): ChatPanel
 		Name = "InputBar",
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
-		Size = UDim2.new(1, 0, 0, 48),
-		BackgroundColor3 = Theme.Color.Card,
-		Children = {
-			Style.corner(Theme.Radius.Pill),
-			ring,
-			input,
-			send.Instance,
-		},
+		Size = UDim2.new(1, 0, 0, INPUT_H),
+		BackgroundColor3 = Theme.Color.Panel,
+		BackgroundTransparency = 0.12,
+		Children = { Style.corner(Theme.Radius.Pill), ring, input, send.Instance },
+	})
+
+	local bannerText = shadowed(Style.text("Meta", "", {
+		Name = "Replying",
+		RichText = true,
+		AutomaticSize = Enum.AutomaticSize.None,
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.new(1, -48, 1, 0),
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextColor3 = Theme.Color.TextMuted,
+	}))
+	local cancelReply =
+		IconButton.new({ icon = "x", accessibleName = "CancelReply", variant = "ghost", size = 26 })
+	cancelReply.Instance.AnchorPoint = Vector2.new(1, 0.5)
+	cancelReply.Instance.Position = UDim2.new(1, -4, 0.5, 0)
+	local banner: Frame = Create("Frame", {
+		Name = "ReplyBanner",
+		Visible = false,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 1, -(INPUT_H + 4)),
+		Size = UDim2.new(1, 0, 0, BANNER_H),
+		BackgroundColor3 = Theme.Color.Base,
+		BackgroundTransparency = 0.25,
+		Children = { Style.corner(Theme.Radius.Control), bannerText, cancelReply.Instance },
 	})
 
 	local root: Frame = Create("Frame", {
@@ -118,56 +177,78 @@ function ChatPanel.new(): ChatPanel
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -Theme.Space.M, 0, TOP_OFFSET),
 		Size = UDim2.new(0, WIDTH, 1, -TOP_OFFSET - Theme.Space.M),
-		BackgroundColor3 = Theme.Color.Base,
-		BackgroundTransparency = 0.45,
-		Children = {
-			Style.corner(Theme.Radius.Panel),
-			Style.padding(Theme.Space.S, Theme.Space.S, Theme.Space.S, Theme.Space.S),
-			list,
-			inputBar,
-		},
+		BackgroundTransparency = 1,
+		Children = { list, banner, inputBar },
 		Parent = Layers.get().Main,
 	})
 	-- Scales from the top-right corner, so it stays docked on every screen size.
 	Layers.applyScale(root)
 
+	---------------------------------------------------------------- scrolling
+	-- Follow new messages while the reader is at the bottom; stop when they scroll up.
+	local stick = true
+	local function maxScroll(): number
+		return math.max(0, list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y)
+	end
+	local function toBottom()
+		list.CanvasPosition = Vector2.new(0, maxScroll())
+	end
+	list:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+		stick = list.CanvasPosition.Y >= maxScroll() - 24
+	end)
+	local function follow()
+		if stick then
+			toBottom()
+		end
+	end
+	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		task.defer(follow)
+	end)
+	list:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(follow)
+	list:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(follow)
+
+	---------------------------------------------------------------- reply state
+	local records: { [string]: Record } = {}
+	local replyTo: string? = nil
+
+	local function setReply(id: string?)
+		local record = id and records[id]
+		replyTo = if record then id else nil
+		banner.Visible = record ~= nil
+		list.Size = UDim2.new(1, 0, 1, -(INPUT_H + 8 + (if record then BANNER_H + 4 else 0)))
+		if record then
+			local safe = string.gsub(record.name, "[<>&]", "")
+			bannerText.Text = `Replying to <b>{safe}</b>`
+			input:CaptureFocus()
+		end
+		task.defer(follow)
+	end
+	cancelReply.Activated:Connect(function()
+		setReply(nil)
+	end)
+
 	---------------------------------------------------------------- rows
 	local order = 0
-	local rows: { Frame } = {}
-	local last: { userId: number, at: number, body: Frame }? = nil
+	local rows: { { frame: GuiObject, id: string? } } = {}
+	local last: { userId: number, at: number }? = nil
 
-	local function nearBottom(): boolean
-		local maxY = list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y
-		return list.CanvasPosition.Y >= maxY - 40
-	end
-
-	local function push(row: Frame)
-		local stick = nearBottom()
+	local function push(row: GuiObject, id: string?)
 		order += 1
 		row.LayoutOrder = order
 		row.Parent = list
-		table.insert(rows, row)
+		table.insert(rows, { frame = row, id = id })
 		while #rows > MAX_ROWS do
 			local oldest = table.remove(rows, 1)
 			if oldest then
-				oldest:Destroy()
+				if oldest.id then
+					records[oldest.id] = nil
+					if replyTo == oldest.id then
+						setReply(nil)
+					end
+				end
+				oldest.frame:Destroy()
 			end
 		end
-		if stick then
-			task.defer(function()
-				list.CanvasPosition = Vector2.new(0, math.max(0, list.AbsoluteCanvasSize.Y))
-			end)
-		end
-	end
-
-	local function messageText(text: string): TextLabel
-		return Style.text("Body", text, {
-			Name = "Text",
-			Size = UDim2.fromScale(1, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			TextWrapped = true,
-			RichText = false,
-		})
 	end
 
 	local function systemLine(text: string, color: Color3?)
@@ -175,80 +256,228 @@ function ChatPanel.new(): ChatPanel
 		push(Create("Frame", {
 			Name = "System",
 			BackgroundTransparency = 1,
-			Size = UDim2.fromScale(1, 0),
+			Size = UDim2.fromOffset(ROW_W, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Children = {
-				Style.padding(2, 4, 2, 4),
-				Style.text("Meta", text, {
-					Size = UDim2.fromScale(1, 0),
+				Style.padding(3, ROW_PAD_X, 3, ROW_PAD_X),
+				shadowed(Style.text("Meta", `{clock()}  ·  {text}`, {
+					Size = UDim2.fromOffset(ROW_W - ROW_PAD_X * 2, 0),
 					AutomaticSize = Enum.AutomaticSize.Y,
 					TextWrapped = true,
 					TextColor3 = color or Theme.Color.TextMuted,
-				}),
+				})),
 			},
 		}))
 	end
 
-	local function userLine(userId: number, name: string, text: string)
-		local now = os.clock()
-		if last and last.userId == userId and now - last.at < GROUP_SECONDS then
-			last.at = now
-			local stick = nearBottom()
-			messageText(text).Parent = last.body
-			if stick then
-				task.defer(function()
-					list.CanvasPosition = Vector2.new(0, math.max(0, list.AbsoluteCanvasSize.Y))
-				end)
-			end
-			return
+	local function nameColor(userId: number): Color3
+		if userId ~= 0 and userId == hostUserId() then
+			return Theme.Color.Gold
+		elseif userId == localPlayer.UserId then
+			return Theme.Color.PurpleSoft
 		end
+		return Theme.Color.Text
+	end
 
-		local isHost = userId ~= 0 and userId == hostUserId()
-		local isMe = userId == localPlayer.UserId
-		local nameColor = if isHost
-			then Theme.Color.Gold
-			elseif isMe then Theme.Color.PurpleSoft
-			else Theme.Color.Text
-
-		local header: Frame = Create("Frame", {
-			Name = "Header",
-			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, 20),
+	-- The compact quoted strip above a reply: small avatar, name, quoted text.
+	local function quoteStrip(quoted: Record): Frame
+		return Create("Frame", {
+			Name = "Quote",
 			LayoutOrder = 0,
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(ROW_W - ROW_PAD_X * 2, 22),
 			Children = {
-				Style.list(
-					Enum.FillDirection.Horizontal,
-					6,
-					Enum.HorizontalAlignment.Left,
-					Enum.VerticalAlignment.Center
-				),
-				if isHost then Style.icon("crown", 16, Theme.Color.Gold, { LayoutOrder = 0 }) else nil,
-				Style.text("BodyStrong", name, { LayoutOrder = 1, TextColor3 = nameColor }),
-				Style.text("Meta", clock(), { LayoutOrder = 2 }),
+				-- the little elbow line from the avatar column up to the quote
+				Create("Frame", {
+					Name = "Elbow",
+					BackgroundTransparency = 1,
+					Position = UDim2.fromOffset(AVATAR / 2, 11),
+					Size = UDim2.fromOffset(GUTTER - AVATAR / 2 - 4, 11),
+					Children = {
+						Create("Frame", {
+							BackgroundColor3 = Theme.Color.Line,
+							BorderSizePixel = 0,
+							Size = UDim2.new(1, 0, 0, 2),
+						}),
+						Create("Frame", {
+							BackgroundColor3 = Theme.Color.Line,
+							BorderSizePixel = 0,
+							Size = UDim2.new(0, 2, 1, 0),
+						}),
+					},
+				}),
+				Create("Frame", {
+					Name = "Strip",
+					Position = UDim2.fromOffset(GUTTER, 0),
+					Size = UDim2.fromOffset(TEXT_W, 22),
+					BackgroundColor3 = Theme.Color.Base,
+					BackgroundTransparency = 0.35,
+					ClipsDescendants = true,
+					Children = {
+						Style.corner(Theme.Radius.Pill),
+						Style.padding(0, 10, 0, 4),
+						Style.list(
+							Enum.FillDirection.Horizontal,
+							6,
+							Enum.HorizontalAlignment.Left,
+							Enum.VerticalAlignment.Center
+						),
+						Avatar.new({ userId = quoted.userId, size = 16, layoutOrder = 0 }).Instance,
+						Style.text("Meta", quoted.name, {
+							LayoutOrder = 1,
+							FontFace = Theme.Font.BodyStrong,
+							TextColor3 = quoted.color,
+						}),
+						Style.text("Meta", quoted.text, {
+							LayoutOrder = 2,
+							AutomaticSize = Enum.AutomaticSize.None,
+							Size = UDim2.fromOffset(TEXT_W - 40, 22),
+							TextTruncate = Enum.TextTruncate.AtEnd,
+						}),
+					},
+				}),
 			},
 		})
-		local body: Frame = Create("Frame", {
-			Name = "Body",
+	end
+
+	local function userLine(id: string, userId: number, name: string, text: string, quoted: Record?)
+		local now = os.clock()
+		local continued = quoted == nil
+			and last ~= nil
+			and last.userId == userId
+			and now - last.at < GROUP_SECONDS
+		last = { userId = userId, at = now }
+		local color = nameColor(userId)
+		records[id] = { userId = userId, name = name, text = text, color = color }
+
+		local content: Frame = Create("Frame", {
+			Name = "Content",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(48, 0),
-			Size = UDim2.new(1, -48, 0, 0),
+			Position = UDim2.fromOffset(GUTTER, 0),
+			Size = UDim2.fromOffset(TEXT_W, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Children = {
+				Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 1) }),
+				if continued
+					then nil
+					else Create("Frame", {
+						Name = "Header",
+						LayoutOrder = 1,
+						BackgroundTransparency = 1,
+						Size = UDim2.fromOffset(TEXT_W, 18),
+						Children = {
+							Style.list(
+								Enum.FillDirection.Horizontal,
+								6,
+								Enum.HorizontalAlignment.Left,
+								Enum.VerticalAlignment.Center
+							),
+							if color == Theme.Color.Gold
+								then Style.icon("crown", 14, Theme.Color.Gold, { LayoutOrder = 0 })
+								else nil,
+							shadowed(Style.text("BodyStrong", name, { LayoutOrder = 1, TextColor3 = color })),
+							shadowed(Style.text("Meta", clock(), { LayoutOrder = 2 })),
+						},
+					}),
+				shadowed(Style.text("Body", text, {
+					Name = "Text",
+					LayoutOrder = 2,
+					Size = UDim2.fromOffset(TEXT_W, 0),
+					AutomaticSize = Enum.AutomaticSize.Y,
+					TextWrapped = true,
+					TextYAlignment = Enum.TextYAlignment.Top,
+				})),
+			},
+		})
+
+		local main: Frame = Create("Frame", {
+			Name = "Main",
+			LayoutOrder = 1,
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(ROW_W - ROW_PAD_X * 2, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Children = {
+				if continued
+					then nil
+					else Avatar.new({
+						userId = userId,
+						size = AVATAR,
+						ring = if color == Theme.Color.Gold then "gold" else "none",
+					}).Instance,
+				content,
+			},
+		})
+
+		local replyButton: TextButton = Create("TextButton", {
+			Name = "Reply",
+			Visible = false,
+			ZIndex = 3,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 0, 0, 0),
+			Size = UDim2.fromOffset(0, 24),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundColor3 = Theme.Color.CardRaised,
+			AutoButtonColor = true,
+			FontFace = Theme.Font.Meta,
+			TextSize = Theme.TextSize.Meta,
+			TextColor3 = Theme.Color.Text,
+			Text = "Reply",
+			Children = {
+				Style.corner(Theme.Radius.Pill),
+				Style.padding(0, 10, 0, 10),
+				Style.stroke(Theme.Color.Line),
+			},
+		})
+
+		-- The stack holds the quote and message; the reply pill floats over the row's
+		-- top-right corner as a sibling, so it never takes a layout slot.
+		local stack: Frame = Create("Frame", {
+			Name = "Stack",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(ROW_W - ROW_PAD_X * 2, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Children = {
 				Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }),
-				header,
-				messageText(text),
+				if quoted then quoteStrip(quoted) else nil,
+				main,
 			},
 		})
-		local avatar = Avatar.new({ userId = userId, size = 38, ring = if isHost then "gold" else "none" })
-		local row: Frame = Create("Frame", {
+		local row: ImageButton = Create("ImageButton", {
 			Name = "Message",
+			AutoButtonColor = false,
+			Image = "",
+			BackgroundColor3 = Theme.Color.Base,
 			BackgroundTransparency = 1,
-			Size = UDim2.fromScale(1, 0),
+			Size = UDim2.fromOffset(ROW_W, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
-			Children = { avatar.Instance, body },
+			Children = {
+				Style.corner(Theme.Radius.Control),
+				Style.padding(if continued then 1 else 5, ROW_PAD_X, if continued then 1 else 3, ROW_PAD_X),
+				stack,
+				replyButton,
+			},
 		})
-		push(row)
-		last = { userId = userId, at = now, body = body }
+
+		local function setHover(on: boolean)
+			row.BackgroundTransparency = if on then 0.45 else 1
+			replyButton.Visible = on
+		end
+		row.MouseEnter:Connect(function()
+			setHover(true)
+		end)
+		row.MouseLeave:Connect(function()
+			setHover(false)
+		end)
+		if touchOnly then
+			row.Activated:Connect(function()
+				setHover(not replyButton.Visible)
+			end)
+		end
+		replyButton.Activated:Connect(function()
+			setHover(false)
+			setReply(id)
+		end)
+		push(row, id)
 	end
 
 	---------------------------------------------------------------- TextChatService
@@ -260,9 +489,14 @@ function ChatPanel.new(): ChatPanel
 		if source then
 			local player = Players:GetPlayerByUserId(source.UserId)
 			local name = if player then player.DisplayName else source.Name
-			userLine(source.UserId, name, message.Text)
+			local quoted: Record? = nil
+			local metadata = message.Metadata
+			if type(metadata) == "string" and string.sub(metadata, 1, #REPLY_PREFIX) == REPLY_PREFIX then
+				quoted = records[string.sub(metadata, #REPLY_PREFIX + 1)]
+			end
+			userLine(message.MessageId, source.UserId, name, message.Text, quoted)
 		else
-			systemLine(message.Text)
+			systemLine(plain(message.Text))
 		end
 	end)
 
@@ -284,10 +518,16 @@ function ChatPanel.new(): ChatPanel
 			systemLine("Chat isn't ready yet. Try again in a moment.", Theme.Color.DangerSoft)
 			return
 		end
+		local metadata = if replyTo then REPLY_PREFIX .. replyTo else nil
 		input.Text = ""
+		setReply(nil)
 		sending = true
+		stick = true
 		task.spawn(function()
 			local ok, result = pcall(function()
+				if metadata then
+					return channel:SendAsync(text, metadata)
+				end
 				return channel:SendAsync(text)
 			end)
 			sending = false
@@ -324,6 +564,8 @@ function ChatPanel.new(): ChatPanel
 				input:CaptureFocus()
 				input.Text = string.gsub(input.Text, "/$", "")
 			end)
+		elseif key.KeyCode == Enum.KeyCode.Escape and replyTo then
+			setReply(nil)
 		end
 	end)
 

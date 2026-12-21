@@ -33,6 +33,8 @@ UIController.browser = nil :: BrowserPanels.Browser?
 local function hideRobloxDuplicates()
 	TextChatService.ChatWindowConfiguration.Enabled = false
 	TextChatService.ChatInputBarConfiguration.Enabled = false
+	-- No chat bubbles over avatars: messages live in the chat column only.
+	TextChatService.BubbleChatConfiguration.Enabled = false
 	for _, kind in { Enum.CoreGuiType.Chat, Enum.CoreGuiType.PlayerList } do
 		-- SetCoreGuiEnabled can fail if called before the core scripts load; retry briefly.
 		for _ = 1, 10 do
