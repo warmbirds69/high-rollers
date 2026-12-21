@@ -2,6 +2,7 @@
 -- Centred panel shell used by every screen (browser, create room, settings, host actions).
 -- Header: optional back arrow, title, one-line subtitle, close button.
 -- Body: a scrolling column; add content to `Body`.
+-- Height fits the content, up to maxHeight and 82% of the screen; beyond that the body scrolls.
 -- open()/close() fade and rise using CanvasGroup transparency (instant with Reduce Motion).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +12,7 @@ local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Motion = require(script.Parent.Parent.Core.Motion)
+local Viewport = require(script.Parent.Parent.Core.Viewport)
 local IconButton = require(script.Parent.IconButton)
 
 export type Props = {
@@ -100,6 +102,9 @@ function Panel.new(props: Props): Panel
 		end)
 	end
 
+	local bodyLayout = Style.list(Enum.FillDirection.Vertical, Theme.Space.M)
+	local BODY_PADDING_TOP, BODY_PADDING_BOTTOM = Theme.Space.S, Theme.Space.L
+
 	local body: ScrollingFrame = Create("ScrollingFrame", {
 		Name = "Body",
 		BackgroundTransparency = 1,
@@ -112,8 +117,8 @@ function Panel.new(props: Props): Panel
 		ScrollBarImageColor3 = Theme.Color.Line,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		Children = {
-			Style.padding(Theme.Space.S, Theme.Space.L, Theme.Space.L, Theme.Space.L),
-			Style.list(Enum.FillDirection.Vertical, Theme.Space.M),
+			Style.padding(BODY_PADDING_TOP, Theme.Space.L, BODY_PADDING_BOTTOM, Theme.Space.L),
+			bodyLayout,
 		},
 	})
 
@@ -121,7 +126,7 @@ function Panel.new(props: Props): Panel
 		Name = "Panel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, Theme.PanelRise),
-		Size = UDim2.new(0, width, 0.82, 0),
+		Size = UDim2.new(0, width, 0, HEADER_HEIGHT),
 		BackgroundColor3 = Theme.Color.Panel,
 		BackgroundTransparency = Theme.Transparency.Panel,
 		GroupTransparency = 1,
@@ -129,11 +134,37 @@ function Panel.new(props: Props): Panel
 		Children = {
 			Style.corner(Theme.Radius.Panel),
 			Style.stroke(Theme.Color.Line),
-			Create("UISizeConstraint", { MaxSize = Vector2.new(width, maxHeight) }),
 			header,
 			body,
 		},
 	})
+
+	-- Fit the panel to its content. Sizes are in unscaled units: the panel's own
+	-- UIScale (added by PanelHost) scales the result, so the screen limit divides it out.
+	local function currentScale(): number
+		local uiScale = root:FindFirstChild("LayerScale")
+		return if uiScale and uiScale:IsA("UIScale") then math.max(0.01, uiScale.Scale) else 1
+	end
+
+	local function fit()
+		local scale = currentScale()
+		local content = bodyLayout.AbsoluteContentSize.Y / scale
+		local desired = HEADER_HEIGHT + BODY_PADDING_TOP + content + BODY_PADDING_BOTTOM
+		local parent = root.Parent
+		local screenHeight = if parent and parent:IsA("LayerCollector") then parent.AbsoluteSize.Y else 1080
+		local screenLimit = screenHeight * 0.82 / scale
+		root.Size = UDim2.fromOffset(width, math.floor(math.min(desired, maxHeight, screenLimit)))
+	end
+	bodyLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
+	root:GetPropertyChangedSignal("Parent"):Connect(fit)
+	Viewport.Size.Changed:Connect(fit)
+	root.ChildAdded:Connect(function(child)
+		if child:IsA("UIScale") then
+			child:GetPropertyChangedSignal("Scale"):Connect(fit)
+			fit()
+		end
+	end)
+	fit()
 
 	local self = {
 		Instance = root,

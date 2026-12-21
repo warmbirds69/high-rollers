@@ -1,5 +1,6 @@
 --!nonstrict
 -- Top bar in Roblox's top row, right of the Roblox buttons (as in the references).
+-- Placed inside Layers.topBarArea(), which follows GuiService.TopbarInset.
 -- Only controls that work today are shown:
 --   [menu | voice status]   [players: live count]
 -- Servers (Milestone 4) and chat (Milestone 6) are added by those milestones.
@@ -119,7 +120,7 @@ function TopBar.new(): TopBar
 			pill("Main", 1, { menu.Instance, voice }),
 			playersPill,
 		},
-		Parent = Layers.get().TopBar,
+		Parent = Layers.topBarArea(),
 	})
 	Layers.applyScale(root, 1)
 

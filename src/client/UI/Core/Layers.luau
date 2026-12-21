@@ -11,6 +11,7 @@
 -- frames toward the top-left). Instead each top-level element gets its own UIScale
 -- through Layers.applyScale, driven by the viewport breakpoint and Interface Size.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 
 local Create = require(script.Parent.Create)
@@ -70,7 +71,7 @@ function Layers.get(): LayerSet
 	local playerGui = player:WaitForChild("PlayerGui")
 
 	local set: LayerSet = {
-		TopBar = makeLayer("HR_TopBar", 10, Enum.ScreenInsets.TopbarSafeInsets, false),
+		TopBar = makeLayer("HR_TopBar", 10, Enum.ScreenInsets.None, true),
 		Main = makeLayer("HR_Main", 20, Enum.ScreenInsets.CoreUISafeInsets, false),
 		Dim = makeLayer("HR_Dim", 24, Enum.ScreenInsets.None, true),
 		Panels = makeLayer("HR_Panels", 25, Enum.ScreenInsets.DeviceSafeInsets, true),
@@ -89,6 +90,30 @@ function Layers.get(): LayerSet
 	end
 	created = set
 	return set
+end
+
+local topBarArea: Frame? = nil
+
+-- A frame that exactly covers the free part of Roblox's top bar row (right of the
+-- Roblox buttons), kept in sync with GuiService.TopbarInset as Roblox changes it.
+function Layers.topBarArea(): Frame
+	if topBarArea then
+		return topBarArea
+	end
+	local area: Frame = Create("Frame", {
+		Name = "TopBarArea",
+		BackgroundTransparency = 1,
+		Parent = Layers.get().TopBar,
+	})
+	local function update()
+		local inset = GuiService.TopbarInset
+		area.Position = UDim2.fromOffset(inset.Min.X, inset.Min.Y)
+		area.Size = UDim2.fromOffset(inset.Width, inset.Height)
+	end
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(update)
+	update()
+	topBarArea = area
+	return area
 end
 
 -- Adds a UIScale to a top-level element that follows Layers.Scale.

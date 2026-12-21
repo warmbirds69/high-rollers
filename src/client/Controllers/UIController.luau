@@ -7,6 +7,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local Viewport = require(script.Parent.Parent.UI.Core.Viewport)
 local Layers = require(script.Parent.Parent.UI.Core.Layers)
+local Icons = require(script.Parent.Parent.UI.Core.Icons)
+local Toast = require(script.Parent.Parent.UI.Components.Toast)
 local PanelHost = require(script.Parent.Parent.UI.Screens.PanelHost)
 local TopBar = require(script.Parent.Parent.UI.Screens.TopBar)
 local LeftRail = require(script.Parent.Parent.UI.Screens.LeftRail)
@@ -40,6 +42,10 @@ function UIController.start()
 		PanelHost.Changed:Connect(function(panel)
 			galleryButton:setVariant(if panel == gallery then "active" else "surface")
 		end)
+		if not Icons.isAtlasUploaded() then
+			-- Studio-only reminder: without the uploaded atlas every icon is invisible.
+			Toast.show("Icons need the atlas upload: docs/TESTING-M1.md step 0.1", "error", 10)
+		end
 		UserInputService.InputBegan:Connect(function(input, processed)
 			if not processed and input.KeyCode == Enum.KeyCode.F8 then
 				PanelHost.toggle(gallery)

@@ -5,11 +5,13 @@ for every step marked 📸 so we both have proof before Milestone 2 starts.
 
 ## 0. One-time preparation
 
-1. **Upload the icon atlas.** Creator Hub > Creations > Development Items > Decals >
-   Upload `assets/icons/atlas.png` (or Studio > View > Asset Manager > Bulk Import).
-   Copy the **image** id (in Studio Asset Manager: right-click > Copy ID) and put it in
-   `src/shared/Config/Assets.luau` as `Assets.IconAtlas = <id>`. Commit and push, or send
-   me the id and I will.
+1. **Upload the icon atlas** (one image holds every icon).
+   1. In Studio (with the Lounge place open): **View** tab > **Asset Manager**.
+   2. In Asset Manager click the **Import** button (upload arrow) and pick
+      `Documents\high-rollers\assets\icons\atlas.png`. Confirm the upload.
+   3. Open the **Images** folder in Asset Manager, right-click **atlas** > **Copy Asset ID**.
+   4. Paste that number to Claude. (Use the ID from Asset Manager: a Decal's page id is a
+      different number and will not work.)
 2. **Temporary floor (Lounge only).** The Lounge environment arrives later. So your
    character does not fall forever: Home > Part, set Size `200, 1, 200`, Position
    `0, -0.5, 0`, Anchored on, Color near black, name it `DevFloor`. Publish.
