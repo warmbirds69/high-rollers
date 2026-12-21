@@ -1,7 +1,7 @@
 --!nonstrict
 -- Called Bluff on your screen while a match runs:
 --   * your hand: a big fan of real cards at the bottom. Cards lift when you hover,
---     sway a little, and you can drag them into any order, or Sort / Shuffle them
+--     sway a little, and you can drag them into any order, or Sort them
 --     (order is only on your screen; the server doesn't care)
 --   * the move panel to the right: count – +, rank J Q K A, Raise, Call Bluff, Forfeit
 --   * the claim banner at the top centre with the turn timer
@@ -28,7 +28,7 @@ local BluffHud = {}
 
 BluffHud.BOT_EMOJI = "🤖"
 
-local CENTER_OFFSET = -196 -- the room's centre line (chat column on the right)
+local CENTER_OFFSET = 0 -- screen centre, lined up with the room header
 local CARD_W = 92
 local CARD_H = math.floor(CARD_W * 1.4)
 local SPACING = 70 -- between card centres
@@ -181,16 +181,6 @@ local function sortHand()
 	end)
 end
 
-local function shuffleHand()
-	for i = #views, 2, -1 do
-		local j = math.random(1, i)
-		views[i], views[j] = views[j], views[i]
-	end
-	for _, v in views do
-		v.y -= 40 -- a little hop
-	end
-end
-
 -- Springs every card towards its slot each frame; the dragged card follows the mouse.
 local function stepHand(dt: number)
 	local n = #views
@@ -275,7 +265,7 @@ local function build()
 		BackgroundColor3 = Theme.Color.Panel,
 		BackgroundTransparency = 0.15,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, CENTER_OFFSET / 2, 0, 74),
+		Position = UDim2.new(0.5, CENTER_OFFSET, 0, 74),
 		Size = UDim2.fromOffset(0, 0),
 		AutomaticSize = Enum.AutomaticSize.XY,
 		Visible = false,
@@ -359,12 +349,12 @@ local function build()
 	local tools: Frame = Create("Frame", {
 		Name = "Tools",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(76, 60),
+		-- Same width as the move panel so the hand sits exactly in the middle.
+		Size = UDim2.fromOffset(190, 28),
 		LayoutOrder = 1,
 		Children = {
 			Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Right),
 			pill("Sort", 1, sortHand),
-			pill("Shuffle", 2, shuffleHand),
 		},
 		Parent = dock,
 	})
@@ -514,7 +504,7 @@ local function build()
 		Name = "BluffSlam",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, CENTER_OFFSET / 2, 0.38, 0),
+		Position = UDim2.new(0.5, CENTER_OFFSET, 0.38, 0),
 		Size = UDim2.fromOffset(700, 120),
 		TextScaled = true,
 		FontFace = Font.fromName("Montserrat", Enum.FontWeight.Heavy),
@@ -532,7 +522,7 @@ local function build()
 		BackgroundColor3 = Color3.fromRGB(12, 8, 18),
 		BackgroundTransparency = 0.2,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, CENTER_OFFSET / 2, 0.38, 80),
+		Position = UDim2.new(0.5, CENTER_OFFSET, 0.38, 80),
 		Size = UDim2.fromOffset(0, 44),
 		AutomaticSize = Enum.AutomaticSize.X,
 		TextSize = 26,

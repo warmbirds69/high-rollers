@@ -43,6 +43,7 @@ local function build()
 		end
 		spin = (spin + dt * 240) % 360
 		for _, row in rows do
+			row.scale.Scale += ((row.pulse or 1) - row.scale.Scale) * math.min(1, dt * 14)
 			if row.ring.Visible then
 				row.gradient.Rotation = spin
 			end
@@ -51,7 +52,10 @@ local function build()
 	local function paint(userId: number)
 		local row = rows[userId]
 		if row and row.avatar then
-			row.avatar:setVoiceLevel(VoiceController.level(userId))
+			local level = VoiceController.level(userId)
+			row.avatar:setVoiceLevel(level)
+			-- The whole circle (frame, ring and badge) swells while they talk.
+			row.pulse = 1 + math.clamp(level, 0, 1) * 0.22
 			row.avatar:setMuted(VoiceController.isMuted(userId) or VoiceController.isLocallyMuted(userId))
 		end
 	end
@@ -61,9 +65,11 @@ local function build()
 end
 
 local function newRow(p)
+	local scale = Create("UIScale", { Scale = 1 })
 	local holder = Create("Frame", {
 		BackgroundTransparency = 1,
 		Size = UDim2.fromOffset(SIZE + 8, SIZE + 8),
+		Children = { scale },
 	})
 	-- Spinning gold ring for the player whose turn it is.
 	local gradient = Create("UIGradient", {
@@ -164,6 +170,8 @@ local function newRow(p)
 		Parent = root,
 	})
 	return {
+		scale = scale,
+		pulse = 1,
 		frame = frame,
 		ring = ring,
 		gradient = gradient,
