@@ -19,6 +19,7 @@ local VoiceChatService = game:GetService("VoiceChatService")
 
 local Value = require(script.Parent.Parent.UI.Core.Value)
 local Signal = require(game:GetService("ReplicatedStorage").Shared.Util.Signal)
+local NetClient = require(game:GetService("ReplicatedStorage").Shared.Net.Client)
 
 export type Status = "checking" | "available" | "unavailable" | "error"
 
@@ -148,9 +149,17 @@ local function track(player: Player, input: AudioDeviceInput)
 		}
 		entries[player.UserId] = entry
 		print(`[HR:Voice] listening to {player.Name} ({if fader then "room mix" else "level only"})`)
-		input:GetPropertyChangedSignal("Muted"):Connect(function()
+		local function onMuted()
 			VoiceController.MuteChanged:Fire(player.UserId)
-		end)
+			if player == Players.LocalPlayer then
+				-- Only this client knows its own mic state: tell the server so others see it.
+				NetClient.fire("Voice_MicState", input.Muted == true)
+			end
+		end
+		input:GetPropertyChangedSignal("Muted"):Connect(onMuted)
+		if player == Players.LocalPlayer then
+			NetClient.fire("Voice_MicState", input.Muted == true)
+		end
 		VoiceController.MuteChanged:Fire(player.UserId)
 	end)
 	if not ok then
@@ -171,9 +180,11 @@ local function watchPlayer(player: Player)
 	if not mixing then
 		watchCharacter(player)
 	end
-	player:GetAttributeChangedSignal("HR_VoiceMuted"):Connect(function()
-		VoiceController.MuteChanged:Fire(player.UserId)
-	end)
+	for _, name in { "HR_VoiceMuted", "HR_MicMuted" } do
+		player:GetAttributeChangedSignal(name):Connect(function()
+			VoiceController.MuteChanged:Fire(player.UserId)
+		end)
+	end
 end
 
 ---------------------------------------------------------------- default voice: flat volume + mute for me
@@ -237,7 +248,10 @@ end
 -- Muted by their own mic button or by the host.
 function VoiceController.isMuted(userId: number): boolean
 	local player = Players:GetPlayerByUserId(userId)
-	if player and player:GetAttribute("HR_VoiceMuted") == true then
+	if
+		player
+		and (player:GetAttribute("HR_VoiceMuted") == true or player:GetAttribute("HR_MicMuted") == true)
+	then
 		return true
 	end
 	local entry = entries[userId]

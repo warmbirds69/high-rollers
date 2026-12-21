@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local VoiceChatService = game:GetService("VoiceChatService")
 
 local Log = require(ReplicatedStorage.Shared.Util.Log)
+local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 
 local VoiceService = {}
 
@@ -87,7 +88,10 @@ function VoiceService.setMutedByHost(player: Player, muted: boolean)
 end
 
 function VoiceService.init()
-	-- Nothing to wire up: no remotes. Host mutes come in through ModerationService.
+	-- Display only: a player's own mic mute, shown as a badge on their picture.
+	NetServer.on("Voice_MicState", function(player: Player, muted: boolean)
+		player:SetAttribute("HR_MicMuted", muted)
+	end)
 end
 
 function VoiceService.start()

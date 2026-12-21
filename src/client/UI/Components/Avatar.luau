@@ -118,15 +118,17 @@ function Avatar.new(props: Props): Avatar
 		if muted and not muteBadge then
 			muteBadge = Create("Frame", {
 				Name = "Muted",
-				BackgroundColor3 = Theme.Color.Panel,
-				AnchorPoint = Vector2.new(0.85, 0.15),
-				Position = UDim2.fromScale(1, 0),
+				-- Top centre of the picture, like the reference.
+				BackgroundColor3 = Theme.Color.Base,
+				AnchorPoint = Vector2.new(0.5, 0.35),
+				Position = UDim2.fromScale(0.5, 0),
 				Size = UDim2.fromOffset(badgeSize, badgeSize),
-				ZIndex = 2,
+				ZIndex = 3,
 				Children = {
 					Style.corner(Theme.Radius.Pill),
-					Style.stroke(Theme.Color.Line, 1),
-					Style.icon("mic-off", math.floor(badgeSize * 0.6), Theme.Color.TextMuted, {
+					Style.stroke(Theme.Color.Text, 1.5, 0.2),
+					Style.icon("mic-off", math.floor(badgeSize * 0.62), Theme.Color.Text, {
+						ZIndex = 4,
 						AnchorPoint = Vector2.new(0.5, 0.5),
 						Position = UDim2.fromScale(0.5, 0.5),
 					}),

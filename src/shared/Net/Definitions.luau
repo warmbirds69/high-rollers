@@ -141,6 +141,15 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 6, refillPerSecond = 1 },
 	},
 
+	-- The player's own Roblox mic mute changed (their client is the only one that
+	-- knows). The server shows it to everyone as the Player attribute HR_MicMuted.
+	Voice_MicState = {
+		kind = "Event",
+		from = "Client",
+		args = { Validate.boolean() },
+		rate = { capacity = 6, refillPerSecond = 2 },
+	},
+
 	-- Room host tools. Returns { ok = true } or { ok = false, message }.
 	Host_Action = {
 		kind = "Function",
