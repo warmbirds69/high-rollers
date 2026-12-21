@@ -67,10 +67,10 @@ return function()
 		local confetti = SessionShop.get("reaction_confetti")
 
 		H.test("session items: buy once, need enough chips", function()
-			H.equal((SessionShop.check(plate, false, 199, false, false, nil, 0)), false, "too poor")
-			local ok, _, price = SessionShop.check(plate, false, 200, false, false, nil, 0)
+			H.equal((SessionShop.check(plate, false, 299, false, false, nil, 0)), false, "too poor")
+			local ok, _, price = SessionShop.check(plate, false, 300, false, false, nil, 0)
 			H.equal(ok, true, "enough")
-			H.equal(price, 200, "price")
+			H.equal(price, 300, "price")
 			local _, reason = SessionShop.check(plate, false, 999, true, false, nil, 0)
 			H.equal(reason, "Owned", "already owned")
 			local _, reason2 = SessionShop.check(plate, false, 999, false, true, nil, 0)
@@ -112,7 +112,7 @@ return function()
 			local _, taken = SessionShop.check(royal, false, 9999, false, false, nil, 0, { taken = true })
 			H.equal(taken, "Taken", "someone else has it")
 			H.equal(
-				(SessionShop.check(royal, false, 9999, false, false, nil, 0, { taken = false })),
+				(SessionShop.check(royal, false, 99999, false, false, nil, 0, { taken = false })),
 				true,
 				"free"
 			)
@@ -121,7 +121,7 @@ return function()
 		end)
 
 		H.test("drinks: timed, again once finished; the Toast needs a drink", function()
-			local coupe = SessionShop.get("drink_coupe")
+			local coupe = SessionShop.get("drink_soda")
 			local toast = SessionShop.get("drink_toast")
 			H.equal(coupe.seconds, 600, "10 minutes")
 			local _, active = SessionShop.check(coupe, false, 999, true, false, nil, 0)
@@ -148,6 +148,11 @@ return function()
 					found = found or c.id == item.category
 				end
 				H.equal(found, true, `{item.id} category`)
+				local inTab = false
+				for _, tab in SessionShop.TABS do
+					inTab = inTab or table.find(tab.categories, item.category) ~= nil
+				end
+				H.equal(inTab, true, `{item.id} is on a shop tab`)
 				if item.kind == "timed" then
 					H.equal((item.seconds or 0) > 0, true, `{item.id} duration`)
 					H.equal(item.keepsakePrice, nil, `{item.id} timed items are never kept`)

@@ -2,6 +2,7 @@
 -- Your reaction and Toast plays (chip-shop "uses" items) as buttons on the left rail,
 -- each with a badge of plays left. A button appears once you own plays and goes when
 -- they run out. Clicking plays one for the whole room (Shop_Use; the server checks it).
+-- While you hold a drink there is also a Drink button: a free gulp (Shop_Sip).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -64,6 +65,22 @@ function ReactionRail.start(rail)
 
 	player:GetAttributeChangedSignal(SessionShop.USES_ATTRIBUTE):Connect(refresh)
 	refresh()
+
+	local drinkButton = nil
+	local function refreshDrink()
+		local holding = player:GetAttribute(SessionShop.ATTRIBUTE.drink) ~= nil
+		if holding and not drinkButton then
+			drinkButton = rail:add("Drink", "circle-check", "Drink", ORDER_FROM)
+			drinkButton.Activated:Connect(function()
+				NetClient.fire("Shop_Sip")
+			end)
+		elseif not holding and drinkButton then
+			rail:remove("Drink")
+			drinkButton = nil
+		end
+	end
+	player:GetAttributeChangedSignal(SessionShop.ATTRIBUTE.drink):Connect(refreshDrink)
+	refreshDrink()
 end
 
 return ReactionRail

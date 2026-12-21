@@ -93,6 +93,14 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 6, refillPerSecond = 2 },
 	},
 
+	-- Take a gulp of the drink in your hand (free; played for everyone as Shop_Effect "sip").
+	Shop_Sip = {
+		kind = "Event",
+		from = "Client",
+		args = {},
+		rate = { capacity = 2, refillPerSecond = 0.5 },
+	},
+
 	-- Everyone: play a one-off shop effect (userId, itemId).
 	Shop_Effect = {
 		kind = "Event",

@@ -23,7 +23,7 @@ local PanelHost = require(script.Parent.PanelHost)
 
 local ShopPanel = {}
 
-local WIDTH = 640
+local WIDTH = 600
 local ROW_H = 84
 
 local TIER_TONE = {
@@ -118,8 +118,7 @@ local function swatch(item): Frame
 		elseif item.category == "drink" then "star"
 		elseif item.category == "entrance" then "door-open"
 		elseif item.category == "aura" then "sparkles"
-		elseif item.id == "reaction_hearts" then "smile"
-		elseif item.id == "reaction_applause" then "hand"
+		elseif item.icon then item.icon
 		else "star"
 	local image = Style.icon(icon, 24, colors[1] or Theme.Color.Gold, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -324,13 +323,32 @@ render = function()
 		end
 	end
 	table.clear(timers)
-	local category = tabs:getSelected()
+	local selected = tabs:getSelected()
+	local tab = SessionShop.TABS[1]
+	for _, t in SessionShop.TABS do
+		if t.id == selected then
+			tab = t
+		end
+	end
 	local owned = idSet("HR_ShopOwned")
 	local kept = idSet("HR_Keepsakes")
-	local wornAttribute = SessionShop.ATTRIBUTE[category]
-	local wornId = if wornAttribute then Players.LocalPlayer:GetAttribute(wornAttribute) else nil
-	for i, item in SessionShop.inCategory(category) do
-		row(item, i, owned[item.id] == true, kept[item.id] == true, wornId == item.id).Parent = holder
+	local order = 0
+	for _, category in tab.categories do
+		-- Tabs with several kinds (Flair) get a small heading per kind.
+		if #tab.categories > 1 then
+			for _, c in SessionShop.CATEGORIES do
+				if c.id == category then
+					order += 1
+					Style.text("Label", string.upper(c.label), { LayoutOrder = order }).Parent = holder
+				end
+			end
+		end
+		local wornAttribute = SessionShop.ATTRIBUTE[category]
+		local wornId = if wornAttribute then Players.LocalPlayer:GetAttribute(wornAttribute) else nil
+		for _, item in SessionShop.inCategory(category) do
+			order += 1
+			row(item, order, owned[item.id] == true, kept[item.id] == true, wornId == item.id).Parent = holder
+		end
 	end
 end
 
@@ -340,10 +358,10 @@ local function getPanel(): Panel.Panel
 	end
 	local p = Panel.new({ title = "Chip shop", subtitle = "", width = WIDTH, maxHeight = 660 })
 	local specs = {}
-	for _, category in SessionShop.CATEGORIES do
-		table.insert(specs, { id = category.id, label = category.label })
+	for _, tab in SessionShop.TABS do
+		table.insert(specs, { id = tab.id, label = tab.label })
 	end
-	tabs = Tabs.new(specs, SessionShop.CATEGORIES[1].id, 1)
+	tabs = Tabs.new(specs, SessionShop.TABS[1].id, 1)
 	tabs.Instance.Parent = p.Body
 	tabs.Changed:Connect(function()
 		confirmKeep = nil

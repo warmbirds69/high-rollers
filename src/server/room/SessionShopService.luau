@@ -306,6 +306,19 @@ function SessionShopService.init()
 	NetServer.handle("Shop_Buy", buy)
 	NetServer.handle("Shop_Equip", equip)
 	NetServer.handle("Shop_Use", use)
+	-- A gulp of your drink: free, a short cooldown, only while holding one.
+	local lastSip: { [Player]: number } = {}
+	NetServer.on("Shop_Sip", function(player: Player)
+		local now = os.clock()
+		if player:GetAttribute(SessionShop.ATTRIBUTE.drink) == nil or now - (lastSip[player] or 0) < 2.5 then
+			return
+		end
+		lastSip[player] = now
+		NetServer.fireAll("Shop_Effect", player.UserId, "sip")
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		lastSip[player] = nil
+	end)
 	local function onJoin(player: Player)
 		owned[player] = {}
 		lastUsed[player] = {}

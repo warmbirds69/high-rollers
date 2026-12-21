@@ -300,6 +300,34 @@ local function sparkBurst(head: BasePart, color: Color3)
 	end)
 end
 
+-- Green splash falling in front of the face (the Throw Up emote).
+local function splash(head: BasePart, color: Color3)
+	local at = Instance.new("Attachment")
+	at.Position = Vector3.new(0, -0.3, -0.7)
+	at.Parent = head
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = SMOKE
+	e.Rate = 0
+	e.Color = ColorSequence.new(color, color:Lerp(Color3.new(0.3, 0.5, 0.1), 0.5))
+	e.Lifetime = NumberRange.new(0.6, 1)
+	e.Speed = NumberRange.new(4, 7)
+	e.SpreadAngle = Vector2.new(18, 18)
+	e.EmissionDirection = Enum.NormalId.Front
+	e.Acceleration = Vector3.new(0, -30, 0)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 0.6) })
+	e.Transparency =
+		NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	e.Parent = at
+	for i = 0, 3 do
+		task.delay(i * 0.18, function()
+			e:Emit(14)
+		end)
+	end
+	task.delay(2.5, function()
+		at:Destroy()
+	end)
+end
+
 local function playReaction(userId: number, itemId: string)
 	local item = SessionShop.get(itemId)
 	local player = Players:GetPlayerByUserId(userId)
@@ -314,6 +342,9 @@ local function playReaction(userId: number, itemId: string)
 		sparkBurst(head, hex(item))
 	elseif item.id == "reaction_hearts" then
 		floaters(head, "❤", hex(item))
+	elseif item.id == "reaction_sick" then
+		floaters(head, "🤮", Color3.new(1, 1, 1))
+		splash(head, hex(item))
 	end
 end
 

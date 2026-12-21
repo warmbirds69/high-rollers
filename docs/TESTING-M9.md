@@ -96,3 +96,11 @@ If the clink/chime makes no sound or prints a sound warning in Output, tell me a
 - [ ] Reactions and the Toast are packs: "Buy 5 · 200" (Toast 5 for 150). After buying, a button with a count badge appears on the left rail. Each click plays one for the room and the count goes down; at 0 the button goes away.
 - [ ] The Toast button with a drink: you raise your glass high with a clink. Without a drink it says you need one first.
 - [ ] Plays you haven't used reset when you leave the room.
+
+## Simpler shop and new drinks (update, replaces the drink and price notes above)
+- [ ] The shop has 4 tabs: **Seats**, **Drinks**, **Flair** (nameplates, auras, entrances under small headings) and **Emotes**.
+- [ ] Prices: Velvet Chair 300, VIP Lounge Seat 1,500, Gold Throne 5,000, Royal Throne 12,000; nameplates 300 / 1,000 / 4,000; auras 1,500 / 6,000; entrances 2,500 / 8,000; emote packs 150.
+- [ ] Emotes now include **Throw Up**: a 🤮 face floats up and a green splash comes out in front of you.
+- [ ] Drinks: **Draft Soda Pitcher** (250) is a big glass pitcher with brown soda and a foamy head; **Sparkling Grape Juice** (600) is a huge dark bottle with glowing purple fizzing juice and a gold top. Both are held up in your right hand.
+- [ ] With a drink, a **Drink** button appears on the left. Press it: the arm brings the drink to the mouth, the head tips back, drops fly out, then a 😋 (or a 💨 after soda) pops up. The drink level goes down over the 10 minutes.
+- [ ] Toast still raises the drink high with a clink.
