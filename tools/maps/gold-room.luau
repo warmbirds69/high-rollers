@@ -217,7 +217,7 @@ for _, w in walls do
 			castShadow = false,
 			parent = Decor,
 		})
-		light(sconce, "PointLight", { Color = C.Warm, Brightness = 0.8, Range = 14, Shadows = false })
+		light(sconce, "PointLight", { Color = C.Warm, Brightness = 1.4, Range = 18, Shadows = false })
 	end
 end
 
@@ -443,9 +443,9 @@ part({
 })
 light(ring, "SpotLight", {
 	Color = C.Warm,
-	Brightness = 3,
-	Range = 30,
-	Angle = 70,
+	Brightness = 6,
+	Range = 40,
+	Angle = 90,
 	-- The disc is a cylinder turned on its side, so its local -X (Left) face points down.
 	Face = Enum.NormalId.Left,
 	Shadows = true,
@@ -461,7 +461,20 @@ local fill = part({
 	castShadow = false,
 	parent = Decor,
 })
-light(fill, "PointLight", { Color = C.Warm, Brightness = 1.2, Range = 26, Shadows = false })
+light(fill, "PointLight", { Color = C.Warm, Brightness = 2.5, Range = 30, Shadows = false })
+
+-- Soft warm fill over the table so faces and cards read from the room camera.
+local tableFill = part({
+	name = "TableFill",
+	size = Vector3.new(1, 1, 1),
+	cframe = CFrame.new(0, FLOOR_Y + 12, -2),
+	transparency = 1,
+	canCollide = false,
+	noQuery = true,
+	castShadow = false,
+	parent = Decor,
+})
+light(tableFill, "PointLight", { Color = C.Warm, Brightness = 2, Range = 24, Shadows = false })
 
 ---------------------------------------------------------------- camera and spawn
 -- Fixed room view: above and behind the dealer, looking across the table to the audience.
