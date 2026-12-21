@@ -1,0 +1,6 @@
+{
+  "luau-lsp.sourcemap.rojoProjectFile": "lounge.project.json",
+  "luau-lsp.platform.type": "roblox",
+  "editor.formatOnSave": true,
+  "[luau]": { "editor.defaultFormatter": "JohnnyMorganz.stylua" }
+}

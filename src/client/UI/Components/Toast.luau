@@ -1,0 +1,108 @@
+--!nonstrict
+-- Short notices at the top centre ("You are now seated", "Room is full").
+-- Up to three stack; each fades out after its duration. Kinds set the leading icon colour.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Theme = require(ReplicatedStorage.Shared.Theme)
+local Create = require(script.Parent.Parent.Core.Create)
+local Style = require(script.Parent.Parent.Core.Style)
+local Motion = require(script.Parent.Parent.Core.Motion)
+local Layers = require(script.Parent.Parent.Core.Layers)
+
+export type Kind = "info" | "success" | "error"
+
+local KINDS: { [Kind]: { icon: string, color: Color3 } } = {
+	info = { icon = "info", color = Theme.Color.PurpleSoft },
+	success = { icon = "circle-check", color = Theme.Color.Gold },
+	error = { icon = "triangle-alert", color = Theme.Color.Danger },
+}
+
+local MAX_VISIBLE = 3
+
+local Toast = {}
+
+local stack: Frame? = nil
+
+local function getStack(): Frame
+	if stack and stack.Parent then
+		return stack
+	end
+	stack = Create("Frame", {
+		Name = "Toasts",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 96),
+		Size = UDim2.new(0, 520, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Children = {
+			Style.list(Enum.FillDirection.Vertical, Theme.Space.S, Enum.HorizontalAlignment.Center),
+		},
+		Parent = Layers.get().Overlay,
+	})
+	Layers.applyScale(stack :: Frame)
+	return stack :: Frame
+end
+
+local order = 0
+
+function Toast.show(text: string, kind: Kind?, duration: number?)
+	local spec = KINDS[(kind or "info") :: Kind]
+	local container = getStack()
+
+	-- Drop the oldest when the stack is full.
+	local existing = {}
+	for _, child in container:GetChildren() do
+		if child:IsA("CanvasGroup") then
+			table.insert(existing, child)
+		end
+	end
+	table.sort(existing, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	while #existing >= MAX_VISIBLE do
+		local oldest = table.remove(existing, 1)
+		if oldest then
+			oldest:Destroy()
+		end
+	end
+
+	order += 1
+	local toast: CanvasGroup = Create("CanvasGroup", {
+		Name = "Toast",
+		BackgroundColor3 = Theme.Color.Panel,
+		BackgroundTransparency = Theme.Transparency.Panel,
+		Size = UDim2.fromOffset(0, 44),
+		AutomaticSize = Enum.AutomaticSize.X,
+		GroupTransparency = 1,
+		LayoutOrder = order,
+		Children = {
+			Style.corner(Theme.Radius.Pill),
+			Style.stroke(Theme.Color.Line),
+			Style.padding(0, Theme.Space.L),
+			Style.list(
+				Enum.FillDirection.Horizontal,
+				Theme.Space.S,
+				Enum.HorizontalAlignment.Left,
+				Enum.VerticalAlignment.Center
+			),
+			Style.icon(spec.icon, 18, spec.color, { LayoutOrder = 1 }),
+			Style.text("BodyStrong", text, { LayoutOrder = 2 }),
+		},
+		Parent = container,
+	})
+	Motion.play(toast, "Toast", { GroupTransparency = 0 })
+
+	task.delay(duration or 3, function()
+		if not toast.Parent then
+			return
+		end
+		local tween = Motion.play(toast, "Fade", { GroupTransparency = 1 })
+		if tween then
+			tween.Completed:Wait()
+		end
+		toast:Destroy()
+	end)
+end
+
+return Toast

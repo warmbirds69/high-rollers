@@ -1,0 +1,16 @@
+-- Runs every unit suite. Usage (from the repository root): lune run tests/unit/run
+local process = require("@lune/process")
+local H = require("./Harness")
+
+for _, suite in {
+	require("./RateLimiter.spec"),
+	require("./Validate.spec"),
+	require("./Signal.spec"),
+	require("./Palette.spec"),
+} do
+	suite()
+end
+
+if not H.finish() then
+	process.exit(1)
+end

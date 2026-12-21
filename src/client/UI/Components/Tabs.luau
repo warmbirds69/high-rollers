@@ -1,0 +1,124 @@
+--!nonstrict
+-- Segmented tabs with a sliding gold underline (replaces the blue tab in the references).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Theme = require(ReplicatedStorage.Shared.Theme)
+local Signal = require(ReplicatedStorage.Shared.Util.Signal)
+local Create = require(script.Parent.Parent.Core.Create)
+local Style = require(script.Parent.Parent.Core.Style)
+local Motion = require(script.Parent.Parent.Core.Motion)
+local Interact = require(script.Parent.Parent.Core.Interact)
+
+export type TabSpec = { id: string, label: string }
+
+export type Tabs = {
+	Instance: Frame,
+	Changed: Signal.Signal<string>,
+	select: (self: Tabs, id: string) -> (),
+	getSelected: (self: Tabs) -> string,
+}
+
+local Tabs = {}
+
+function Tabs.new(specs: { TabSpec }, selected: string?, layoutOrder: number?): Tabs
+	assert(#specs > 0, "Tabs need at least one tab")
+	local current = selected or specs[1].id
+	local changed = Signal.new() :: Signal.Signal<string>
+	local count = #specs
+
+	local indicator: Frame = Create("Frame", {
+		Name = "Indicator",
+		BackgroundColor3 = Theme.Color.Gold,
+		AnchorPoint = Vector2.new(0, 1),
+		Size = UDim2.new(1 / count, -16, 0, 3),
+		Position = UDim2.new(0, 8, 1, 0),
+		ZIndex = 2,
+		Children = { Style.corner(2) },
+	})
+
+	local root: Frame = Create("Frame", {
+		Name = "Tabs",
+		BackgroundColor3 = Theme.Color.Card,
+		Size = UDim2.new(1, 0, 0, Theme.Size.ControlHeight),
+		LayoutOrder = layoutOrder or 0,
+		ClipsDescendants = true,
+		Children = { Style.corner(Theme.Radius.Control), Style.stroke(), indicator },
+	})
+
+	local labels: { [string]: TextLabel } = {}
+	local indexOf: { [string]: number } = {}
+
+	for i, spec in specs do
+		indexOf[spec.id] = i
+		local label = Style.text("Button", spec.label, {
+			AutomaticSize = Enum.AutomaticSize.None,
+			Size = UDim2.fromScale(1, 1),
+			TextXAlignment = Enum.TextXAlignment.Center,
+		})
+		labels[spec.id] = label
+		local focusRing = Style.stroke(Theme.Color.Gold, Theme.Size.FocusStrokeWidth)
+		focusRing.Enabled = false
+		local button: TextButton = Create("TextButton", {
+			Name = `Tab_{spec.id}`,
+			Text = "",
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1 / count, 0, 1, 0),
+			Position = UDim2.fromScale((i - 1) / count, 0),
+			Children = { Style.corner(Theme.Radius.Control), focusRing, label },
+			Parent = root,
+		})
+		Interact.attach(button, {
+			hover = function(v)
+				if spec.id ~= current then
+					label.TextColor3 = if v then Theme.Color.Text else Theme.Color.TextMuted
+				end
+			end,
+			focus = function(v)
+				focusRing.Enabled = v
+			end,
+		})
+	end
+
+	local self = { Instance = root, Changed = changed } :: Tabs
+
+	local function render(animate: boolean)
+		for id, label in labels do
+			label.TextColor3 = if id == current then Theme.Color.Text else Theme.Color.TextMuted
+		end
+		local index = indexOf[current]
+		local goal = { Position = UDim2.new((index - 1) / count, 8, 1, 0) }
+		if animate then
+			Motion.play(indicator, "Indicator", goal)
+		else
+			indicator.Position = goal.Position
+		end
+	end
+
+	function self:select(id: string)
+		assert(indexOf[id], `unknown tab {id}`)
+		if id == current then
+			return
+		end
+		current = id
+		render(true)
+		changed:Fire(id)
+	end
+
+	function self:getSelected(): string
+		return current
+	end
+
+	-- Wire clicks now that select exists.
+	for _, spec in specs do
+		local button = root:FindFirstChild(`Tab_{spec.id}`) :: TextButton
+		button.Activated:Connect(function()
+			self:select(spec.id)
+		end)
+	end
+
+	render(false)
+	return self
+end
+
+return Tabs

@@ -1,0 +1,10 @@
+{
+  "name": "high-rollers-icon-atlas",
+  "private": true,
+  "description": "Renders assets/icons/atlas.png from Lucide icons",
+  "scripts": { "build": "node build.cjs" },
+  "dependencies": {
+    "lucide-static": "1.94.0",
+    "@resvg/resvg-js": "2.6.2"
+  }
+}

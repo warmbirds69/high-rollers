@@ -1,0 +1,77 @@
+--!nonstrict
+-- Hover / focus hint attached to any GuiObject. Appears below the target in its layer's
+-- popover container. Touch users see it on long-press via the same focus path.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Theme = require(ReplicatedStorage.Shared.Theme)
+local Create = require(script.Parent.Parent.Core.Create)
+local Style = require(script.Parent.Parent.Core.Style)
+local Layers = require(script.Parent.Parent.Core.Layers)
+
+local Tooltip = {}
+
+export type Handle = { setText: (self: Handle, text: string) -> () }
+
+function Tooltip.attach(target: GuiObject, text: string): Handle
+	local current = text
+	local shown: Frame? = nil
+
+	local function hide()
+		if shown then
+			shown:Destroy()
+			shown = nil
+		end
+	end
+
+	local function show()
+		hide()
+		local container = Layers.popoverRootFor(target)
+		if not container then
+			return
+		end
+		local position = Layers.positionIn(container, target)
+		shown = Create("Frame", {
+			Name = "Tooltip",
+			BackgroundColor3 = Theme.Color.Base,
+			BackgroundTransparency = 0.05,
+			Position = UDim2.fromOffset(
+				position.X,
+				position.Y + target.AbsoluteSize.Y + 8 * Layers.Scale:get()
+			),
+			Size = UDim2.fromOffset(0, 30),
+			AutomaticSize = Enum.AutomaticSize.X,
+			ZIndex = 10,
+			Children = {
+				Style.corner(8),
+				Style.stroke(Theme.Color.Line),
+				Style.padding(0, 10),
+				Style.text("Meta", current, {
+					TextColor3 = Theme.Color.Text,
+					Size = UDim2.fromScale(0, 1),
+					AutomaticSize = Enum.AutomaticSize.X,
+					ZIndex = 10,
+				}),
+			},
+			Parent = container,
+		})
+		Layers.applyScale(shown :: Frame)
+	end
+
+	target.MouseEnter:Connect(show)
+	target.MouseLeave:Connect(hide)
+	target.SelectionGained:Connect(show)
+	target.SelectionLost:Connect(hide)
+	target.Destroying:Connect(hide)
+
+	local handle = {} :: Handle
+	function handle:setText(newText: string)
+		current = newText
+		if shown then
+			show()
+		end
+	end
+	return handle
+end
+
+return Tooltip

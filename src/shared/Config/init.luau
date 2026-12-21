@@ -1,0 +1,6 @@
+--!strict
+return table.freeze({
+	Places = require(script.Places),
+	Limits = require(script.Limits),
+	Assets = require(script.Assets),
+})

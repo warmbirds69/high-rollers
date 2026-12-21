@@ -1,0 +1,21 @@
+{
+  "name": "HighRollers-Room",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "Common": { "$path": "src/server/common" },
+      "Room": { "$path": "src/server/room" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": { "$path": "src/client" }
+      }
+    },
+    "StarterGui": {
+      "$properties": { "ResetPlayerGuiOnSpawn": false }
+    }
+  }
+}
