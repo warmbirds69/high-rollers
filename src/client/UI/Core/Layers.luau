@@ -1,6 +1,6 @@
 --!strict
 -- The ScreenGuis every HIGH ROLLERS screen is built into.
---   TopBar  : sits in Roblox's top bar row, right of the Roblox buttons
+--   TopBar  : sits in Roblox's top bar row, right of the Roblox buttons (drawn above Dim)
 --   Main    : left rail and other docked UI (safe area)
 --   Dim     : full-screen darkening behind an open panel
 --   Panels  : the one open panel, centred on the whole screen
@@ -71,7 +71,8 @@ function Layers.get(): LayerSet
 	local playerGui = player:WaitForChild("PlayerGui")
 
 	local set: LayerSet = {
-		TopBar = makeLayer("HR_TopBar", 10, Enum.ScreenInsets.None, true),
+		-- Above Dim, like Roblox's own buttons, so an open panel never makes it look disabled.
+		TopBar = makeLayer("HR_TopBar", 27, Enum.ScreenInsets.None, true),
 		Main = makeLayer("HR_Main", 20, Enum.ScreenInsets.CoreUISafeInsets, false),
 		Dim = makeLayer("HR_Dim", 24, Enum.ScreenInsets.None, true),
 		Panels = makeLayer("HR_Panels", 25, Enum.ScreenInsets.DeviceSafeInsets, true),

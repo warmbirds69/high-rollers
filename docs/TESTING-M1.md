@@ -23,15 +23,16 @@ for every step marked 📸 so we both have proof before Milestone 2 starts.
 
 ## 2. Top bar 📸
 
-- Two dark pills appear in Roblox's top row, right of the Roblox buttons:
-  **[menu | mic]** and **[people icon, 1]**.
-- Hover each: tooltips "Menu", your voice status, "Players in this server".
-- The mic is grey with a slash if voice is unavailable in Studio (normal), white if available.
+- One dark pill appears in Roblox's top row, right of the Roblox buttons:
+  **[gear | people icon, 1]**. There is no menu or mic icon of ours: those are Roblox's.
+- Hover each part: tooltips "Settings" and "Players in this server".
+- Open the UI Gallery (F8). The scene and the left rail dim, but the pill stays bright, like Roblox's buttons.
 
 ## 3. Settings panel 📸
 
-- Click the menu. The scene dims softly (still visible) and the Settings panel rises in.
+- Click the gear. The scene dims softly (still visible) and the Settings panel rises in.
 - **Interface size** 125%: every panel and the rail grow. 90%: they shrink. The top bar never grows past 100%.
+- The Voice row shows your voice status (unavailable in Studio is normal).
 - **Reduce motion** on: closing and reopening the panel is instant, no fade.
 - Close three ways: the X, clicking the dimmed area, gamepad B.
 

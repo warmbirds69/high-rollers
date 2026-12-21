@@ -1,8 +1,10 @@
 --!nonstrict
 -- Top bar in Roblox's top row, right of the Roblox buttons (as in the references).
 -- Placed inside Layers.topBarArea(), which follows GuiService.TopbarInset.
--- Only controls that work today are shown:
---   [menu | voice status]   [players: live count]
+-- Only controls that work today are shown, in one pill:
+--   [settings | players: live count]
+-- No menu or mic icons here: Roblox's own menu and mic buttons sit right beside
+-- this bar, so copies would read as duplicates. Voice status lives in Settings.
 -- Servers (Milestone 4) and chat (Milestone 6) are added by those milestones.
 
 local Players = game:GetService("Players")
@@ -13,10 +15,8 @@ local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Layers = require(script.Parent.Parent.Core.Layers)
-local Icons = require(script.Parent.Parent.Core.Icons)
 local IconButton = require(script.Parent.Parent.Components.IconButton)
 local Tooltip = require(script.Parent.Parent.Components.Tooltip)
-local VoiceController = require(script.Parent.Parent.Parent.Controllers.VoiceController)
 
 local TopBar = {}
 
@@ -54,46 +54,51 @@ end
 function TopBar.new(): TopBar
 	local menuActivated = Signal.new() :: Signal.Signal<>
 
-	local menu =
-		IconButton.new({ icon = "menu", accessibleName = "Menu", variant = "ghost", layoutOrder = 1 })
+	local menu = IconButton.new({
+		icon = "settings",
+		accessibleName = "Settings",
+		variant = "ghost",
+		layoutOrder = 1,
+	})
 	menu.Instance.Size = UDim2.fromOffset(PILL_HEIGHT - 4, PILL_HEIGHT - 4)
 	local menuCorner = menu.Instance:FindFirstChildOfClass("UICorner")
 	if menuCorner then
 		menuCorner.CornerRadius = UDim.new(1, 0)
 	end
-	Tooltip.attach(menu.Instance, "Menu")
+	Tooltip.attach(menu.Instance, "Settings")
 	menu.Activated:Connect(function()
 		menuActivated:Fire()
 	end)
 
-	-- Voice status is an indicator, not a button: Roblox owns the mic controls.
-	local voiceIcon = Style.icon("mic-off", 20, Theme.Color.TextMuted, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-	})
-	local voice: Frame = Create("Frame", {
-		Name = "VoiceStatus",
-		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(PILL_HEIGHT - 4, PILL_HEIGHT - 4),
+	local divider: Frame = Create("Frame", {
+		Name = "Divider",
+		BackgroundColor3 = Theme.Color.Line,
+		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(1, 20),
 		LayoutOrder = 2,
-		Children = { voiceIcon },
 	})
-	local voiceTip = Tooltip.attach(voice, VoiceController.describe("checking"))
-	VoiceController.Status:observe(function(status)
-		local available = status == "available"
-		voiceIcon.ImageColor3 = if available then Theme.Color.Text else Theme.Color.TextMuted
-		Icons.apply(voiceIcon, if available then "mic" else "mic-off")
-		voiceTip:setText(VoiceController.describe(status))
-	end)
 
 	local countLabel = Style.text("BodyStrong", "0", { Name = "Count", LayoutOrder = 2 })
-	local playersPill = pill("Players", 2, {
-		Style.spacer(10, 1, 0),
-		Style.icon("users", 18, Theme.Color.Text, { LayoutOrder = 1 }),
-		countLabel,
-		Style.spacer(12, 1, 3),
+	local players: Frame = Create("Frame", {
+		Name = "Players",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(0, PILL_HEIGHT - 4),
+		AutomaticSize = Enum.AutomaticSize.X,
+		LayoutOrder = 3,
+		Children = {
+			Style.list(
+				Enum.FillDirection.Horizontal,
+				6,
+				Enum.HorizontalAlignment.Left,
+				Enum.VerticalAlignment.Center
+			),
+			Style.spacer(6, 1, 0),
+			Style.icon("users", 18, Theme.Color.Text, { LayoutOrder = 1 }),
+			countLabel,
+			Style.spacer(10, 1, 3),
+		},
 	})
-	Tooltip.attach(playersPill, "Players in this server")
+	Tooltip.attach(players, "Players in this server")
 	local function updateCount()
 		countLabel.Text = tostring(#Players:GetPlayers())
 	end
@@ -117,8 +122,7 @@ function TopBar.new(): TopBar
 				Enum.HorizontalAlignment.Left,
 				Enum.VerticalAlignment.Center
 			),
-			pill("Main", 1, { menu.Instance, voice }),
-			playersPill,
+			pill("Main", 1, { menu.Instance, divider, players }),
 		},
 		Parent = Layers.topBarArea(),
 	})
