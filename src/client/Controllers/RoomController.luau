@@ -2,7 +2,7 @@
 -- Runs only in a room server (ReplicatedStorage.HR_Room exists). Players never walk:
 --   * movement and jumping are switched off (the server also locks the Humanoid)
 --   * the camera is fixed on the room view from the map's Markers/RoomCamera
---   * the seat bar is shown
+--   * the room header (top) and the seat row (bottom) are shown
 -- In the Lounge this controller does nothing.
 
 local Players = game:GetService("Players")
@@ -12,8 +12,8 @@ local RunService = game:GetService("RunService")
 local Places = require(ReplicatedStorage.Shared.Config.Places)
 local Environments = require(ReplicatedStorage.Shared.Config.Environments)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
-local SeatBar = require(script.Parent.Parent.UI.Screens.SeatBar)
-local UIController = require(script.Parent.UIController)
+local RoomHeader = require(script.Parent.Parent.UI.Screens.RoomHeader)
+local SeatRow = require(script.Parent.Parent.UI.Screens.SeatRow)
 
 local RoomController = {}
 
@@ -105,30 +105,17 @@ function RoomController.start()
 			audienceSpots[i] = audienceFolder:WaitForChild(`Spot_{i}`) :: BasePart
 		end
 
-		local topBar = UIController.topBar
-		if topBar then
-			local function showInfo()
-				local name = folder:GetAttribute("RoomName")
-				local code = folder:GetAttribute("JoinCode")
-				topBar:setRoomInfo(
-					if type(name) == "string" and name ~= "" then name else env.displayName,
-					if type(code) == "string" then code else "",
-					folder:GetAttribute("Private") == true
-				)
-			end
-			folder:GetAttributeChangedSignal("RoomName"):Connect(showInfo)
-			folder:GetAttributeChangedSignal("JoinCode"):Connect(showInfo)
-			showInfo()
-		end
-
-		SeatBar.new({
+		RoomHeader.new({
+			folder = folder,
+			fallbackName = env.displayName,
 			tableSeats = tableSeats,
 			audienceSpots = audienceSpots,
 			hostSeat = env.hostSeat,
-			hostUserId = function()
-				local id = folder:GetAttribute("HostUserId")
-				return if type(id) == "number" then id else 0
-			end,
+		})
+		SeatRow.new({
+			folder = folder,
+			tableSeats = tableSeats,
+			hostSeat = env.hostSeat,
 		})
 	end)
 end

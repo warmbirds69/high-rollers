@@ -17,7 +17,6 @@ local Activities = require(ReplicatedStorage.Shared.Config.Activities)
 local JoinCode = require(ReplicatedStorage.Shared.Room.JoinCode)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local RoomRecords = require(script.Parent.Parent.Common.RoomRecords)
-local RoomIndex = require(script.Parent.Parent.Common.RoomIndex)
 local Teleporter = require(script.Parent.Parent.Common.Teleporter)
 
 local RoomService = {}
@@ -133,61 +132,6 @@ local function joinByCode(player: Player, text: string): Result
 	return { ok = true }
 end
 
--- Room lists are shared by everyone in this Lounge server for a few seconds, so a full
--- Lounge refreshing its browsers costs MemoryStore one read per game, not one per player.
-local LIST_CACHE_SECONDS = 5
-local listCache: { [string]: { at: number, entries: { RoomIndex.Entry } } } = {}
-
-local function listRooms(activityId: string): { RoomIndex.Entry }?
-	local cached = listCache[activityId]
-	if cached and os.clock() - cached.at < LIST_CACHE_SECONDS then
-		return cached.entries
-	end
-	local entries = RoomIndex.list(activityId)
-	if entries then
-		listCache[activityId] = { at = os.clock(), entries = entries }
-		return entries
-	end
-	-- MemoryStore hiccup: a slightly old list beats an error.
-	return if cached then cached.entries else nil
-end
-
-export type GameSummary = { activityId: string, rooms: number, players: number }
-
-local function summarizeGames(): { GameSummary }?
-	local summaries: { GameSummary } = {}
-	for activityId in Activities.byId do
-		local entries = listRooms(activityId)
-		if not entries then
-			return nil
-		end
-		local players = 0
-		for _, entry in entries do
-			players += entry.players
-		end
-		table.insert(summaries, { activityId = activityId, rooms = #entries, players = players })
-	end
-	return summaries
-end
-
-local function joinListed(player: Player, privateServerId: string): Result
-	if RunService:IsStudio() then
-		return fail(Teleporter.STUDIO_MESSAGE)
-	end
-	local record = RoomRecords.get(privateServerId)
-	if not record then
-		return fail("This room has closed.")
-	end
-	if record.private then
-		return fail("This room is private. Ask the host for the code.")
-	end
-	local moved, message = Teleporter.toRoom(player, record.accessCode)
-	if not moved then
-		return fail(message or "Couldn't move you to the room.")
-	end
-	return { ok = true }
-end
-
 -- One room request at a time per player.
 local function exclusive(player: Player, work: () -> Result): Result
 	if busy[player] then
@@ -213,29 +157,6 @@ function RoomService.init()
 	NetServer.handle("Room_JoinByCode", function(player: Player, text: string)
 		return exclusive(player, function()
 			return joinByCode(player, text)
-		end)
-	end)
-	RoomService.initBrowser()
-end
-
-function RoomService.initBrowser()
-	NetServer.handle("Room_Games", function(_player: Player)
-		local summaries = summarizeGames()
-		if not summaries then
-			return { ok = false, message = "Couldn't load games right now." }
-		end
-		return { ok = true, games = summaries }
-	end)
-	NetServer.handle("Room_List", function(_player: Player, activityId: string)
-		local entries = listRooms(activityId)
-		if not entries then
-			return { ok = false, message = "Couldn't load rooms right now." }
-		end
-		return { ok = true, rooms = entries }
-	end)
-	NetServer.handle("Room_Join", function(player: Player, privateServerId: string)
-		return exclusive(player, function()
-			return joinListed(player, privateServerId)
 		end)
 	end)
 end

@@ -2,24 +2,47 @@
 -- Builds the HIGH ROLLERS interface and wires screens together.
 -- Each later milestone registers its own screens here (browser, chat, seat bar...).
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
+local TextChatService = game:GetService("TextChatService")
 local UserInputService = game:GetService("UserInputService")
 
 local Viewport = require(script.Parent.Parent.UI.Core.Viewport)
 local Layers = require(script.Parent.Parent.UI.Core.Layers)
 local Icons = require(script.Parent.Parent.UI.Core.Icons)
 local Toast = require(script.Parent.Parent.UI.Components.Toast)
-local NetClient = require(game:GetService("ReplicatedStorage").Shared.Net.Client)
+local NetClient = require(ReplicatedStorage.Shared.Net.Client)
+local Places = require(ReplicatedStorage.Shared.Config.Places)
 local PanelHost = require(script.Parent.Parent.UI.Screens.PanelHost)
 local TopBar = require(script.Parent.Parent.UI.Screens.TopBar)
 local LeftRail = require(script.Parent.Parent.UI.Screens.LeftRail)
 local SettingsPanel = require(script.Parent.Parent.UI.Screens.SettingsPanel)
+local ChatPanel = require(script.Parent.Parent.UI.Screens.ChatPanel)
+local BrowserPanels = require(script.Parent.Parent.UI.Screens.BrowserPanels)
 
 local UIController = {}
 
 -- Set by start(); other controllers add their screens to these.
 UIController.topBar = nil :: TopBar.TopBar?
 UIController.rail = nil :: LeftRail.LeftRail?
+UIController.browser = nil :: BrowserPanels.Browser?
+
+-- Roblox's own chat window and player list sit where our chat column and settings go.
+-- Our chat uses TextChatService underneath, so filtering and bubble chat are unchanged.
+local function hideRobloxDuplicates()
+	TextChatService.ChatWindowConfiguration.Enabled = false
+	TextChatService.ChatInputBarConfiguration.Enabled = false
+	for _, kind in { Enum.CoreGuiType.Chat, Enum.CoreGuiType.PlayerList } do
+		-- SetCoreGuiEnabled can fail if called before the core scripts load; retry briefly.
+		for _ = 1, 10 do
+			if pcall(StarterGui.SetCoreGuiEnabled, StarterGui, kind, false) then
+				break
+			end
+			task.wait(0.5)
+		end
+	end
+end
 
 function UIController.start()
 	Viewport.start()
@@ -30,6 +53,34 @@ function UIController.start()
 	local settings = SettingsPanel.new()
 	UIController.topBar = topBar
 	UIController.rail = rail
+	task.spawn(hideRobloxDuplicates)
+
+	-- Chat column (right). Starts hidden on phones, where it would cover the room.
+	local chat = ChatPanel.new()
+	chat:setVisible(Viewport.Breakpoint:get() ~= "phone")
+	topBar:setChatOpen(chat:isVisible())
+	chat.VisibilityChanged:Connect(function(visible)
+		topBar:setChatOpen(visible)
+	end)
+	topBar.ChatActivated:Connect(function()
+		chat:setVisible(not chat:isVisible())
+	end)
+
+	-- Servers browser, in every place.
+	local inLounge = Places.kindOf(game.PlaceId) == "Lounge"
+	local browser = BrowserPanels.new(PanelHost, inLounge)
+	UIController.browser = browser
+	topBar.ServersActivated:Connect(function()
+		local open = PanelHost.current()
+		if open == browser.games or open == browser.rooms then
+			PanelHost.hide()
+		else
+			browser.openGames()
+		end
+	end)
+	PanelHost.Changed:Connect(function(panel)
+		topBar:setServersOpen(panel ~= nil and (panel == browser.games or panel == browser.rooms))
+	end)
 
 	NetClient.on("Teleport_Failed", function(message: string)
 		Toast.show(message, "error", 6)

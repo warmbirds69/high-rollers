@@ -170,16 +170,16 @@ local function gameCard(activity, layoutOrder: number)
 end
 
 ---------------------------------------------------------------- room card
-local function roomCard(entry, layoutOrder: number, onJoin: (entry: any, button: any) -> ())
+local function roomCard(entry, layoutOrder: number, isHere: boolean, onJoin: (entry: any, button: any) -> ())
 	local env = Environments.byId[entry.environmentId]
 	local full = entry.players >= entry.maxPlayers
 	local join = Button.new({
-		text = if full then "Full" else "Join",
-		variant = if full then "secondary" else "primary",
-		icon = if full then nil else "door-open",
+		text = if isHere then "You're here" elseif full then "Full" else "Join",
+		variant = if full or isHere then "secondary" else "primary",
+		icon = if full or isHere then nil else "door-open",
 		layoutOrder = 3,
 	})
-	join:setDisabled(full)
+	join:setDisabled(full or isHere)
 	join.Activated:Connect(function()
 		onJoin(entry, join)
 	end)
@@ -259,7 +259,8 @@ export type Browser = {
 	CreateRequested: Signal.Signal<>,
 }
 
-function BrowserPanels.new(host): Browser
+-- canCreate: whether this place can create rooms (the Lounge); rooms hide that button.
+function BrowserPanels.new(host, canCreate: boolean): Browser
 	local createRequested = Signal.new()
 
 	-------------------------------------------- Games
@@ -330,6 +331,7 @@ function BrowserPanels.new(host): Browser
 
 	local currentActivity: string? = nil
 	local entries: { any }? = nil
+	local currentRoomId = ""
 	local loadError: string? = nil
 	local joining = false
 	local reload: () -> ()
@@ -381,7 +383,7 @@ function BrowserPanels.new(host): Browser
 				or string.find(string.lower(entry.hostName), query, 1, true) ~= nil
 			if matches then
 				shown += 1
-				roomCard(entry, i, onJoin).Parent = list
+				roomCard(entry, i, entry.id == currentRoomId, onJoin).Parent = list
 			end
 		end
 
@@ -391,14 +393,18 @@ function BrowserPanels.new(host): Browser
 			local box, actions = notice(
 				"armchair",
 				"No open rooms yet",
-				"Start one and you'll be the host. Others will see it here.",
+				if canCreate
+					then "Start one and you'll be the host. Others will see it here."
+					else "Head back to the Lounge to start one.",
 				1
 			)
-			local create = Button.new({ text = "Create a room", variant = "primary", icon = "plus" })
-			create.Instance.Parent = actions
-			create.Activated:Connect(function()
-				createRequested:Fire()
-			end)
+			if canCreate then
+				local create = Button.new({ text = "Create a room", variant = "primary", icon = "plus" })
+				create.Instance.Parent = actions
+				create.Activated:Connect(function()
+					createRequested:Fire()
+				end)
+			end
 			box.Parent = list
 		elseif shown == 0 then
 			notice("search", "No rooms match", `Nothing matches "{search:getText()}".`, 1).Parent = list
@@ -422,6 +428,7 @@ function BrowserPanels.new(host): Browser
 		end
 		if result.ok then
 			entries = result.rooms
+			currentRoomId = result.currentRoomId or ""
 			loadError = nil
 		elseif entries == nil then
 			loadError = result.message
