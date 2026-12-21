@@ -11,8 +11,8 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
   the last claim a bluff.
   - A raise must be more cards, or the same number of a higher rank (J < Q < K < A).
 - After a call, everyone's cards flip face up on the table, and the loser's top chip
-  slides into the dealer's tray. If the claim was true, the caller
-  loses a life chip. If not, the claimer does. Each new round you get as many cards as you
+  slides across the felt onto the winner's stack. If the claim was true, the caller
+  loses a chip and the other one of the two TAKES it onto their stack (ayds). If not, the claimer loses it to the caller. Each new round you get as many cards as you
   have lives. The last player with lives wins.
 - AI players take the empty table seats. They have no avatar, only a 🤖 badge over their seat.
 - Rewards are fixed: +50 Credits for finishing, +30 more and bonus XP for a win. Solo games
@@ -39,3 +39,7 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
 
 ## Never added
 - Putting chips into the middle as bets (a pot). That is simulated gambling under Roblox rules, even with free chips.
+
+## Scoreboard (TV style)
+- Bottom left: one row per player with headshot (🤖 for AI), cards (only yours face up), name, chip count and a tag (YOUR TURN / THINKING / CLAIMED 5 K / OUT), and the claim to beat under them.
+- The move bar above the seat row only shows on your turn.

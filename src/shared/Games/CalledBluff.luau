@@ -2,14 +2,15 @@
 -- Called Bluff: the rules, as pure functions shared by the server and the tests.
 --
 -- Everyone holds a hidden hand. Players take turns making a claim about ALL hands at
--- the table combined ("at least 4 Crowns"). On your turn you either RAISE (a bigger
+-- the table combined ("at least 4 Kings"). On your turn you either RAISE (a bigger
 -- claim) or CALL BLUFF on the last claim. Then every hand is shown: if the claim was
--- true the caller loses a life chip, otherwise the claimer does. Wild cards count as
--- every rank. Lost life chips go to the dealer (never to another player). Each new
--- round deals as many cards as you have lives left. The last player with lives wins.
+-- true the caller loses a chip, otherwise the claimer does, and the other one of the
+-- two takes it. Jokers are wild. Each new round deals one card per chip (up to
+-- MAX_HAND). The last player with chips wins.
 --
 -- Compliance (docs: casino games policy): no stake, no entry, no pot, no hand
--- rankings; match-only life chips that start equal and only go to the dealer.
+-- rankings, no all-in; match-only chips that start equal for everyone, move one at a
+-- time only through a lost call, and reset when the match ends.
 
 local CalledBluff = {}
 
@@ -23,6 +24,7 @@ CalledBluff.WILD = 0 -- a Joker
 CalledBluff.PER_RANK = 9
 CalledBluff.WILDS = 4 -- 4 ranks x 9 + 4 Jokers = 40 cards
 CalledBluff.LIVES = 5
+CalledBluff.MAX_HAND = 5 -- you hold one card per chip, never more than this
 CalledBluff.MIN_PLAYERS = 3
 CalledBluff.MAX_PLAYERS = 8
 
@@ -50,6 +52,7 @@ export type Reveal = {
 	caller: number,
 	actual: number, -- matching cards incl. Wilds
 	loser: number,
+	taker: number, -- the player who took the loser's chip
 	hands: { { number } },
 	eliminated: boolean,
 }
@@ -96,7 +99,7 @@ function CalledBluff.deal(state: State, rng: Rng)
 	shuffle(deck, rng)
 	for _, player in state.players do
 		player.hand = {}
-		for _ = 1, player.lives do
+		for _ = 1, math.min(player.lives, CalledBluff.MAX_HAND) do
 			table.insert(player.hand, table.remove(deck) :: number)
 		end
 		table.sort(player.hand, function(a, b)
@@ -208,14 +211,17 @@ function CalledBluff.apply(state: State, action: Action, rng: Rng): Reveal?
 	local actual = CalledBluff.countRank(hands, claim.rank)
 	local caller = state.turn
 	local loser = if actual >= claim.count then caller else claim.by
+	local taker = if loser == caller then claim.by else caller
 	local player = state.players[loser]
 	player.lives -= 1
+	state.players[taker].lives += 1
 	local eliminated = player.lives <= 0
 	local reveal: Reveal = {
 		claim = claim,
 		caller = caller,
 		actual = actual,
 		loser = loser,
+		taker = taker,
 		hands = hands,
 		eliminated = eliminated,
 	}

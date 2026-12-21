@@ -61,6 +61,8 @@ return function()
 			H.equal(reveal.actual, 4, "wild counts")
 			H.equal(reveal.loser, 2, "caller wrong")
 			H.equal(s.players[2].lives, 4, "life lost")
+			H.equal(s.players[1].lives, 6, "claimer took the chip")
+			H.equal(#s.players[1].hand, 5, "hand capped at 5")
 			H.equal(#s.players[2].hand, 4, "fewer cards next round")
 			H.equal(s.turn, 2, "loser starts")
 

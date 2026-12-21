@@ -143,6 +143,7 @@ local function act(m: Match, action: CalledBluff.Action): string?
 			caller = reveal.caller,
 			actual = reveal.actual,
 			loser = reveal.loser,
+			taker = reveal.taker,
 			hands = reveal.hands,
 			eliminated = reveal.eliminated,
 			seats = (function()

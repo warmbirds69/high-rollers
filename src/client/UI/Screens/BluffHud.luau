@@ -278,7 +278,6 @@ function BluffHud.render(state)
 		shownHand = ""
 		return
 	end
-	frame.Visible = true
 	local claim = state.claim
 	if state.phase == "over" then
 		local w = state.winner
@@ -325,6 +324,8 @@ function BluffHud.render(state)
 	parts.hand.Visible = state.hand ~= nil and #state.hand > 0
 
 	parts.move.Visible = myTurn
+	-- The board (BluffBoard) shows the table and your cards; this bar is for your move.
+	frame.Visible = myTurn or state.phase == "over"
 	if myTurn then
 		local minimum = CalledBluff.minimumCount(claim, pickRank, state.cardsInPlay)
 		if minimum and pickCount < minimum then

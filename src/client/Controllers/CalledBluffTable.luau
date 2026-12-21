@@ -15,6 +15,7 @@ local Style = require(script.Parent.Parent.UI.Core.Style)
 local Toast = require(script.Parent.Parent.UI.Components.Toast)
 local BluffHud = require(script.Parent.Parent.UI.Screens.BluffHud)
 local PlayingCard = require(script.Parent.Parent.UI.Components.PlayingCard)
+local BluffBoard = require(script.Parent.Parent.UI.Screens.BluffBoard)
 local CalledBluff = require(ReplicatedStorage.Shared.Games.CalledBluff)
 local ChipStacks = require(script.Parent.ChipStacks)
 
@@ -130,6 +131,13 @@ local function lifeBase(area: BasePart): CFrame
 	return area.CFrame * CFrame.new(area.Size.X / 2 + 0.5, area.Size.Y / 2, 0.1)
 end
 
+-- Chip `l` of a seat's stack: columns of 8, side by side.
+local function lifeSlot(base: CFrame, l: number): CFrame
+	local column = math.floor((l - 1) / 8)
+	local level = (l - 1) % 8
+	return base * CFrame.new(column * 0.85, 0.07 + level * 0.14, 0) * CFrame.Angles(0, 0, math.rad(90))
+end
+
 -- Draws one player's spot: cards (face down, or face up with `faces`), life chips,
 -- a robot badge for AI, the claim bubble and the turn glow.
 local function drawSeat(state, index: number, faces: { number }?)
@@ -155,7 +163,7 @@ local function drawSeat(state, index: number, faces: { number }?)
 		local chip = ChipStacks.newPiece(LIFE_VALUE)
 		chip.Name = `Life{l}`
 		chip.CanQuery = false
-		chip.CFrame = base * CFrame.new(0, 0.07 + (l - 1) * 0.14, 0) * CFrame.Angles(0, 0, math.rad(90))
+		chip.CFrame = lifeSlot(base, l)
 		chip.Parent = model
 	end
 	local anchor = tableSeats[p.seat]
@@ -177,11 +185,12 @@ local function drawSeat(state, index: number, faces: { number }?)
 	seats[p.seat] = model
 end
 
--- The loser's top life chip slides across the felt into the dealer's tray.
-local function payDealer(seat: number)
-	local model = seats[seat]
-	local tray = marker("ChipTray")
-	if not (model and tray) then
+-- The loser's top chip lifts and slides across the felt onto the taker's stack.
+local function moveChip(fromSeat: number, toSeat: number)
+	local model = seats[fromSeat]
+	local target = seats[toSeat]
+	local area = marker(`CardArea_{toSeat}`)
+	if not (model and area) then
 		return
 	end
 	local top, topLevel = nil, 0
@@ -194,12 +203,18 @@ local function payDealer(seat: number)
 	if not top then
 		return
 	end
-	top.Name = "Paid"
+	local count = 0
+	if target then
+		for _, child in target:GetChildren() do
+			if string.match(child.Name, "^Life%d+$") then
+				count += 1
+			end
+		end
+	end
+	top.Name = "Moving"
 	top.Parent = folder
-	local landing = tray.CFrame
-		* CFrame.new((math.random() - 0.5) * 3, tray.Size.Y / 2 + 0.07, 0)
-		* CFrame.Angles(0, 0, math.rad(90))
-	local lift = top.CFrame * CFrame.new(0.6, 0, 0)
+	local landing = lifeSlot(lifeBase(area), count + 1)
+	local lift = top.CFrame + Vector3.new(0, 0.8, 0)
 	local up = TweenService:Create(top, TweenInfo.new(0.25, Enum.EasingStyle.Quad), { CFrame = lift })
 	up:Play()
 	up.Completed:Once(function()
@@ -209,8 +224,13 @@ local function payDealer(seat: number)
 			{ CFrame = landing }
 		)
 		slide:Play()
-		task.delay(3, function()
-			top:Destroy()
+		slide.Completed:Once(function()
+			if target and target.Parent then
+				top.Name = `Life{count + 1}`
+				top.Parent = target
+			else
+				top:Destroy()
+			end
 		end)
 	end)
 end
@@ -265,16 +285,17 @@ local function onReveal(data)
 			end
 		end
 	end
-	local loserSeat = lastState.players[data.loser] and lastState.players[data.loser].seat
-	if loserSeat then
-		task.delay(1.4, payDealer, loserSeat)
+	local losing = lastState.players[data.loser]
+	local taking = lastState.players[data.taker]
+	if losing and taking then
+		task.delay(1.4, moveChip, losing.seat, taking.seat)
 	end
 	local claim = data.claim
 	local caller = data.names[data.caller] or "?"
 	local loser = data.names[data.loser] or "?"
 	local truth = if data.actual >= claim.count then "It was TRUE" else "It was a BLUFF"
 	Toast.show(
-		`{caller} called it: {BluffHud.claimText(claim)}. {truth} ({data.actual} on the table). {loser} loses a chip{if data.eliminated
+		`{caller} called it: {BluffHud.claimText(claim)}. {truth} ({data.actual} on the table). {loser} loses a chip to {data.names[data.taker] or "?"}{if data.eliminated
 			then " and is out"
 			else ""}.`,
 		"info",
@@ -298,6 +319,7 @@ function CalledBluffTable.start(roomMap: Model, context, rail)
 			return
 		end
 		BluffHud.render(state)
+		BluffBoard.render(state)
 		if not revealing then
 			drawAll(state)
 		else
