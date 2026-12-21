@@ -61,6 +61,11 @@ function TopBar.new(): TopBar
 		layoutOrder = 1,
 	})
 	menu.Instance.Size = UDim2.fromOffset(PILL_HEIGHT - 4, PILL_HEIGHT - 4)
+	-- Match the visual weight of Roblox's own top bar icons (about 22px).
+	local menuIcon = menu.Instance:FindFirstChildOfClass("ImageLabel")
+	if menuIcon then
+		menuIcon.Size = UDim2.fromOffset(22, 22)
+	end
 	local menuCorner = menu.Instance:FindFirstChildOfClass("UICorner")
 	if menuCorner then
 		menuCorner.CornerRadius = UDim.new(1, 0)
@@ -93,7 +98,7 @@ function TopBar.new(): TopBar
 				Enum.VerticalAlignment.Center
 			),
 			Style.spacer(6, 1, 0),
-			Style.icon("users", 18, Theme.Color.Text, { LayoutOrder = 1 }),
+			Style.icon("users", 20, Theme.Color.Text, { LayoutOrder = 1 }),
 			countLabel,
 			Style.spacer(10, 1, 3),
 		},
