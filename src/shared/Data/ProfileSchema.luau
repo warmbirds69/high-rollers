@@ -17,7 +17,8 @@ ProfileSchema.VERSION = 1
 -- teleporting between the Lounge and a room doesn't count as a new visit.
 ProfileSchema.VISIT_GAP_SECONDS = 30 * 60
 
-export type Settings = { uiScale: number, reducedMotion: boolean }
+-- followSpeakers: the room camera cuts to whoever talks (false = fixed room view).
+export type Settings = { uiScale: number, reducedMotion: boolean, followSpeakers: boolean }
 
 export type Profile = {
 	version: number,
@@ -33,7 +34,7 @@ export type Profile = {
 local UI_SCALES = { 0.9, 1, 1.1, 1.25 }
 
 function ProfileSchema.defaultSettings(): Settings
-	return { uiScale = 1, reducedMotion = false }
+	return { uiScale = 1, reducedMotion = false, followSpeakers = true }
 end
 
 function ProfileSchema.new(now: number): Profile
@@ -75,6 +76,9 @@ local function settings(value: any): Settings
 		end
 		if type(value.reducedMotion) == "boolean" then
 			result.reducedMotion = value.reducedMotion
+		end
+		if type(value.followSpeakers) == "boolean" then
+			result.followSpeakers = value.followSpeakers
 		end
 	end
 	return result

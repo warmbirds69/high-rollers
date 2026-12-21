@@ -359,6 +359,25 @@ function VoiceController.start()
 		end
 	end)
 
+	-- In rooms, tell the server how loud MY mic is while I talk (shared camera).
+	local inRoom = game:GetService("ReplicatedStorage"):FindFirstChild("HR_Room") ~= nil
+	local lastSent, lastSentAt = 0, 0
+	local function report(level: number, now: number)
+		if not inRoom then
+			return
+		end
+		local rounded = math.floor(level * 10 + 0.5) / 10
+		if rounded <= 0 and lastSent <= 0 then
+			return
+		end
+		-- While talking: refresh every 0.4 s; stopping is sent at once.
+		if rounded > 0 and now - lastSentAt < 0.4 then
+			return
+		end
+		lastSent, lastSentAt = rounded, now
+		NetClient.fire("Voice_Speaking", rounded)
+	end
+
 	local elapsed = 0
 	RunService.Heartbeat:Connect(function(dt)
 		elapsed += dt
@@ -395,6 +414,9 @@ function VoiceController.start()
 				setSpeaking(entry, true)
 			elseif now - entry.lastLoud > SILENCE_HOLD then
 				setSpeaking(entry, false)
+			end
+			if entry.player == Players.LocalPlayer then
+				report(if entry.speaking then math.max(level, 0.1) else 0, now)
 			end
 		end
 	end)

@@ -1,0 +1,108 @@
+--!strict
+-- Shared room camera: decides who everyone's camera shows (CameraRules) and publishes
+-- it as the HR_Room attribute CameraFocus (UserId, 0 = room view).
+--
+-- Input:
+--   * Voice_Speaking from each client about ITS OWN mic (level 0..1). Only the
+--     speaker's client can measure their voice reliably; the server ignores reports
+--     from players who are muted (mic or host) or have no voice input.
+--   * Chat messages (fallback when nobody is on voice), seen through the general
+--     channel's delivery callback; nothing is blocked, it always returns true.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextChatService = game:GetService("TextChatService")
+
+local CameraRules = require(ReplicatedStorage.Shared.Room.CameraRules)
+local NetServer = require(ReplicatedStorage.Shared.Net.Server)
+local Log = require(ReplicatedStorage.Shared.Util.Log)
+
+local CameraDirector = {}
+
+local TICK = 0.1
+
+type Report = { level: number, at: number }
+
+local reports: { [number]: Report } = {}
+local state = CameraRules.new()
+local folder: Instance
+
+local function canBeHeard(player: Player): boolean
+	return player:GetAttribute("HR_MicMuted") ~= true
+		and player:GetAttribute("HR_VoiceMuted") ~= true
+		and player:FindFirstChildWhichIsA("AudioDeviceInput") ~= nil
+end
+
+local function speakingNow(now: number): { [number]: number }
+	local speakers: { [number]: number } = {}
+	for userId, report in reports do
+		local player = Players:GetPlayerByUserId(userId)
+		if not player or now - report.at > CameraRules.SPEAK_TIMEOUT or not canBeHeard(player) then
+			reports[userId] = nil
+		elseif report.level > 0 then
+			speakers[userId] = report.level
+		end
+	end
+	return speakers
+end
+
+local function publish()
+	local focus = state.focus or 0
+	if folder:GetAttribute("CameraFocus") ~= focus then
+		folder:SetAttribute("CameraFocus", focus)
+	end
+end
+
+local function watchChat()
+	local channels = TextChatService:WaitForChild("TextChannels", 30)
+	local general = channels and channels:WaitForChild("RBXGeneral", 30)
+	if not (general and general:IsA("TextChannel")) then
+		Log.warn("Camera", "no general chat channel; chat camera fallback is off")
+		return
+	end
+	local seen: { [string]: boolean } = {}
+	general.ShouldDeliverCallback = function(message: TextChatMessage, _recipient: TextSource): boolean
+		-- Called once per recipient: react once per message.
+		local id = message.MessageId
+		local source = message.TextSource
+		if source and id ~= "" and not seen[id] then
+			seen[id] = true
+			task.delay(10, function()
+				seen[id] = nil
+			end)
+			local now = os.clock()
+			state = CameraRules.chat(state, speakingNow(now), source.UserId, now)
+			publish()
+		end
+		return true
+	end
+end
+
+function CameraDirector.init()
+	folder = ReplicatedStorage:WaitForChild("HR_Room")
+	folder:SetAttribute("CameraFocus", 0)
+	NetServer.on("Voice_Speaking", function(player: Player, level: number)
+		if level <= 0 then
+			reports[player.UserId] = nil
+		elseif canBeHeard(player) then
+			reports[player.UserId] = { level = level, at = os.clock() }
+		end
+	end)
+end
+
+function CameraDirector.start()
+	Players.PlayerRemoving:Connect(function(player)
+		reports[player.UserId] = nil
+		state = CameraRules.drop(state, player.UserId)
+		publish()
+	end)
+	task.spawn(watchChat)
+	while true do
+		local now = os.clock()
+		state = CameraRules.step(state, speakingNow(now), now)
+		publish()
+		task.wait(TICK)
+	end
+end
+
+return CameraDirector

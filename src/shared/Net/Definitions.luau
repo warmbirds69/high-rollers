@@ -32,6 +32,7 @@ local Definitions: { [string]: Definition } = {
 			Validate.struct({
 				uiScale = Validate.oneOf(Limits.Settings.UiScaleOptions :: { any }),
 				reducedMotion = Validate.boolean(),
+				followSpeakers = Validate.boolean(),
 			}),
 		},
 		rate = { capacity = 5, refillPerSecond = 1 },
@@ -148,6 +149,15 @@ local Definitions: { [string]: Definition } = {
 		from = "Client",
 		args = { Validate.boolean() },
 		rate = { capacity = 6, refillPerSecond = 2 },
+	},
+
+	-- Room: how loud the player's OWN mic is right now (0 = stopped talking), sent
+	-- by their client a few times a second while they talk. Feeds the shared camera.
+	Voice_Speaking = {
+		kind = "Event",
+		from = "Client",
+		args = { Validate.number({ min = 0, max = 1 }) },
+		rate = { capacity = 10, refillPerSecond = 5 },
 	},
 
 	-- Room host tools. Returns { ok = true } or { ok = false, message }.

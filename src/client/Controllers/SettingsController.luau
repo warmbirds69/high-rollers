@@ -8,7 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 
-export type Settings = { uiScale: number, reducedMotion: boolean }
+export type Settings = { uiScale: number, reducedMotion: boolean, followSpeakers: boolean }
 
 local SettingsController = {}
 
@@ -22,6 +22,7 @@ function SettingsController.current(): Settings
 	return {
 		uiScale = if type(scale) == "number" then scale else 1,
 		reducedMotion = reduced == true,
+		followSpeakers = player:GetAttribute("HR_FollowSpeakers") ~= false,
 	}
 end
 

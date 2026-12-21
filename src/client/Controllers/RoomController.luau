@@ -67,7 +67,7 @@ function RoomController.start()
 
 		local map = workspace:WaitForChild(env.mapName)
 		local marker = map:WaitForChild("Markers"):WaitForChild("RoomCamera") :: BasePart
-		RoomCamera.start(marker)
+		RoomCamera.start(marker, folder)
 		disableControls()
 
 		local tableFolder = map:WaitForChild("TableSeats")

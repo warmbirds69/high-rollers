@@ -20,22 +20,29 @@ export type Settings = ProfileSchema.Settings
 local function apply(player: Player, settings: Settings)
 	player:SetAttribute("HR_UiScale", settings.uiScale)
 	player:SetAttribute("HR_ReducedMotion", settings.reducedMotion)
+	player:SetAttribute("HR_FollowSpeakers", settings.followSpeakers)
 end
 
 function PlayerSettingsService.get(player: Player): Settings
 	local defaults = ProfileSchema.defaultSettings()
 	local scale = player:GetAttribute("HR_UiScale")
 	local reduced = player:GetAttribute("HR_ReducedMotion")
+	local follow = player:GetAttribute("HR_FollowSpeakers")
 	return {
 		uiScale = if type(scale) == "number" then scale else defaults.uiScale,
 		reducedMotion = if type(reduced) == "boolean" then reduced else defaults.reducedMotion,
+		followSpeakers = if type(follow) == "boolean" then follow else defaults.followSpeakers,
 	}
 end
 
 function PlayerSettingsService.init()
 	NetServer.on("Settings_Update", function(player: Player, settings: Settings)
 		-- Shape and values were validated by NetServer against Definitions.
-		local clean = { uiScale = settings.uiScale, reducedMotion = settings.reducedMotion }
+		local clean = {
+			uiScale = settings.uiScale,
+			reducedMotion = settings.reducedMotion,
+			followSpeakers = settings.followSpeakers,
+		}
 		apply(player, clean)
 		NetServer.fire("Settings_Changed", player, PlayerSettingsService.get(player))
 		task.spawn(ProfileService.update, player, function(profile)

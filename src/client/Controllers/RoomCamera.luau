@@ -1,17 +1,12 @@
 --!strict
 -- Room camera. No free camera: either the wide room view (map marker RoomCamera) or
 -- a shot from in front of whoever is talking, like a podcast cut.
---
--- Speaker cuts are made on this client from Roblox voice levels (VoiceController):
---   * the loudest current speaker gets the shot
---   * a shot is held at least MIN_SHOT seconds before cutting to someone else
---   * after RETURN_DELAY seconds of quiet it eases back to the room view
--- Shared, server-coordinated cuts and a "fixed view" preference are milestone 7.
+-- The cut is decided on the server (CameraDirector + CameraRules) so everyone in the
+-- room sees the same shot; this module only frames it and eases between shots.
+-- Settings > "Camera follows speakers" off keeps the fixed room view.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-
-local VoiceController = require(script.Parent.VoiceController)
 
 local RoomCamera = {}
 
@@ -21,8 +16,6 @@ local MAX_FOV = 80
 local SHOT_FOV = 42
 local SHOT_DISTANCE = 6.5 -- studs in front of the speaker's face
 local SHOT_HEIGHT = 0.6 -- camera slightly above eye level
-local MIN_SHOT = 2.5
-local RETURN_DELAY = 2.5
 local EASE = 3.5 -- higher = faster camera moves
 
 local function roomFov(camera: Camera): number
@@ -51,44 +44,18 @@ local function shotFor(userId: number): CFrame?
 	return CFrame.lookAt(eye, face + Vector3.new(0, 0.1, 0))
 end
 
-function RoomCamera.start(marker: BasePart)
-	local focus: number? = nil -- userId on screen, nil = room view
-	local shotStarted = 0
-	local quietSince: number? = nil
+function RoomCamera.start(marker: BasePart, folder: Instance)
 	local current: CFrame? = nil
 	local currentFov = BASE_FOV
 
-	local function loudestSpeaker(): number?
-		local best, bestLevel = nil, 0
-		for _, player in Players:GetPlayers() do
-			if VoiceController.isSpeaking(player.UserId) then
-				local level = VoiceController.level(player.UserId)
-				if level >= bestLevel then
-					best, bestLevel = player.UserId, level
-				end
-			end
+	-- Who to show: the room's shared cut (server CameraDirector), unless this
+	-- player turned "Camera follows speakers" off in Settings.
+	local function sharedFocus(): number?
+		if Players.LocalPlayer:GetAttribute("HR_FollowSpeakers") == false then
+			return nil
 		end
-		return best
-	end
-
-	local function decide(now: number)
-		local speaker = loudestSpeaker()
-		if speaker then
-			quietSince = nil
-			local canCut = now - shotStarted >= MIN_SHOT
-			-- Cut when: nothing on screen, the person on screen went quiet, or two
-			-- people keep talking over each other (alternate, slowly).
-			local focusQuiet = focus ~= nil and not VoiceController.isSpeaking(focus)
-			local overlap = now - shotStarted >= MIN_SHOT * 2
-			if focus == nil or (speaker ~= focus and canCut and (focusQuiet or overlap)) then
-				focus, shotStarted = speaker, now
-			end
-		elseif focus then
-			quietSince = quietSince or now
-			if now - (quietSince :: number) >= RETURN_DELAY and now - shotStarted >= MIN_SHOT then
-				focus, quietSince = nil, nil
-			end
-		end
+		local focus = folder:GetAttribute("CameraFocus")
+		return if type(focus) == "number" and focus ~= 0 then focus else nil
 	end
 
 	RunService:BindToRenderStep("HR_RoomCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
@@ -99,17 +66,15 @@ function RoomCamera.start(marker: BasePart)
 		if camera.CameraType ~= Enum.CameraType.Scriptable then
 			camera.CameraType = Enum.CameraType.Scriptable
 		end
-		decide(os.clock())
 
 		local target: CFrame = marker.CFrame
 		local targetFov = roomFov(camera)
+		local focus = sharedFocus()
 		if focus then
 			local shot = shotFor(focus)
 			if shot then
 				target = shot
 				targetFov = SHOT_FOV
-			else
-				focus = nil
 			end
 		end
 

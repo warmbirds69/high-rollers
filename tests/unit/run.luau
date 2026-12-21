@@ -12,6 +12,7 @@ for _, suite in
 		require("./JoinCode.spec"),
 		require("./Profile.spec"),
 		require("./HostActions.spec"),
+		require("./CameraRules.spec"),
 	}
 do
 	suite()
