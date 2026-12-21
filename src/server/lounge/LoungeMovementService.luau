@@ -4,6 +4,9 @@
 -- file those settings stick. So every Lounge character gets walking set here.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Log = require(ReplicatedStorage.Shared.Util.Log)
 
 local WALK_SPEED = 16
 local JUMP_POWER = 50
@@ -13,6 +16,14 @@ local LoungeMovementService = {}
 local function onCharacter(character: Model)
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	if humanoid and humanoid:IsA("Humanoid") then
+		if humanoid.WalkSpeed < WALK_SPEED or humanoid.PlatformStand or humanoid.Sit then
+			Log.info(
+				"Lounge",
+				`fixing movement for {character.Name}: WalkSpeed {humanoid.WalkSpeed}, PlatformStand {humanoid.PlatformStand}, Sit {humanoid.Sit}`
+			)
+		end
+		humanoid.PlatformStand = false
+		humanoid.Sit = false
 		humanoid.WalkSpeed = WALK_SPEED
 		humanoid.UseJumpPower = true
 		humanoid.JumpPower = JUMP_POWER
@@ -25,6 +36,9 @@ local function onCharacter(character: Model)
 end
 
 local function onPlayer(player: Player)
+	-- A room build may have left keyboard/touch movement switched off in StarterPlayer.
+	player.DevComputerMovementMode = Enum.DevComputerMovementMode.UserChoice
+	player.DevTouchMovementMode = Enum.DevTouchMovementMode.UserChoice
 	player.CharacterAdded:Connect(onCharacter)
 	if player.Character then
 		task.spawn(onCharacter, player.Character)
