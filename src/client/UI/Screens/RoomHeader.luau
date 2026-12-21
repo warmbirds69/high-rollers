@@ -120,8 +120,8 @@ function RoomHeader.new(options: Options)
 		BackgroundColor3 = Theme.Color.Panel,
 		BackgroundTransparency = Theme.Transparency.Panel,
 		AnchorPoint = Vector2.new(0.5, 0),
-		-- Centred in the space left of the chat column.
-		Position = UDim2.new(0.5, -196, 0, Theme.Space.S),
+		-- Centred on the screen, level with the top bar.
+		Position = UDim2.new(0.5, 0, 0, Theme.Space.XS),
 		Size = UDim2.fromOffset(0, 56),
 		AutomaticSize = Enum.AutomaticSize.X,
 		Children = {
