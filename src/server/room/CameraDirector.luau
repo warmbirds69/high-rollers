@@ -60,7 +60,7 @@ local function watchChat()
 	local channels = TextChatService:WaitForChild("TextChannels", 30)
 	local general = channels and channels:WaitForChild("RBXGeneral", 30)
 	if not (general and general:IsA("TextChannel")) then
-		Log.warn("Camera", "no general chat channel; chat camera fallback is off")
+		Log.warn("Camera", "no general chat channel; chat activity is not tracked")
 		return
 	end
 	local seen: { [string]: boolean } = {}
@@ -73,10 +73,9 @@ local function watchChat()
 			task.delay(10, function()
 				seen[id] = nil
 			end)
-			local now = os.clock()
-			lastActive[source.UserId] = now
-			state = CameraRules.chat(state, speakingNow(now), source.UserId, now)
-			publish()
+			-- Chat counts as activity (chip rewards) but never moves the camera:
+			-- only voice does (ayds 2026-12-21).
+			lastActive[source.UserId] = os.clock()
 		end
 		return true
 	end
