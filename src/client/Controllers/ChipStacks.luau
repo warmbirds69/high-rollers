@@ -479,4 +479,7 @@ function ChipStacks.start(roomMap: Instance, roomContext)
 	end)
 end
 
+-- One real-looking chip of `value` (also used for Called Bluff life chips).
+ChipStacks.newPiece = newPiece
+
 return ChipStacks

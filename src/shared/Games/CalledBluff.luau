@@ -5,7 +5,7 @@
 -- the table combined ("at least 4 Crowns"). On your turn you either RAISE (a bigger
 -- claim) or CALL BLUFF on the last claim. Then every hand is shown: if the claim was
 -- true the caller loses a life chip, otherwise the claimer does. Wild cards count as
--- every suit. Lost life chips go to the dealer (never to another player). Each new
+-- every rank. Lost life chips go to the dealer (never to another player). Each new
 -- round deals as many cards as you have lives left. The last player with lives wins.
 --
 -- Compliance (docs: casino games policy): no stake, no entry, no pot, no hand
@@ -13,22 +13,27 @@
 
 local CalledBluff = {}
 
-CalledBluff.SUITS = { "Star", "Moon", "Crown", "Diamond", "Rose" }
-CalledBluff.WILD = 0 -- card value for a Wild
-CalledBluff.PER_SUIT = 7
-CalledBluff.WILDS = 5 -- 5 suits x 7 + 5 Wilds = 40 cards
+-- Real-looking playing cards: Jacks, Queens, Kings and Aces in the four suits, plus
+-- Jokers, which are wild. Claims are about ranks ("at least 5 Kings"); suits are only
+-- for looks. A card is rank + 10 * suit (suit 0-3: spades, hearts, diamonds, clubs);
+-- a Joker is 0.
+CalledBluff.RANKS = { "Jack", "Queen", "King", "Ace" }
+CalledBluff.RANK_LETTERS = { "J", "Q", "K", "A" }
+CalledBluff.WILD = 0 -- a Joker
+CalledBluff.PER_RANK = 9
+CalledBluff.WILDS = 4 -- 4 ranks x 9 + 4 Jokers = 40 cards
 CalledBluff.LIVES = 5
 CalledBluff.MIN_PLAYERS = 3
 CalledBluff.MAX_PLAYERS = 8
 
-export type Claim = { count: number, suit: number, by: number } -- by = player index
+export type Claim = { count: number, rank: number, by: number } -- by = player index
 export type Player = {
 	id: number, -- UserId, or a negative id for an AI player
 	name: string,
 	bot: boolean,
 	seat: number, -- table seat index
 	lives: number,
-	hand: { number }, -- suit index 1-5, or WILD
+	hand: { number }, -- rank index 1-5, or WILD
 }
 export type Phase = "claim" | "over"
 export type State = {
@@ -39,7 +44,7 @@ export type State = {
 	phase: Phase,
 	winner: number?, -- player index
 }
-export type Action = { kind: "raise", count: number, suit: number } | { kind: "call" }
+export type Action = { kind: "raise", count: number, rank: number } | { kind: "call" }
 export type Reveal = {
 	claim: Claim,
 	caller: number,
@@ -52,11 +57,20 @@ export type Reveal = {
 -- Roblox Random, or anything with NextInteger(min, max) (the unit tests use their own).
 type Rng = any
 
+-- The rank of a card (0 for a Joker) and its suit (0-3, for looks only).
+function CalledBluff.rankOf(card: number): number
+	return card % 10
+end
+
+function CalledBluff.suitOf(card: number): number
+	return math.floor(card / 10)
+end
+
 function CalledBluff.newDeck(): { number }
 	local deck = {}
-	for suit = 1, #CalledBluff.SUITS do
-		for _ = 1, CalledBluff.PER_SUIT do
-			table.insert(deck, suit)
+	for rank = 1, #CalledBluff.RANKS do
+		for copy = 1, CalledBluff.PER_RANK do
+			table.insert(deck, rank + 10 * ((copy - 1) % 4))
 		end
 	end
 	for _ = 1, CalledBluff.WILDS do
@@ -85,7 +99,13 @@ function CalledBluff.deal(state: State, rng: Rng)
 		for _ = 1, player.lives do
 			table.insert(player.hand, table.remove(deck) :: number)
 		end
-		table.sort(player.hand)
+		table.sort(player.hand, function(a, b)
+			local ra, rb = CalledBluff.rankOf(a), CalledBluff.rankOf(b)
+			if ra ~= rb then
+				return ra < rb
+			end
+			return a < b
+		end)
 	end
 	state.claim = nil
 	state.round += 1
@@ -110,12 +130,13 @@ function CalledBluff.cardsInPlay(state: State): number
 	return total
 end
 
--- Cards that satisfy a claim of `suit` (the suit itself plus Wilds).
-function CalledBluff.countSuit(hands: { { number } }, suit: number): number
+-- Cards that satisfy a claim of `rank` (the rank itself plus Wilds).
+function CalledBluff.countRank(hands: { { number } }, rank: number): number
 	local total = 0
 	for _, hand in hands do
 		for _, card in hand do
-			if card == suit or card == CalledBluff.WILD then
+			local r = CalledBluff.rankOf(card)
+			if r == rank or r == CalledBluff.WILD then
 				total += 1
 			end
 		end
@@ -123,21 +144,21 @@ function CalledBluff.countSuit(hands: { { number } }, suit: number): number
 	return total
 end
 
--- A raise must be more cards, or the same number of a higher suit. Never more cards
+-- A raise must be more cards, or the same number of a higher rank. Never more cards
 -- than are in play.
-function CalledBluff.isHigher(claim: Claim?, count: number, suit: number, inPlay: number): boolean
-	if count < 1 or count > inPlay or suit < 1 or suit > #CalledBluff.SUITS then
+function CalledBluff.isHigher(claim: Claim?, count: number, rank: number, inPlay: number): boolean
+	if count < 1 or count > inPlay or rank < 1 or rank > #CalledBluff.RANKS then
 		return false
 	end
 	if not claim then
 		return true
 	end
-	return count > claim.count or (count == claim.count and suit > claim.suit)
+	return count > claim.count or (count == claim.count and rank > claim.rank)
 end
 
--- The smallest legal raise on `suit` (nil if none fits).
-function CalledBluff.minimumCount(claim: Claim?, suit: number, inPlay: number): number?
-	local count = if not claim then 1 elseif suit > claim.suit then claim.count else claim.count + 1
+-- The smallest legal raise on `rank` (nil if none fits).
+function CalledBluff.minimumCount(claim: Claim?, rank: number, inPlay: number): number?
+	local count = if not claim then 1 elseif rank > claim.rank then claim.count else claim.count + 1
 	return if count <= inPlay then count else nil
 end
 
@@ -162,7 +183,7 @@ function CalledBluff.check(state: State, action: Action): string?
 		return if state.claim then nil else "There is no claim to call yet."
 	end
 	local raise = action :: any
-	if not CalledBluff.isHigher(state.claim, raise.count, raise.suit, CalledBluff.cardsInPlay(state)) then
+	if not CalledBluff.isHigher(state.claim, raise.count, raise.rank, CalledBluff.cardsInPlay(state)) then
 		return "Your claim has to be higher than the last one."
 	end
 	return nil
@@ -175,7 +196,7 @@ function CalledBluff.apply(state: State, action: Action, rng: Rng): Reveal?
 	assert(CalledBluff.check(state, action) == nil, "illegal action")
 	if action.kind == "raise" then
 		local raise = action :: any
-		state.claim = { count = raise.count, suit = raise.suit, by = state.turn }
+		state.claim = { count = raise.count, rank = raise.rank, by = state.turn }
 		state.turn = nextAlive(state, state.turn)
 		return nil
 	end
@@ -184,7 +205,7 @@ function CalledBluff.apply(state: State, action: Action, rng: Rng): Reveal?
 	for i, player in state.players do
 		hands[i] = table.clone(player.hand)
 	end
-	local actual = CalledBluff.countSuit(hands, claim.suit)
+	local actual = CalledBluff.countRank(hands, claim.rank)
 	local caller = state.turn
 	local loser = if actual >= claim.count then caller else claim.by
 	local player = state.players[loser]
@@ -228,13 +249,13 @@ local STYLE = {
 	sly = { callMargin = 0.9, stretch = 0.5, bluff = 0.45 },
 }
 
--- How many cards of `suit` the AI expects at the table: its own matches plus the
+-- How many cards of `rank` the AI expects at the table: its own matches plus the
 -- average share of the cards it can't see.
-local function expected(state: State, me: number, suit: number): number
-	local mine = CalledBluff.countSuit({ state.players[me].hand }, suit)
+local function expected(state: State, me: number, rank: number): number
+	local mine = CalledBluff.countRank({ state.players[me].hand }, rank)
 	local unseen = CalledBluff.cardsInPlay(state) - #state.players[me].hand
-	local deckSize = #CalledBluff.SUITS * CalledBluff.PER_SUIT + CalledBluff.WILDS
-	local share = (CalledBluff.PER_SUIT + CalledBluff.WILDS) / deckSize
+	local deckSize = #CalledBluff.RANKS * CalledBluff.PER_RANK + CalledBluff.WILDS
+	local share = (CalledBluff.PER_RANK + CalledBluff.WILDS) / deckSize
 	return mine + unseen * share
 end
 
@@ -244,47 +265,47 @@ function CalledBluff.decide(state: State, me: number, style: Style, rng: Rng): A
 	local claim = state.claim
 	local inPlay = CalledBluff.cardsInPlay(state)
 	if claim then
-		local doubt = claim.count - expected(state, me, claim.suit)
+		local doubt = claim.count - expected(state, me, claim.rank)
 		if doubt > s.callMargin then
 			return { kind = "call" }
 		end
 	end
-	-- Raise on the suit it holds most of (sometimes a different one, to bluff).
+	-- Raise on the rank it holds most of (sometimes a different one, to bluff).
 	local best, bestCount = 1, -1
-	for suit = 1, #CalledBluff.SUITS do
-		local mine = CalledBluff.countSuit({ state.players[me].hand }, suit)
+	for rank = 1, #CalledBluff.RANKS do
+		local mine = CalledBluff.countRank({ state.players[me].hand }, rank)
 		if mine > bestCount then
-			best, bestCount = suit, mine
+			best, bestCount = rank, mine
 		end
 	end
 	if rng:NextInteger(1, 100) <= math.floor(s.bluff * 100) then
-		best = rng:NextInteger(1, #CalledBluff.SUITS)
+		best = rng:NextInteger(1, #CalledBluff.RANKS)
 	end
 	local options = {}
-	for suit = 1, #CalledBluff.SUITS do
-		local minimum = CalledBluff.minimumCount(claim, suit, inPlay)
+	for rank = 1, #CalledBluff.RANKS do
+		local minimum = CalledBluff.minimumCount(claim, rank, inPlay)
 		if minimum then
-			local believable = expected(state, me, suit) + s.stretch
-			table.insert(options, { suit = suit, count = minimum, fits = minimum <= believable })
+			local believable = expected(state, me, rank) + s.stretch
+			table.insert(options, { rank = rank, count = minimum, fits = minimum <= believable })
 		end
 	end
 	for _, option in options do
-		if option.suit == best and option.fits then
+		if option.rank == best and option.fits then
 			local extra = if s.stretch >= 1 and rng:NextInteger(1, 3) == 1 then 1 else 0
 			local count = math.min(option.count + extra, inPlay)
-			return { kind = "raise", count = count, suit = option.suit }
+			return { kind = "raise", count = count, rank = option.rank }
 		end
 	end
 	for _, option in options do
 		if option.fits then
-			return { kind = "raise", count = option.count, suit = option.suit }
+			return { kind = "raise", count = option.count, rank = option.rank }
 		end
 	end
 	if claim then
 		return { kind = "call" }
 	end
 	local first = options[1]
-	return { kind = "raise", count = first.count, suit = first.suit }
+	return { kind = "raise", count = first.count, rank = first.rank }
 end
 
 return CalledBluff

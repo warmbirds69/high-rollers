@@ -14,13 +14,15 @@ local Create = require(script.Parent.Parent.UI.Core.Create)
 local Style = require(script.Parent.Parent.UI.Core.Style)
 local Toast = require(script.Parent.Parent.UI.Components.Toast)
 local BluffHud = require(script.Parent.Parent.UI.Screens.BluffHud)
+local PlayingCard = require(script.Parent.Parent.UI.Components.PlayingCard)
+local CalledBluff = require(ReplicatedStorage.Shared.Games.CalledBluff)
+local ChipStacks = require(script.Parent.ChipStacks)
 
 local CalledBluffTable = {}
 
-local CARD = Vector3.new(0.34, 0.03, 0.5)
-local CARD_BACK = Color3.fromRGB(50, 32, 92)
-local CARD_FACE = Color3.fromRGB(245, 240, 230)
-local LIFE = Color3.fromRGB(123, 79, 224)
+local CARD = Vector3.new(0.5, 0.02, 0.7) -- a real card's 5:7
+local CARD_PX = 200 -- SurfaceGui pixels per stud for the card art
+local LIFE_VALUE = 500 -- purple chips for lives
 
 local map: Model
 local tableSeats: { BasePart }
@@ -28,10 +30,10 @@ local folder: Folder
 local seats: { [number]: Model } = {} -- seat index -> drawn model
 local revealing = false
 
-local function cardArea(seat: number): BasePart?
+local function marker(name: string): BasePart?
 	local markers = map:FindFirstChild("Markers")
-	local area = markers and markers:FindFirstChild(`CardArea_{seat}`)
-	return if area and area:IsA("BasePart") then area else nil
+	local found = markers and markers:FindFirstChild(name)
+	return if found and found:IsA("BasePart") then found else nil
 end
 
 local function part(props): Part
@@ -61,7 +63,7 @@ local function badge(
 		Name = name,
 		Adornee = adornee,
 		AlwaysOnTop = true,
-		Size = UDim2.fromOffset(0, 34),
+		Size = UDim2.fromOffset(120, 30),
 		StudsOffsetWorldSpace = Vector3.new(0, offset, 0),
 		MaxDistance = 140,
 		Parent = parent,
@@ -70,11 +72,11 @@ local function badge(
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5),
 				AutomaticSize = Enum.AutomaticSize.X,
-				Size = UDim2.fromOffset(34, 34),
+				Size = UDim2.fromOffset(30, 30),
 				BackgroundColor3 = if gold then Theme.Color.Gold else Theme.Color.Base,
 				BackgroundTransparency = 0.1,
 				Text = text,
-				TextSize = 18,
+				TextSize = 16,
 				TextColor3 = if gold then Theme.Color.TextOnGold else Theme.Color.Text,
 				FontFace = Theme.Font.BodyStrong,
 				Children = {
@@ -95,74 +97,66 @@ local function clear(seat: number)
 	end
 end
 
+-- A card lying on the felt: the art is a SurfaceGui on its top face.
+local function newCard(cf: CFrame, face: number?, parent: Instance): BasePart
+	local card = part({
+		Name = "Card",
+		Size = CARD,
+		CFrame = cf,
+		Color = if face then Color3.fromRGB(250, 247, 240) else Theme.Color.PurpleDeep,
+		Material = Enum.Material.SmoothPlastic,
+		Parent = parent,
+	})
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Top
+	gui.PixelsPerStud = CARD_PX
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.LightInfluence = 0.6
+	gui.Parent = card
+	local holder = Instance.new("Frame")
+	holder.Size = UDim2.fromScale(1, 1)
+	holder.BorderSizePixel = 0
+	holder.Parent = gui
+	if face then
+		PlayingCard.face(holder, face)
+	else
+		PlayingCard.back(holder)
+	end
+	return card
+end
+
+-- Where a seat's life chips stand: beside the card area, on the felt.
+local function lifeBase(area: BasePart): CFrame
+	return area.CFrame * CFrame.new(area.Size.X / 2 + 0.5, area.Size.Y / 2, 0.1)
+end
+
 -- Draws one player's spot: cards (face down, or face up with `faces`), life chips,
--- a robot badge for AI and the claim bubble.
+-- a robot badge for AI, the claim bubble and the turn glow.
 local function drawSeat(state, index: number, faces: { number }?)
 	local p = state.players[index]
-	local area = cardArea(p.seat)
+	local area = marker(`CardArea_{p.seat}`)
 	clear(p.seat)
 	if not area then
 		return
 	end
 	local model = Instance.new("Model")
 	model.Name = `Bluff_{p.seat}`
-	local top = area.CFrame * CFrame.new(0, area.Size.Y / 2 + CARD.Y / 2 + 0.01, 0)
+	local top = area.CFrame * CFrame.new(0, area.Size.Y / 2 + CARD.Y / 2 + 0.005, 0.05)
 	local count = if faces then #faces else p.cards
 	for c = 1, count do
-		local x = (c - (count + 1) / 2) * (CARD.X + 0.06)
+		local offset = c - (count + 1) / 2
 		local cf = top
-			* CFrame.new(x, c * 0.002, 0)
-			* CFrame.Angles(0, math.rad((c - (count + 1) / 2) * 4), 0)
-		local face = faces and faces[c]
-		local card = part({
-			Name = `Card{c}`,
-			Size = CARD,
-			CFrame = cf,
-			Color = if face then CARD_FACE else CARD_BACK,
-			Material = Enum.Material.SmoothPlastic,
-			Parent = model,
-		})
-		if face then
-			local gui = Create("SurfaceGui", {
-				Face = Enum.NormalId.Top,
-				PixelsPerStud = 120,
-				LightInfluence = 0,
-				Parent = card,
-				Children = {
-					Create("TextLabel", {
-						BackgroundTransparency = 1,
-						Size = UDim2.fromScale(1, 1),
-						Text = BluffHud.cardText(face),
-						TextScaled = true,
-						Rotation = 180,
-					}),
-				},
-			})
-			gui.Name = "Face"
-		else
-			part({
-				Name = "Trim",
-				Size = Vector3.new(CARD.X - 0.08, 0.005, CARD.Z - 0.08),
-				CFrame = cf * CFrame.new(0, CARD.Y / 2 + 0.003, 0),
-				Color = Theme.Color.Gold,
-				Material = Enum.Material.Metal,
-				Transparency = 0.55,
-				Parent = model,
-			})
-		end
+			* CFrame.new(offset * 0.3, c * 0.004, math.abs(offset) * 0.03)
+			* CFrame.Angles(0, math.rad(-offset * 7), 0)
+		newCard(cf, faces and faces[c], model).Name = `Card{c}`
 	end
-	-- Life chips at the right of the card area.
-	local base = area.CFrame * CFrame.new(area.Size.X / 2 + 0.3, area.Size.Y / 2, 0.2)
+	local base = lifeBase(area)
 	for l = 1, p.lives do
-		part({
-			Name = `Life{l}`,
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(0.09, 0.42, 0.42),
-			CFrame = base * CFrame.new(0, 0.045 + (l - 1) * 0.095, 0) * CFrame.Angles(0, 0, math.rad(90)),
-			Color = LIFE,
-			Material = Enum.Material.SmoothPlastic,
-			Parent = model,
-		})
+		local chip = ChipStacks.newPiece(LIFE_VALUE)
+		chip.Name = `Life{l}`
+		chip.CanQuery = false
+		chip.CFrame = base * CFrame.new(0, 0.07 + (l - 1) * 0.14, 0) * CFrame.Angles(0, 0, math.rad(90))
+		chip.Parent = model
 	end
 	local anchor = tableSeats[p.seat]
 	if p.bot and anchor then
@@ -170,7 +164,7 @@ local function drawSeat(state, index: number, faces: { number }?)
 	end
 	local claim = state.claim
 	if claim and claim.by == index and not faces then
-		badge(model, area, BluffHud.claimText(claim), 2.4, "Claim", true)
+		badge(model, area, `{claim.count} × {CalledBluff.RANK_LETTERS[claim.rank]}`, 1.6, "Claim", true)
 	end
 	if state.turn == index and state.phase == "claim" and not revealing then
 		local glow = Instance.new("Highlight")
@@ -180,6 +174,45 @@ local function drawSeat(state, index: number, faces: { number }?)
 		glow.Parent = model
 	end
 	model.Parent = folder
+	seats[p.seat] = model
+end
+
+-- The loser's top life chip slides across the felt into the dealer's tray.
+local function payDealer(seat: number)
+	local model = seats[seat]
+	local tray = marker("ChipTray")
+	if not (model and tray) then
+		return
+	end
+	local top, topLevel = nil, 0
+	for _, child in model:GetChildren() do
+		local level = tonumber(string.match(child.Name, "^Life(%d+)$"))
+		if level and level > topLevel then
+			top, topLevel = child, level
+		end
+	end
+	if not top then
+		return
+	end
+	top.Name = "Paid"
+	top.Parent = folder
+	local landing = tray.CFrame
+		* CFrame.new((math.random() - 0.5) * 3, tray.Size.Y / 2 + 0.07, 0)
+		* CFrame.Angles(0, 0, math.rad(90))
+	local lift = top.CFrame * CFrame.new(0.6, 0, 0)
+	local up = TweenService:Create(top, TweenInfo.new(0.25, Enum.EasingStyle.Quad), { CFrame = lift })
+	up:Play()
+	up.Completed:Once(function()
+		local slide = TweenService:Create(
+			top,
+			TweenInfo.new(0.9, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+			{ CFrame = landing }
+		)
+		slide:Play()
+		task.delay(3, function()
+			top:Destroy()
+		end)
+	end)
 end
 
 local lastState = nil
@@ -206,20 +239,35 @@ local function onReveal(data)
 		local player = lastState.players[i]
 		if player then
 			drawSeat(lastState, i, hand)
-			-- Flip-in: cards rise and settle.
+			-- Cards flip face up one after another.
 			local model = seats[player.seat]
 			if model then
+				local n = 0
 				for _, card in model:GetChildren() do
 					if card:IsA("BasePart") and string.sub(card.Name, 1, 4) == "Card" then
+						n += 1
 						local goal = card.CFrame
-						card.CFrame = goal * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, math.rad(180))
-						TweenService
-							:Create(card, TweenInfo.new(0.45, Enum.EasingStyle.Back), { CFrame = goal })
-							:Play()
+						card.CFrame = goal * CFrame.new(0, 0.5, 0) * CFrame.Angles(0, 0, math.rad(180))
+						TweenService:Create(
+							card,
+							TweenInfo.new(
+								0.4,
+								Enum.EasingStyle.Back,
+								Enum.EasingDirection.Out,
+								0,
+								false,
+								n * 0.06
+							),
+							{ CFrame = goal }
+						):Play()
 					end
 				end
 			end
 		end
+	end
+	local loserSeat = lastState.players[data.loser] and lastState.players[data.loser].seat
+	if loserSeat then
+		task.delay(1.4, payDealer, loserSeat)
 	end
 	local claim = data.claim
 	local caller = data.names[data.caller] or "?"

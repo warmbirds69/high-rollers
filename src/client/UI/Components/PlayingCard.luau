@@ -1,0 +1,149 @@
+--!nonstrict
+-- A real-looking playing card drawn in UI (the hand, and the 3D cards' SurfaceGuis).
+-- Called Bluff cards: rank + 10 * suit (suits ♠ ♥ ♦ ♣), 0 = Joker (wild).
+--   face: white card, corner index (rank over suit) top-left and bottom-right,
+--         a big suit pip in the middle; hearts and diamonds red, spades and clubs black
+--   Joker: purple and gold, "JOKER" and a star
+--   back: deep purple with a gold frame and the HIGH ROLLERS crown
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Theme = require(ReplicatedStorage.Shared.Theme)
+local CalledBluff = require(ReplicatedStorage.Shared.Games.CalledBluff)
+local Create = require(script.Parent.Parent.Core.Create)
+
+local PlayingCard = {}
+
+local SUITS = { "♠", "♥", "♦", "♣" }
+local RED = Color3.fromRGB(196, 30, 46)
+local BLACK = Color3.fromRGB(22, 20, 26)
+local PAPER = Color3.fromRGB(250, 247, 240)
+local SERIF = Font.fromName("Merriweather", Enum.FontWeight.Bold)
+
+local function label(props)
+	return Create("TextLabel", {
+		BackgroundTransparency = 1,
+		TextScaled = true,
+		FontFace = SERIF,
+		Children = props.Children,
+		Name = props.Name,
+		Text = props.Text,
+		TextColor3 = props.TextColor3,
+		AnchorPoint = props.AnchorPoint,
+		Position = props.Position,
+		Size = props.Size,
+		Rotation = props.Rotation or 0,
+		ZIndex = props.ZIndex or 2,
+	})
+end
+
+-- Fills `holder` (any size, card aspect 5:7 looks best) with the card's face.
+function PlayingCard.face(holder: GuiObject, card: number)
+	local rank = CalledBluff.rankOf(card)
+	holder.BackgroundColor3 = PAPER
+	holder.BackgroundTransparency = 0
+	Create("UICorner", { CornerRadius = UDim.new(0.1, 0), Parent = holder })
+	Create("UIStroke", { Color = Color3.fromRGB(200, 192, 176), Thickness = 1, Parent = holder })
+	if rank == CalledBluff.WILD then
+		holder.BackgroundColor3 = Theme.Color.PurpleDeep
+		label({
+			Text = "★",
+			TextColor3 = Theme.Color.Gold,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.42),
+			Size = UDim2.fromScale(0.7, 0.45),
+		}).Parent =
+			holder
+		label({
+			Text = "JOKER",
+			TextColor3 = Theme.Color.GoldSoft,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.8),
+			Size = UDim2.fromScale(0.82, 0.16),
+		}).Parent =
+			holder
+		Create("UIStroke", { Color = Theme.Color.Gold, Thickness = 2, Parent = holder })
+		return
+	end
+	local suit = CalledBluff.suitOf(card) + 1
+	local color = if suit == 2 or suit == 3 then RED else BLACK
+	local letter = CalledBluff.RANK_LETTERS[rank]
+	local function index(corner: boolean)
+		local frame = Create("Frame", {
+			BackgroundTransparency = 1,
+			AnchorPoint = if corner then Vector2.new(1, 1) else Vector2.zero,
+			Position = if corner then UDim2.fromScale(0.95, 0.96) else UDim2.fromScale(0.05, 0.04),
+			Size = UDim2.fromScale(0.3, 0.36),
+			Rotation = if corner then 180 else 0,
+			Parent = holder,
+		})
+		label({ Text = letter, TextColor3 = color, Size = UDim2.fromScale(1, 0.58) }).Parent = frame
+		label({
+			Text = SUITS[suit],
+			TextColor3 = color,
+			Position = UDim2.fromScale(0, 0.56),
+			Size = UDim2.fromScale(1, 0.44),
+		}).Parent =
+			frame
+	end
+	index(false)
+	index(true)
+	label({
+		Text = SUITS[suit],
+		TextColor3 = color,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.44),
+		Size = UDim2.fromScale(0.56, 0.42),
+	}).Parent =
+		holder
+	-- The rank letter, large under the pip, like a court card.
+	label({
+		Text = letter,
+		TextColor3 = color,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.7),
+		Size = UDim2.fromScale(0.4, 0.2),
+	}).Parent =
+		holder
+end
+
+function PlayingCard.back(holder: GuiObject)
+	holder.BackgroundColor3 = Theme.Color.PurpleDeep
+	holder.BackgroundTransparency = 0
+	Create("UICorner", { CornerRadius = UDim.new(0.1, 0), Parent = holder })
+	Create("UIStroke", { Color = Theme.Color.Gold, Thickness = 2, Parent = holder })
+	local inner = Create("Frame", {
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.78, 0.84),
+		Parent = holder,
+	})
+	Create("UICorner", { CornerRadius = UDim.new(0.08, 0), Parent = inner })
+	Create("UIStroke", { Color = Theme.Color.Gold, Thickness = 1, Transparency = 0.4, Parent = inner })
+	label({
+		Text = "♛",
+		TextColor3 = Theme.Color.Gold,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.6, 0.4),
+	}).Parent =
+		inner
+end
+
+-- A card-sized Frame for UI lists.
+function PlayingCard.new(card: number?, width: number, order: number?): Frame
+	local frame = Create("Frame", {
+		Name = "Card",
+		Size = UDim2.fromOffset(width, math.floor(width * 1.4)),
+		LayoutOrder = order or 0,
+	})
+	if card then
+		PlayingCard.face(frame, card)
+	else
+		PlayingCard.back(frame)
+	end
+	return frame
+end
+
+return PlayingCard

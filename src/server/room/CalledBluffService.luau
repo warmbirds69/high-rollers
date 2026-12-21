@@ -69,7 +69,7 @@ local function view(m: Match, forIndex: number?): { [string]: any }
 		round = s.round,
 		turn = s.turn,
 		players = list,
-		claim = if claim then { count = claim.count, suit = claim.suit, by = claim.by } else nil,
+		claim = if claim then { count = claim.count, rank = claim.rank, by = claim.by } else nil,
 		cardsInPlay = CalledBluff.cardsInPlay(s),
 		deadline = m.deadline,
 		revealing = m.revealing,
@@ -139,7 +139,7 @@ local function act(m: Match, action: CalledBluff.Action): string?
 		m.revealing = true
 		m.lastReveal = reveal
 		NetServer.fireAll("Bluff_Reveal", {
-			claim = { count = reveal.claim.count, suit = reveal.claim.suit, by = reveal.claim.by },
+			claim = { count = reveal.claim.count, rank = reveal.claim.rank, by = reveal.claim.by },
 			caller = reveal.caller,
 			actual = reveal.actual,
 			loser = reveal.loser,
@@ -293,7 +293,7 @@ local function start(player: Player): Result
 	return { ok = true }
 end
 
-local function onAct(player: Player, request: { kind: string, count: number?, suit: number? }): Result
+local function onAct(player: Player, request: { kind: string, count: number?, rank: number? }): Result
 	local m = match
 	if not m then
 		return { ok = false, message = "No match is running." }
@@ -310,7 +310,7 @@ local function onAct(player: Player, request: { kind: string, count: number?, su
 		action = { kind = "call" }
 	else
 		action =
-			{ kind = "raise", count = math.floor(request.count or 0), suit = math.floor(request.suit or 0) }
+			{ kind = "raise", count = math.floor(request.count or 0), rank = math.floor(request.rank or 0) }
 	end
 	local problem = act(m, action)
 	if problem then

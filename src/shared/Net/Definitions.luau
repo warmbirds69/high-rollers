@@ -143,7 +143,7 @@ local Definitions: { [string]: Definition } = {
 			Validate.struct({
 				kind = Validate.oneOf({ "raise", "call" }),
 				count = Validate.optional(Validate.number({ min = 1, max = 64, integer = true })),
-				suit = Validate.optional(Validate.number({ min = 1, max = 5, integer = true })),
+				rank = Validate.optional(Validate.number({ min = 1, max = 4, integer = true })),
 			}),
 		},
 		rate = { capacity = 6, refillPerSecond = 2 },

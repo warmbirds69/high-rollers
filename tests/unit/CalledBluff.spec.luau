@@ -21,7 +21,7 @@ end
 
 return function()
 	H.suite("CalledBluff", function()
-		H.test("deck has 40 cards with 5 Wilds", function()
+		H.test("deck has 40 cards with 4 Jokers", function()
 			local deck = B.newDeck()
 			H.equal(#deck, 40, "size")
 			local wilds = 0
@@ -30,7 +30,7 @@ return function()
 					wilds += 1
 				end
 			end
-			H.equal(wilds, 5, "wilds")
+			H.equal(wilds, 4, "jokers")
 		end)
 
 		H.test("new match deals 5 cards and 5 lives each", function()
@@ -40,21 +40,22 @@ return function()
 		end)
 
 		H.test("raises must go higher", function()
-			local claim = { count = 3, suit = 2, by = 1 }
-			H.equal(B.isHigher(claim, 3, 3, 20), true, "same count higher suit")
-			H.equal(B.isHigher(claim, 3, 1, 20), false, "same count lower suit")
+			local claim = { count = 3, rank = 2, by = 1 }
+			H.equal(B.isHigher(claim, 3, 3, 20), true, "same count higher rank")
+			H.equal(B.isHigher(claim, 3, 1, 20), false, "same count lower rank")
+			H.equal(B.isHigher(claim, 3, 5, 20), false, "no rank 5")
 			H.equal(B.isHigher(claim, 4, 1, 20), true, "more cards")
 			H.equal(B.isHigher(claim, 21, 1, 20), false, "more than in play")
-			H.equal(B.minimumCount(claim, 1, 20), 4, "min on lower suit")
-			H.equal(B.minimumCount(claim, 5, 20), 3, "min on higher suit")
+			H.equal(B.minimumCount(claim, 1, 20), 4, "min on lower rank")
+			H.equal(B.minimumCount(claim, 4, 20), 3, "min on higher rank")
 		end)
 
 		H.test("a true claim costs the caller a life; a false one the claimer", function()
 			local s = B.newMatch(players(3), 1, rng(2))
-			s.players[1].hand = { 1, 1, B.WILD }
-			s.players[2].hand = { 1, 2 }
+			s.players[1].hand = { 1, 11, B.WILD }
+			s.players[2].hand = { 21, 2 }
 			s.players[3].hand = { 3 }
-			B.apply(s, { kind = "raise", count = 4, suit = 1 }, rng(3))
+			B.apply(s, { kind = "raise", count = 4, rank = 1 }, rng(3))
 			local reveal = B.apply(s, { kind = "call" }, rng(3))
 			assert(reveal)
 			H.equal(reveal.actual, 4, "wild counts")
@@ -63,7 +64,7 @@ return function()
 			H.equal(#s.players[2].hand, 4, "fewer cards next round")
 			H.equal(s.turn, 2, "loser starts")
 
-			B.apply(s, { kind = "raise", count = B.cardsInPlay(s), suit = 5 }, rng(4))
+			B.apply(s, { kind = "raise", count = B.cardsInPlay(s), rank = 4 }, rng(4))
 			local r2 = B.apply(s, { kind = "call" }, rng(4))
 			assert(r2)
 			H.equal(r2.loser, 2, "bluff caught")
