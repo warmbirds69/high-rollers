@@ -19,10 +19,13 @@ ChipRules.HOST_BONUS = 20
 ChipRules.HOST_CAP = 120 -- most host chips per hour
 ChipRules.WINDOW = 3600
 
--- Chip towers: one chip piece per CHIPS_PER_PIECE chips, TOWER_HEIGHT pieces a tower.
-ChipRules.CHIPS_PER_PIECE = 10
-ChipRules.TOWER_HEIGHT = 40
-ChipRules.MAX_TOWERS = 8
+-- Chip towers count like real chips: the balance is paid out in denominations (largest
+-- first), each denomination in its own towers of up to TOWER_HEIGHT chips. Spending
+-- takes real chips away (and breaks bigger chips into change), so the stack always
+-- adds up to the balance. Very large balances stop growing at MAX_PIECES chips.
+ChipRules.DENOMINATIONS = table.freeze({ 1000, 500, 100, 25, 5, 1 })
+ChipRules.TOWER_HEIGHT = 20
+ChipRules.MAX_PIECES = 300
 
 export type Earner = { windowStart: number, earned: number, hostEarned: number }
 
@@ -55,19 +58,22 @@ function ChipRules.tickReward(atTable: boolean, wasActive: boolean): number
 		+ (if wasActive then ChipRules.ACTIVE_BONUS else 0)
 end
 
--- Tower heights (in chip pieces) for a balance, left to right. Any balance above zero
--- shows at least one chip; the display stops growing at MAX_TOWERS full towers.
-function ChipRules.towers(balance: number): { number }
-	if balance <= 0 then
-		return {}
-	end
-	local pieces = math.max(1, math.floor(balance / ChipRules.CHIPS_PER_PIECE))
-	pieces = math.min(pieces, ChipRules.TOWER_HEIGHT * ChipRules.MAX_TOWERS)
-	local result = {}
-	while pieces > 0 do
-		local height = math.min(pieces, ChipRules.TOWER_HEIGHT)
-		table.insert(result, height)
-		pieces -= height
+export type Tower = { value: number, count: number }
+
+-- The towers for a balance, largest chips first: { {value = 1000, count = 20}, ... }.
+function ChipRules.towers(balance: number): { Tower }
+	local result: { Tower } = {}
+	local left = math.max(0, math.floor(balance))
+	local pieces = 0
+	for _, value in ChipRules.DENOMINATIONS do
+		local count = math.min(left // value, ChipRules.MAX_PIECES - pieces)
+		left -= count * value
+		pieces += count
+		while count > 0 do
+			local height = math.min(count, ChipRules.TOWER_HEIGHT)
+			table.insert(result, { value = value, count = height })
+			count -= height
+		end
 	end
 	return result
 end

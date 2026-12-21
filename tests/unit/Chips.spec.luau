@@ -29,14 +29,30 @@ return function()
 			H.equal(ChipRules.tickReward(true, true), 20, "table, active")
 		end)
 
-		H.test("towers: one piece per 10 chips, 40 a tower, capped", function()
+		H.test("towers: real denominations that add up to the balance", function()
 			H.equal(#ChipRules.towers(0), 0, "none")
-			H.equal(ChipRules.towers(5)[1], 1, "a few chips still show")
-			local t = ChipRules.towers(1000)
-			H.equal(#t, 3, "100 pieces = 3 towers")
-			H.equal(t[1], 40, "full")
-			H.equal(t[3], 20, "rest")
-			H.equal(#ChipRules.towers(10 ^ 7), ChipRules.MAX_TOWERS, "cap")
+			local function total(towers)
+				local sum, pieces = 0, 0
+				for _, t in towers do
+					sum += t.value * t.count
+					pieces += t.count
+				end
+				return sum, pieces
+			end
+			for _, balance in { 1, 7, 100, 337, 1640, 25000, 99999 } do
+				H.equal((total(ChipRules.towers(balance))), balance, `adds up to {balance}`)
+			end
+			local t = ChipRules.towers(1640)
+			H.equal(t[1].value, 1000, "largest first")
+			H.equal(t[2].value, 500, "then 500")
+			H.equal(t[3].value, 100, "one 100")
+			H.equal(t[4].value, 25, "then 25s")
+			H.equal(t[4].count, 1, "one 25")
+			local big = ChipRules.towers(45000)
+			H.equal(#big, 3, "45 chips of 1,000 = 20 + 20 + 5")
+			H.equal(big[3].count, 5, "rest")
+			local _, pieces = total(ChipRules.towers(10 ^ 7))
+			H.equal(pieces, ChipRules.MAX_PIECES, "capped")
 		end)
 
 		H.test("format adds commas", function()

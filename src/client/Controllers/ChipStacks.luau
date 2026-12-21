@@ -3,9 +3,12 @@
 -- from each player's HR_Chips attribute, so they cost the server nothing).
 --   * At the table: on the felt in front of the seat (Markers/CardArea_<n>).
 --   * In the audience: on the floor beside the chair.
--- One chip piece per ChipRules.CHIPS_PER_PIECE chips, towers of TOWER_HEIGHT pieces
--- side by side. New chips drop onto the top, spent chips slide off, tall towers wobble,
--- and when a tower is full the next chip tips over into a new tower beside it.
+-- The stack counts like real chips (ChipRules.towers): the balance in 1,000 / 500 / 100 /
+-- 25 / 5 / 1 chips, largest first, each value in its own towers. Spending takes those
+-- chips off (big chips are broken into change), so the stack always matches the balance.
+-- New chips drop on, spent chips slide off, and tall towers sway.
+-- Each chip is a coloured body with a lighter face inlay and six edge spots, like a
+-- casino chip; the spots are welded to the body so the chip moves as one piece.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,27 +20,54 @@ local Seating = require(ReplicatedStorage.Shared.Room.Seating)
 
 local ChipStacks = {}
 
-local PIECE_H = 0.13
+local PIECE_H = 0.14
 local PIECE_D = 0.8
-local TOWER_GAP = 0.9
-local WOBBLE_FROM = 28 -- pieces; taller towers sway
-local MAX_DROPS = 12 -- animate at most this many new pieces at once
+local TOWER_GAP = 0.92
+local COLUMNS = 4
+local WOBBLE_FROM = 14 -- chips; taller towers sway
+local MAX_DROPS = 10 -- animate at most this many new chips at once
 
--- Colour bands up the tower: white, gold, purple, black (10 pieces each).
-local BANDS = {
-	Color3.fromRGB(236, 232, 224),
-	Color3.fromRGB(212, 175, 55),
-	Color3.fromRGB(123, 79, 224),
-	Color3.fromRGB(24, 22, 28),
+-- Chip colours by value: body, face inlay, edge spots.
+local STYLE: { [number]: { body: Color3, face: Color3, spot: Color3 } } = {
+	[1000] = {
+		body = Color3.fromRGB(212, 175, 55),
+		face = Color3.fromRGB(241, 216, 140),
+		spot = Color3.fromRGB(24, 22, 28),
+	},
+	[500] = {
+		body = Color3.fromRGB(110, 66, 210),
+		face = Color3.fromRGB(176, 140, 255),
+		spot = Color3.fromRGB(245, 242, 236),
+	},
+	[100] = {
+		body = Color3.fromRGB(26, 24, 30),
+		face = Color3.fromRGB(60, 56, 66),
+		spot = Color3.fromRGB(212, 175, 55),
+	},
+	[25] = {
+		body = Color3.fromRGB(28, 122, 78),
+		face = Color3.fromRGB(96, 178, 132),
+		spot = Color3.fromRGB(245, 242, 236),
+	},
+	[5] = {
+		body = Color3.fromRGB(176, 30, 44),
+		face = Color3.fromRGB(226, 96, 104),
+		spot = Color3.fromRGB(245, 242, 236),
+	},
+	[1] = {
+		body = Color3.fromRGB(236, 232, 224),
+		face = Color3.fromRGB(255, 255, 255),
+		spot = Color3.fromRGB(123, 79, 224),
+	},
 }
-local EDGE = Color3.fromRGB(241, 210, 122)
+
+type Tower = { value: number, pieces: { BasePart } }
 
 type Stack = {
 	userId: number,
 	base: CFrame?, -- where the first tower stands (nil = not placed)
 	folder: Folder,
-	towers: { { BasePart } },
-	shown: number, -- pieces drawn
+	towers: { Tower },
 	leaning: { [number]: boolean }, -- towers currently swaying
 }
 
@@ -46,33 +76,62 @@ local root: Folder
 local map: Instance
 local context = nil
 
-local function bandColor(level: number): Color3
-	return BANDS[math.clamp(math.floor((level - 1) / 10) + 1, 1, #BANDS)]
+local function detail(body: BasePart, size: Vector3, offset: CFrame, color: Color3, shape: Enum.PartType?)
+	local p = Instance.new("Part")
+	p.Size = size
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	if shape then
+		p.Shape = shape
+	end
+	p.Anchored = false
+	p.Massless = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.CFrame = body.CFrame * offset
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = body
+	weld.Part1 = p
+	weld.Parent = p
+	p.Parent = body
 end
 
-local function newPiece(level: number): BasePart
-	local piece = Instance.new("Part")
-	piece.Name = "Chip"
-	piece.Shape = Enum.PartType.Cylinder
-	piece.Size = Vector3.new(PIECE_H, PIECE_D, PIECE_D)
-	piece.Color = bandColor(level)
-	piece.Material = Enum.Material.SmoothPlastic
-	piece.Anchored = true
-	piece.CanCollide = false
-	piece.CanQuery = false
-	piece.CanTouch = false
-	piece.CastShadow = false
-	-- A thin gold rim on every fifth chip so the tower reads as a stack.
-	if level % 5 == 0 then
-		local rim = Instance.new("SelectionBox")
-		rim.Adornee = piece
-		rim.LineThickness = 0.01
-		rim.Color3 = EDGE
-		rim.SurfaceTransparency = 1
-		rim.Transparency = 0.4
-		rim.Parent = piece
+-- One chip. Its CFrame is the chip's centre with the cylinder axis (X) pointing up.
+local function newPiece(value: number): BasePart
+	local style = STYLE[value] or STYLE[1]
+	local body = Instance.new("Part")
+	body.Name = `Chip_{value}`
+	body.Shape = Enum.PartType.Cylinder
+	body.Size = Vector3.new(PIECE_H, PIECE_D, PIECE_D)
+	body.Color = style.body
+	body.Material = Enum.Material.SmoothPlastic
+	body.Anchored = true
+	body.CanCollide = false
+	body.CanQuery = false
+	body.CanTouch = false
+	body.CastShadow = false
+	-- Face inlay: a lighter disc that shows on the top chip of each tower.
+	detail(
+		body,
+		Vector3.new(PIECE_H + 0.006, PIECE_D * 0.62, PIECE_D * 0.62),
+		CFrame.identity,
+		style.face,
+		Enum.PartType.Cylinder
+	)
+	-- Six edge spots around the rim.
+	for i = 0, 5 do
+		local angle = i * math.pi / 3
+		local r = PIECE_D / 2 - 0.02
+		detail(
+			body,
+			Vector3.new(PIECE_H + 0.004, 0.08, 0.16),
+			CFrame.Angles(angle, 0, 0) * CFrame.new(0, r, 0),
+			style.spot
+		)
 	end
-	return piece
+	return body
 end
 
 -- Where a user's towers stand: CFrame on the surface, X along the row of towers.
@@ -102,21 +161,37 @@ local function baseFor(userId: number): CFrame?
 	return chair.CFrame * CFrame.new(2.1, -1.75, -0.4)
 end
 
--- The piece's resting CFrame: tower t (1-based), level l (1-based). Towers stand in a
--- grid three wide, rows running away from the base (towards the table centre / back).
+-- The chip's resting CFrame: tower t (1-based), level l (1-based). Towers stand in a
+-- grid COLUMNS wide, rows running away from the base (towards the table centre / back).
 local function slot(base: CFrame, tower: number, level: number): CFrame
-	local col = (tower - 1) % 3
-	local row = math.floor((tower - 1) / 3)
+	local col = (tower - 1) % COLUMNS
+	local row = math.floor((tower - 1) / COLUMNS)
 	return base
-		* CFrame.new((col - 1) * TOWER_GAP, PIECE_H * (level - 0.5), -row * TOWER_GAP)
+		* CFrame.new((col - (COLUMNS - 1) / 2) * TOWER_GAP, PIECE_H * (level - 0.5), -row * TOWER_GAP)
 		* CFrame.Angles(0, 0, math.rad(90))
+		* CFrame.Angles((tower * 0.7 + level * 1.3) % 6.28, 0, 0) -- chips never line up perfectly
 end
 
 local function clearStack(stack: Stack)
 	stack.folder:ClearAllChildren()
 	table.clear(stack.towers)
 	table.clear(stack.leaning)
-	stack.shown = 0
+end
+
+local function slideOff(piece: BasePart, animate: boolean)
+	if not animate then
+		piece:Destroy()
+		return
+	end
+	local tween = TweenService:Create(
+		piece,
+		TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ CFrame = piece.CFrame + Vector3.new(0, 1.2, 0) }
+	)
+	tween.Completed:Connect(function()
+		piece:Destroy()
+	end)
+	tween:Play()
 end
 
 local function render(stack: Stack, animate: boolean)
@@ -135,75 +210,66 @@ local function render(stack: Stack, animate: boolean)
 		stack.base = base
 		animate = false
 	end
+	local at = stack.base :: CFrame
 
-	local heights = ChipRules.towers(balance)
-	local target = 0
-	for _, h in heights do
-		target += h
-	end
-
-	-- Remove pieces from the top down (spent chips slide off and fade).
-	while stack.shown > target do
-		local tower = stack.towers[#stack.towers]
-		local piece = table.remove(tower)
-		if #tower == 0 then
-			table.remove(stack.towers)
-		end
-		stack.shown -= 1
-		if piece then
-			if animate then
-				local away = piece.CFrame * CFrame.new(0, 0, 1.6)
-				local tween = TweenService:Create(
-					piece,
-					TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-					{ CFrame = away, Transparency = 1 }
-				)
-				tween.Completed:Connect(function()
-					piece:Destroy()
-				end)
-				tween:Play()
-			else
-				piece:Destroy()
-			end
-		end
-	end
-
-	-- Add pieces on top (new chips drop in; a new tower starts with a tip-over).
+	local wanted = ChipRules.towers(balance)
 	local drops = 0
-	while stack.shown < target do
-		local towerIndex = math.floor(stack.shown / ChipRules.TOWER_HEIGHT) + 1
-		local tower = stack.towers[towerIndex]
-		if not tower then
-			tower = {}
-			stack.towers[towerIndex] = tower
-		end
-		local level = #tower + 1
-		local piece = newPiece(level)
-		local rest = slot(stack.base :: CFrame, towerIndex, level)
-		local useTween = animate and drops < MAX_DROPS and (target - stack.shown) <= MAX_DROPS * 4
-		if useTween then
-			drops += 1
-			local from
-			if level == 1 and towerIndex > 1 then
-				-- Tips over from the top of the full tower beside it.
-				from = slot(stack.base :: CFrame, towerIndex - 1, ChipRules.TOWER_HEIGHT + 1)
-					* CFrame.Angles(math.rad(80), 0, 0)
-			else
-				from = rest + Vector3.new(0, 2.5, 0)
+	for t = 1, math.max(#wanted, #stack.towers) do
+		local want = wanted[t]
+		local have = stack.towers[t]
+		-- A different value in this place: the old chips go, the new ones come in.
+		if have and (not want or want.value ~= have.value) then
+			for _, piece in have.pieces do
+				slideOff(piece, animate)
 			end
-			piece.CFrame = from
-			piece.Parent = stack.folder
-			TweenService:Create(
-				piece,
-				TweenInfo.new(0.32 + drops * 0.04, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out),
-				{ CFrame = rest }
-			):Play()
-		else
-			piece.CFrame = rest
-			piece.Parent = stack.folder
+			stack.towers[t] = nil
+			stack.leaning[t] = nil
+			have = nil
 		end
-		table.insert(tower, piece)
-		stack.shown += 1
+		if want then
+			if not have then
+				have = { value = want.value, pieces = {} }
+				stack.towers[t] = have
+			end
+			-- Spent: chips come off the top.
+			while #have.pieces > want.count do
+				slideOff(table.remove(have.pieces) :: BasePart, animate)
+			end
+			-- Earned: chips drop on.
+			while #have.pieces < want.count do
+				local level = #have.pieces + 1
+				local piece = newPiece(want.value)
+				local rest = slot(at, t, level)
+				if animate and drops < MAX_DROPS then
+					drops += 1
+					piece.CFrame = rest + Vector3.new(0, 2.2, 0)
+					piece.Parent = stack.folder
+					TweenService
+						:Create(
+							piece,
+							TweenInfo.new(
+								0.3 + drops * 0.05,
+								Enum.EasingStyle.Bounce,
+								Enum.EasingDirection.Out
+							),
+							{ CFrame = rest }
+						)
+						:Play()
+				else
+					piece.CFrame = rest
+					piece.Parent = stack.folder
+				end
+				table.insert(have.pieces, piece)
+			end
+		end
+	end
+	-- Drop empty places at the end so the list stays dense.
+	for t = #stack.towers, 1, -1 do
+		if stack.towers[t] == nil then
+			table.remove(stack.towers, t)
+		else
+			break
+		end
 	end
 end
 
@@ -214,8 +280,7 @@ local function track(player: Player)
 	local folder = Instance.new("Folder")
 	folder.Name = `Chips_{player.UserId}`
 	folder.Parent = root
-	local stack: Stack =
-		{ userId = player.UserId, base = nil, folder = folder, towers = {}, shown = 0, leaning = {} }
+	local stack: Stack = { userId = player.UserId, base = nil, folder = folder, towers = {}, leaning = {} }
 	stacks[player.UserId] = stack
 	player:GetAttributeChangedSignal("HR_Chips"):Connect(function()
 		render(stack, true)
@@ -226,25 +291,26 @@ local function track(player: Player)
 	render(stack, false)
 end
 
--- Gentle sway on tall towers: each piece leans a little more the higher it is.
+-- Gentle sway on tall towers: each chip leans a little more the higher it is.
 local function wobble(now: number)
 	for _, stack in stacks do
 		local base = stack.base
 		if base then
 			for t, tower in stack.towers do
-				local n = #tower
+				local pieces = tower.pieces
+				local n = #pieces
 				if n < WOBBLE_FROM and stack.leaning[t] then
 					-- Back below the sway height: stand straight again.
 					stack.leaning[t] = nil
-					for level, piece in tower do
+					for level, piece in pieces do
 						piece.CFrame = slot(base, t, level)
 					end
-				elseif n >= WOBBLE_FROM and tower[n] then
+				elseif n >= WOBBLE_FROM then
 					stack.leaning[t] = true
 					local amount = (n - WOBBLE_FROM + 1) / (ChipRules.TOWER_HEIGHT - WOBBLE_FROM + 1)
 					local phase = now * 2.1 + t * 1.7 + stack.userId % 7
-					local lean = math.sin(phase) * 0.06 * amount
-					for level, piece in tower do
+					local lean = math.sin(phase) * 0.05 * amount
+					for level, piece in pieces do
 						local h = level / n
 						piece.CFrame = slot(base, t, level)
 							+ (base.RightVector * lean * h * h * 3 + base.LookVector * lean * 0.5 * h * h * 3)

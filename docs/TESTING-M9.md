@@ -84,3 +84,9 @@ Use the Studio tip above to give yourself 5,000 chips first.
 - [ ] A drink disappears after 10 minutes and can be bought again.
 
 If the clink/chime makes no sound or prints a sound warning in Output, tell me and I'll swap the sound.
+
+## Chip stacks (update)
+- [ ] Your stack is real chips: gold 1,000, purple 500, black 100, green 25, red 5, white 1, biggest first. Each chip has a lighter face and six edge spots.
+- [ ] Studio starts you at 50,000: about two and a half towers of gold chips.
+- [ ] Buy something: chips lift off the stack, and a 1,000 chip breaks into change, so the stack always adds up to your balance.
+- [ ] Towers taller than 14 chips sway gently.
