@@ -110,6 +110,9 @@ function RoomHeader.new(options: Options)
 	local leaveTable =
 		Button.new({ text = "Leave table", variant = "secondary", icon = "users", layoutOrder = 4 })
 	Tooltip.attach(leaveTable.Instance, "Move to the audience")
+	local joinTable =
+		Button.new({ text = "Join table", variant = "primary", icon = "armchair", layoutOrder = 4 })
+	Tooltip.attach(joinTable.Instance, "Take a free seat at the table")
 	local changeSeat =
 		Button.new({ text = "Change seat", variant = "secondary", icon = "armchair", layoutOrder = 5 })
 	Tooltip.attach(changeSeat.Instance, "Pick a table seat or watch from the audience")
@@ -139,6 +142,7 @@ function RoomHeader.new(options: Options)
 			info,
 			divider,
 			leaveTable.Instance,
+			joinTable.Instance,
 			changeSeat.Instance,
 			leave.Instance,
 		},
@@ -207,11 +211,18 @@ function RoomHeader.new(options: Options)
 		meta.Text = table.concat(parts, "  ·  ")
 
 		local spot = player:GetAttribute("HR_Spot")
-		leaveTable.Instance.Visible = type(spot) == "string" and string.sub(spot, 1, 6) == "table:"
+		local atTable = type(spot) == "string" and string.sub(spot, 1, 6) == "table:"
+		leaveTable.Instance.Visible = atTable
+		joinTable.Instance.Visible = not atTable
+		-- Picking a specific seat is a host tool (moderators later).
+		changeSeat.Instance.Visible = hostId ~= 0 and hostId == player.UserId
 	end
 
 	leaveTable.Activated:Connect(function()
 		NetClient.fire("Seat_Request", { kind = "audience" })
+	end)
+	joinTable.Activated:Connect(function()
+		NetClient.fire("Seat_Request", { kind = "table" })
 	end)
 	changeSeat.Activated:Connect(function()
 		SeatPicker.backTo = nil

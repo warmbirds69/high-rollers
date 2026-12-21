@@ -150,7 +150,8 @@ function SeatPicker.open(userId: number)
 	local me = Players.LocalPlayer
 	local isSelf = userId == me.UserId
 	local amHost = RoomContext.hostUserId() == me.UserId
-	if not isSelf and not amHost then
+	-- Choosing seats is a host tool.
+	if not amHost then
 		return
 	end
 	local target = Players:GetPlayerByUserId(userId)

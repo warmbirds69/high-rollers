@@ -307,7 +307,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 	end
 
 	local selfSeat: Frame? = nil
-	if isMe and ReplicatedStorage:FindFirstChild("HR_Room") then
+	if isMe and ReplicatedStorage:FindFirstChild("HR_Room") and hostUserId() == localPlayer.UserId then
 		local change = Button.new({
 			text = "Change seat",
 			variant = "secondary",

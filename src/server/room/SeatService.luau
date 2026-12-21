@@ -123,7 +123,9 @@ function sitPlayer(player: Player)
 	end
 end
 
-local function move(player: Player, kind: Seating.Kind, index: number?)
+local function move(player: Player, kind: Seating.Kind, requested: number?)
+	-- Only the host picks a specific seat; everyone else gets the next free one.
+	local index = if RoomStateService.isHost(player) then requested else nil
 	local before = Seating.spotOf(state, player.UserId)
 	local oldSpot = if before then { kind = before.kind, index = before.index } else nil
 	local spot, reason = Seating.request(state, player.UserId, kind, index, RoomStateService.isHost(player))
