@@ -8,6 +8,10 @@ local Limits = require(script.Parent.Parent.Config.Limits)
 local Activities = require(script.Parent.Parent.Config.Activities)
 local HostActions = require(script.Parent.Parent.Room.HostActions)
 
+-- A player's UserId. Studio test players (Clients and Servers) have negative ids
+-- (-1, -2, ...), so negatives must pass; the server checks the player is here.
+local USER_ID = Validate.number({ min = -1e9, max = 1e15, integer = true })
+
 local ActivityIds: { any } = {}
 for id in Activities.byId do
 	table.insert(ActivityIds, id)
@@ -138,7 +142,7 @@ local Definitions: { [string]: Definition } = {
 	Profile_Get = {
 		kind = "Function",
 		from = "Client",
-		args = { Validate.number({ min = 1, integer = true }) },
+		args = { USER_ID },
 		rate = { capacity = 6, refillPerSecond = 1 },
 	},
 
@@ -167,7 +171,7 @@ local Definitions: { [string]: Definition } = {
 		args = {
 			Validate.struct({
 				action = Validate.oneOf(HostActions.ALL :: { any }),
-				userId = Validate.number({ min = 1, integer = true }),
+				userId = USER_ID,
 				seat = Validate.optional(
 					Validate.number({ min = 1, max = Limits.Room.TableSeats, integer = true })
 				),

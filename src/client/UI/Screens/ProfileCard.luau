@@ -576,7 +576,7 @@ end
 
 -- Makes `object` open the card for userId when clicked or tapped.
 function ProfileCard.attach(object: GuiObject, userId: number)
-	if userId <= 0 then
+	if userId == 0 then
 		return
 	end
 	local hit: TextButton = Create("TextButton", {
