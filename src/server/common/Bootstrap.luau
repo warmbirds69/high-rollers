@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
+local Places = require(ReplicatedStorage.Shared.Config.Places)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 
 export type Service = {
@@ -14,7 +15,32 @@ export type Service = {
 
 local Bootstrap = {}
 
+-- Confirms this server runs inside the configured experience and the expected place.
+-- Catches a Universe id / Place id mix-up the first time the place is played.
+local function verifyIds(placeName: string)
+	if game.PlaceId == 0 then
+		Log.warn("Boot", "place is not published yet; skipping id check")
+		return
+	end
+	if game.GameId ~= Places.UniverseId then
+		Log.warn(
+			"Boot",
+			`universe id mismatch: running in {game.GameId}, Config/Places says {Places.UniverseId}`
+		)
+	end
+	local kind = Places.kindOf(game.PlaceId)
+	if kind ~= placeName then
+		Log.warn(
+			"Boot",
+			`place id {game.PlaceId} is "{kind}" in Config/Places, but this is the {placeName} build`
+		)
+	else
+		Log.info("Boot", `ids verified: universe {game.GameId}, {placeName} place {game.PlaceId}`)
+	end
+end
+
 function Bootstrap.run(placeName: string, services: { [string]: Service }, order: { string })
+	verifyIds(placeName)
 	NetServer.init()
 	for _, name in order do
 		local service = services[name]

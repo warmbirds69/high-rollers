@@ -6,7 +6,7 @@
 local Palette = {
 	-- Surfaces
 	Base = "#0B0B0E", -- screen dim behind panels
-	Panel = "#15151A", -- panels, chat column
+	Panel = "#17151B", -- panels, chat column (spec colour)
 	Card = "#1D1D24", -- cards, list rows, inputs
 	CardHover = "#26262F", -- hover / pressed
 	CardRaised = "#2C2C36", -- toggles, tab tracks
