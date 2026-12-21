@@ -1,6 +1,6 @@
 --!strict
 -- HIGH ROLLERS loading screen (ReplicatedFirst, so it shows before anything else).
--- An opaque purple blur with only the logo, floating slowly. Replaces Roblox's
+-- The world heavily blurred, with only the logo floating slowly over it. Replaces Roblox's
 -- default loading screen when you join the Lounge or a room, and is handed to
 -- TeleportService so the same screen covers teleports between places. It stays at
 -- least MIN_SHOW seconds and until the game, the HIGH ROLLERS UI and your avatar are
@@ -17,18 +17,11 @@ local TweenService = game:GetService("TweenService")
 local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
 
-local LOGO_ID = 95433695121875 -- HIGH ROLLERS logo (uploaded by ayds)
+local LOGO_ID = 128544663756858 -- HIGH ROLLERS logo (uploaded by ayds)
 local LOGO_ASPECT = 1536 / 1024
 local MIN_SHOW = 6
 local MAX_WAIT = 25
 local FADE = 1.2
-
-local BASE = Color3.fromRGB(34, 16, 64)
-local BLOBS = {
-	{ color = Color3.fromRGB(123, 79, 224), at = Vector2.new(0.3, 0.35), size = 1.1, speed = 0.13 },
-	{ color = Color3.fromRGB(88, 36, 168), at = Vector2.new(0.72, 0.62), size = 1.2, speed = 0.09 },
-	{ color = Color3.fromRGB(168, 96, 230), at = Vector2.new(0.55, 0.25), size = 0.8, speed = 0.11 },
-}
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -54,49 +47,9 @@ local function build(): ScreenGui
 	})
 	local bg = make("Frame", {
 		Name = "Background",
-		BackgroundColor3 = BASE,
+		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
-		BorderSizePixel = 0,
-		ClipsDescendants = true,
 	}, gui)
-	-- Soft, blurry purple light: big circles that fade to nothing at their edges.
-	for i, blob in BLOBS do
-		local circle = make("Frame", {
-			Name = `Blob{i}`,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(blob.at.X, blob.at.Y),
-			Size = UDim2.fromScale(blob.size, blob.size),
-			BackgroundColor3 = blob.color,
-			BorderSizePixel = 0,
-		}, bg)
-		make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Width }, circle)
-		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, circle)
-		make("UIGradient", {
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.35),
-				NumberSequenceKeypoint.new(0.5, 0.75),
-				NumberSequenceKeypoint.new(1, 1),
-			}),
-		}, circle)
-	end
-	-- Darker edges so the logo sits in the light.
-	local vignette = make("Frame", {
-		Name = "Vignette",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromRGB(8, 4, 16),
-		BorderSizePixel = 0,
-		ZIndex = 2,
-	}, bg)
-	make("UIGradient", {
-		Rotation = 90,
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.35),
-			NumberSequenceKeypoint.new(0.35, 1),
-			NumberSequenceKeypoint.new(0.65, 1),
-			NumberSequenceKeypoint.new(1, 0.35),
-		}),
-	}, vignette)
-
 	local holder = make("Frame", {
 		Name = "Logo",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -132,8 +85,8 @@ pcall(function()
 	TeleportService:SetTeleportGui(build())
 end)
 
--- Blur the world too, so the fade-out melts from blur into the room.
-local blur = make("BlurEffect", { Name = "HR_LoadingBlur", Size = 28 }, Lighting)
+-- The background is the world itself, heavily blurred; it sharpens as the logo fades.
+local blur = make("BlurEffect", { Name = "HR_LoadingBlur", Size = 56 }, Lighting)
 
 local background = gui:WaitForChild("Background") :: Frame
 local logo = background:WaitForChild("Logo") :: Frame
@@ -154,23 +107,27 @@ task.spawn(function()
 	end
 end)
 
--- Slow float for the logo, slow drift for the purple light.
+-- Keep the HIGH ROLLERS UI hidden until the fade, so only the blurred world and the
+-- logo show (a blur effect doesn't blur 2D UI).
+local hidden: { ScreenGui } = {}
+local function hide(child: Instance)
+	if child:IsA("ScreenGui") and child ~= gui and child.Enabled then
+		child.Enabled = false
+		table.insert(hidden, child)
+	end
+end
+for _, child in playerGui:GetChildren() do
+	hide(child)
+end
+local hiding = playerGui.ChildAdded:Connect(hide)
+
+-- Slow float for the logo.
 task.spawn(function()
 	local t = 0
 	while not done do
 		t += task.wait()
 		logo.Position = UDim2.fromScale(0.5, 0.5 + math.sin(t * 0.8) * 0.015)
 		logo.Rotation = math.sin(t * 0.5) * 1.5
-		for i, blob in BLOBS do
-			local circle = background:FindFirstChild(`Blob{i}`) :: Frame?
-			if circle then
-				local s = blob.speed
-				circle.Position = UDim2.fromScale(
-					blob.at.X + math.sin(t * s + i) * 0.08,
-					blob.at.Y + math.cos(t * s * 1.3 + i) * 0.06
-				)
-			end
-		end
 	end
 end)
 
@@ -198,6 +155,10 @@ end
 
 -- Fade everything out and un-blur the world, then clean up.
 local info = TweenInfo.new(FADE, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+hiding:Disconnect()
+for _, screen in hidden do
+	screen.Enabled = true
+end
 TweenService:Create(blur, info, { Size = 0 }):Play()
 for _, item in gui:GetDescendants() do
 	if item:IsA("Frame") then
