@@ -16,6 +16,10 @@
       }
     },
     "StarterPlayer": {
+      "$properties": {
+        "CharacterWalkSpeed": 16,
+        "CharacterJumpPower": 50
+      },
       "StarterPlayerScripts": {
         "Client": {
           "$path": "src/client"
@@ -32,6 +36,33 @@
       "$properties": {
         "EnableDefaultVoice": true,
         "UseAudioApi": "Enabled"
+      }
+    },
+    "Workspace": {
+      "$className": "Workspace",
+      "Lounge": {
+        "$path": "assets/maps/Lounge.rbxm"
+      }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "ClockTime": 0,
+        "Brightness": 1,
+        "Ambient": [
+          0.09,
+          0.08,
+          0.1
+        ],
+        "OutdoorAmbient": [
+          0.05,
+          0.05,
+          0.06
+        ],
+        "EnvironmentDiffuseScale": 0.25,
+        "EnvironmentSpecularScale": 0.7,
+        "GlobalShadows": true,
+        "ExposureCompensation": -0.1
       }
     }
   }

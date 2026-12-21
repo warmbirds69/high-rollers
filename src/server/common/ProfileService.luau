@@ -55,6 +55,9 @@ local ProfileService = {}
 
 -- Fires once per player when their profile is ready (saved or offline).
 ProfileService.Loaded = Signal.new() :: Signal.Signal<Player, Profile>
+-- Fires after a profile is written to the DataStore (userId, the saved profile).
+-- Offline profiles never save, so they never fire this.
+ProfileService.Saved = Signal.new() :: Signal.Signal<number, Profile>
 
 local sessions: { [Player]: Session } = {}
 local store: DataStore? = nil
@@ -205,6 +208,9 @@ local function save(session: Session, release: boolean)
 		end
 	end
 	session.saving = false
+	if errors < MAX_ERRORS and not lost then
+		ProfileService.Saved:Fire(session.userId, session.profile)
+	end
 	if lost then
 		Log.warn("Data", `profile {session.userId} is owned by another server; this server stops saving it`)
 		setStatus(session, "Lost")

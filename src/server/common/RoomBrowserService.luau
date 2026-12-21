@@ -59,6 +59,30 @@ local function summarizeGames(): { GameSummary }?
 	return summaries
 end
 
+-- Every public room of every game, busiest first (the Lounge LED wall). nil on error.
+function RoomBrowserService.liveRooms(limit: number): { RoomIndex.Entry }?
+	local all: { RoomIndex.Entry } = {}
+	for activityId in Activities.byId do
+		local entries = listRooms(activityId)
+		if not entries then
+			return nil
+		end
+		for _, entry in entries do
+			table.insert(all, entry)
+		end
+	end
+	table.sort(all, function(a, b)
+		if a.players ~= b.players then
+			return a.players > b.players
+		end
+		return a.updatedAt > b.updatedAt
+	end)
+	while #all > limit do
+		table.remove(all)
+	end
+	return all
+end
+
 local function joinListed(player: Player, privateServerId: string): Result
 	if game.PrivateServerId ~= "" and privateServerId == game.PrivateServerId then
 		return fail("You're already in this room.")

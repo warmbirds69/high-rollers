@@ -13,6 +13,7 @@ for _, suite in
 		require("./Profile.spec"),
 		require("./HostActions.spec"),
 		require("./CameraRules.spec"),
+		require("./Leaderboards.spec"),
 	}
 do
 	suite()

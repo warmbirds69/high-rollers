@@ -9,6 +9,7 @@ local UIController = require(script.Parent.UIController)
 local PanelHost = require(script.Parent.Parent.UI.Screens.PanelHost)
 local CreateRoomPanel = require(script.Parent.Parent.UI.Screens.CreateRoomPanel)
 local JoinCodePanel = require(script.Parent.Parent.UI.Screens.JoinCodePanel)
+local LoungeScreen = require(script.Parent.Parent.UI.Screens.LoungeScreen)
 
 local LoungeController = {}
 
@@ -42,8 +43,18 @@ function LoungeController.start()
 		PanelHost.toggle(join)
 	end)
 
-	-- The Lounge is where you pick a game: open the browser on arrival.
-	browser.openGames()
+	-- The Lounge room itself is the lobby: the LED wall shows the leaders and live rooms,
+	-- so the browser no longer opens on arrival (Servers in the top bar opens it).
+	task.spawn(function()
+		local map = workspace:WaitForChild("Lounge", 30)
+		local screen = map and map:WaitForChild("Screen", 30)
+		local data = ReplicatedStorage:WaitForChild("HR_Lounge", 30)
+		if screen and screen:IsA("BasePart") and data and data:IsA("Folder") then
+			LoungeScreen.start(screen, data)
+		else
+			warn("[HR] Lounge screen not found: is assets/maps/Lounge.rbxm synced into Workspace?")
+		end
+	end)
 	PanelHost.Changed:Connect(function(panel)
 		createButton:setVariant(if panel == create then "active" else "surface")
 		joinButton:setVariant(if panel == join then "active" else "surface")

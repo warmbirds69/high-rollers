@@ -9,16 +9,20 @@ local Bootstrap = require(Common.Bootstrap)
 
 local services: { [string]: Bootstrap.Service } = {
 	ProfileService = require(Common.ProfileService),
+	LeaderboardService = require(Common.LeaderboardService),
 	PlayerSettingsService = require(Common.PlayerSettingsService),
 	VoiceService = require(Common.VoiceService),
 	RoomBrowserService = require(Common.RoomBrowserService),
 	RoomService = require(Lounge.RoomService),
+	LoungeScreenService = require(Lounge.LoungeScreenService),
 }
 
 Bootstrap.run("Lounge", services, {
 	"ProfileService",
+	"LeaderboardService",
 	"PlayerSettingsService",
 	"VoiceService",
 	"RoomBrowserService",
 	"RoomService",
+	"LoungeScreenService",
 })
