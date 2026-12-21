@@ -1,8 +1,8 @@
 --!nonstrict
 -- Discord-style row of the people at the table, at the bottom centre (the references'
--- seat bar): name tag, round headshot with the host's crown and gold ring, your own ring
--- in purple, and the seat number. Only occupied seats are shown; it follows the seats'
--- HR_OccupantUserId attributes. Speaking rings arrive with the synced camera (M7).
+-- seat bar): title tag on top (the player's equipped title, blank when none), round
+-- headshot with the host's crown and voice halo, and the name underneath. Only occupied
+-- seats are shown; it follows the seats' HR_OccupantUserId attributes and titles.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +12,8 @@ local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Layers = require(script.Parent.Parent.Core.Layers)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
+local CosmeticStyle = require(script.Parent.Parent.Core.CosmeticStyle)
+local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
 local ProfileCard = require(script.Parent.ProfileCard)
 local VoiceController = require(script.Parent.Parent.Parent.Controllers.VoiceController)
 
@@ -27,11 +29,23 @@ local CENTER_OFFSET = -196
 
 local SeatRow = {}
 
-local function nameTag(text: string, isHost: boolean): Frame
+-- The equipped title in a small pill above the picture. With no title the space stays
+-- empty (same height), so the pictures line up.
+local function titleTag(userId: number): Frame
+	local item = CosmeticStyle.item(userId, "title")
+	local hasTitle = item.id ~= Cosmetics.DEFAULT.title
+	local text = Style.text("Label", item.name, {
+		Size = UDim2.fromScale(0, 1),
+		AutomaticSize = Enum.AutomaticSize.X,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	if hasTitle then
+		CosmeticStyle.paint(text, item)
+	end
 	return Create("Frame", {
 		Name = "Tag",
-		BackgroundColor3 = if isHost then Theme.Color.Gold else Theme.Color.Panel,
-		BackgroundTransparency = if isHost then 0 else 0.1,
+		BackgroundColor3 = Theme.Color.Panel,
+		BackgroundTransparency = if hasTitle then 0.1 else 1,
 		Size = UDim2.fromOffset(0, 24),
 		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = 1,
@@ -39,12 +53,8 @@ local function nameTag(text: string, isHost: boolean): Frame
 			Style.corner(8),
 			Style.padding(0, 8),
 			Create("UISizeConstraint", { MaxSize = Vector2.new(AVATAR_SIZE + 28, 24) }),
-			Style.text("Label", text, {
-				Size = UDim2.fromScale(0, 1),
-				AutomaticSize = Enum.AutomaticSize.X,
-				TextColor3 = if isHost then Theme.Color.TextOnGold else Theme.Color.Text,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-			}),
+			if hasTitle then Style.stroke(Theme.Color.Line) else nil,
+			if hasTitle then text else nil,
 		},
 	})
 end
@@ -116,17 +126,17 @@ function SeatRow.new(options: Options)
 					LayoutOrder = index,
 					Children = {
 						Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Center),
-						nameTag(if player then player.DisplayName else "…", isHost),
+						titleTag(userId),
 						avatar.Instance,
-						Style.text(
-							"Meta",
-							if index == options.hostSeat then "Host seat" else `Seat {index}`,
-							{
-								LayoutOrder = 3,
-								TextColor3 = Theme.Color.Text,
-								TextStrokeTransparency = 0.6,
-							}
-						),
+						Style.text("BodyStrong", if player then player.DisplayName else "…", {
+							LayoutOrder = 3,
+							AutomaticSize = Enum.AutomaticSize.Y,
+							Size = UDim2.fromOffset(AVATAR_SIZE + 28, 0),
+							TextXAlignment = Enum.TextXAlignment.Center,
+							TextTruncate = Enum.TextTruncate.AtEnd,
+							TextColor3 = if isHost then Theme.Color.Gold else Theme.Color.Text,
+							TextStrokeTransparency = 0.6,
+						}),
 					},
 					Parent = root,
 				})
@@ -149,7 +159,17 @@ function SeatRow.new(options: Options)
 		seat:GetAttributeChangedSignal("HR_OccupantUserId"):Connect(schedule)
 	end
 	options.folder:GetAttributeChangedSignal("HostUserId"):Connect(schedule)
-	Players.PlayerAdded:Connect(schedule)
+	-- Titles change live when someone equips one.
+	local function watchTitle(player: Player)
+		player:GetAttributeChangedSignal(Cosmetics.ATTRIBUTE.title):Connect(schedule)
+	end
+	for _, player in Players:GetPlayers() do
+		watchTitle(player)
+	end
+	Players.PlayerAdded:Connect(function(player)
+		watchTitle(player)
+		schedule()
+	end)
 	rebuild()
 
 	return { Instance = root }
