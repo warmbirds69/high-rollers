@@ -20,8 +20,11 @@ local HeadBadges = require(script.Parent.Parent.UI.Screens.HeadBadges)
 local RoomController = {}
 
 local function findRoomFolder(): Instance?
+	if Places.kindOf(game.PlaceId) == "Lounge" then
+		return nil -- never a room, even if an old HR_Room was saved into the Lounge file
+	end
 	local folder = ReplicatedStorage:FindFirstChild("HR_Room")
-	if folder or Places.kindOf(game.PlaceId) == "Lounge" then
+	if folder then
 		return folder
 	end
 	-- Room place, or an unpublished place file: the folder may still be replicating.

@@ -9,6 +9,7 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Leaderboards = require(ReplicatedStorage.Shared.Config.Leaderboards)
+local Log = require(ReplicatedStorage.Shared.Util.Log)
 local LeaderboardService = require(script.Parent.Parent.Common.LeaderboardService)
 local RoomBrowserService = require(script.Parent.Parent.Common.RoomBrowserService)
 
@@ -45,6 +46,13 @@ local function refreshRooms()
 end
 
 function LoungeScreenService.init()
+	-- A room's state folder saved into the Lounge file by mistake makes clients think
+	-- they are in a room (no screen, locked controls). The Lounge never has one.
+	local stale = ReplicatedStorage:FindFirstChild("HR_Room")
+	if stale then
+		Log.warn("Lounge", "removed a stale HR_Room folder saved in this place file")
+		stale:Destroy()
+	end
 	folder = Instance.new("Folder")
 	folder.Name = "HR_Lounge"
 	folder:SetAttribute("Boards", "{}")

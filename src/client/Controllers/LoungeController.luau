@@ -20,7 +20,7 @@ function LoungeController.start()
 	if not game:IsLoaded() then
 		game.Loaded:Wait()
 	end
-	if ReplicatedStorage:FindFirstChild("HR_Room") then
+	if Places.kindOf(game.PlaceId) ~= "Lounge" and ReplicatedStorage:FindFirstChild("HR_Room") then
 		return -- an unpublished Room place file
 	end
 	local rail = UIController.rail
