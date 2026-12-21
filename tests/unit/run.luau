@@ -2,12 +2,15 @@
 local process = require("@lune/process")
 local H = require("./Harness")
 
-for _, suite in {
-	require("./RateLimiter.spec"),
-	require("./Validate.spec"),
-	require("./Signal.spec"),
-	require("./Palette.spec"),
-} do
+for _, suite in
+	{
+		require("./RateLimiter.spec"),
+		require("./Validate.spec"),
+		require("./Signal.spec"),
+		require("./Palette.spec"),
+		require("./Seating.spec"),
+	}
+do
 	suite()
 end
 

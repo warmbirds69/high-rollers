@@ -10,12 +10,34 @@
       "Room": { "$path": "src/server/room" }
     },
     "StarterPlayer": {
+      "$properties": {
+        "CharacterWalkSpeed": 0,
+        "CharacterJumpPower": 0,
+        "CharacterJumpHeight": 0,
+        "EnableMouseLockOption": false
+      },
       "StarterPlayerScripts": {
         "Client": { "$path": "src/client" }
       }
     },
     "StarterGui": {
       "$properties": { "ResetPlayerGuiOnSpawn": false }
+    },
+    "Workspace": {
+      "$className": "Workspace",
+      "GoldRoom": { "$path": "assets/maps/GoldRoom.rbxm" }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "ClockTime": 0,
+        "Brightness": 1,
+        "Ambient": [0.16, 0.13, 0.11],
+        "OutdoorAmbient": [0.12, 0.1, 0.1],
+        "EnvironmentDiffuseScale": 0.35,
+        "EnvironmentSpecularScale": 0.6,
+        "GlobalShadows": true
+      }
     }
   }
 }

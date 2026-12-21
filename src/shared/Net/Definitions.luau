@@ -36,6 +36,30 @@ local Definitions: { [string]: Definition } = {
 		from = "Server",
 	},
 
+	-- Player asks to move: to a specific table seat or audience spot, or (index omitted)
+	-- to any free one. The server decides; players never seat themselves.
+	Seat_Request = {
+		kind = "Event",
+		from = "Client",
+		args = {
+			Validate.struct({
+				kind = Validate.oneOf({ "table", "audience" }),
+				index = Validate.optional(Validate.number({
+					min = 1,
+					max = math.max(Limits.Room.TableSeats, Limits.Room.AudienceSpots),
+					integer = true,
+				})),
+			}),
+		},
+		rate = { capacity = 3, refillPerSecond = 1 },
+	},
+
+	-- Server tells the player why a move was refused ("Taken", "HostOnly", "Full", ...).
+	Seat_Refused = {
+		kind = "Event",
+		from = "Server",
+	},
+
 	-- Studio only: tells the offending client that a request was dropped,
 	-- so remote safety can be tested from the UI Gallery.
 	Debug_Violation = {

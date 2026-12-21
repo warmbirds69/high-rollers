@@ -1,0 +1,223 @@
+--!strict
+-- Server-authoritative seating for a room. Players never walk: the moment a character
+-- spawns it is placed in the player's spot, and moving is a request the server decides.
+--
+-- Rules live in Shared/Room/Seating (pure, unit tested). This service applies them to
+-- the map's Seat parts and keeps everyone where the server says they are:
+--   * characters can't walk or jump (Humanoid locked here, controls off on the client)
+--   * anyone who ends up in a seat that isn't theirs is removed and put back in their own
+--   * a player who gets out of their seat is put back
+--   * leaving frees the spot; respawning returns the player to the same spot
+--
+-- Replicated state:
+--   Player attribute HR_Spot          "table:3" / "audience:12"
+--   Seat attribute HR_OccupantUserId  userId, 0 when free
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local NetServer = require(ReplicatedStorage.Shared.Net.Server)
+local Seating = require(ReplicatedStorage.Shared.Room.Seating)
+local RateLimiter = require(ReplicatedStorage.Shared.Util.RateLimiter)
+local Log = require(ReplicatedStorage.Shared.Util.Log)
+local RoomMap = require(script.Parent.RoomMap)
+local RoomStateService = require(script.Parent.RoomStateService)
+
+local SeatService = {}
+
+local RESEAT_DELAY = 0.3
+local CLICK_DISTANCE = 250
+
+local state: Seating.State
+local map: RoomMap.Map
+local moving: { [Player]: boolean } = {}
+-- Seat taps arrive through ClickDetectors, not Net, so they get their own limit.
+local clickLimiter = RateLimiter.new(3, 1)
+local detectors: { [Seat]: ClickDetector } = {}
+
+local function seatFor(spot: Seating.Spot): Seat
+	return if spot.kind == "table" then map.tableSeats[spot.index] else map.audienceSpots[spot.index]
+end
+
+local function setOwner(spot: Seating.Spot?, userId: number)
+	if not spot then
+		return
+	end
+	local seat = seatFor(spot)
+	seat:SetAttribute("HR_OccupantUserId", userId)
+	local detector = detectors[seat]
+	if detector then
+		-- Only free seats show the tap cursor.
+		detector.MaxActivationDistance = if userId == 0 then CLICK_DISTANCE else 0
+	end
+end
+
+local function publish(player: Player)
+	player:SetAttribute("HR_Spot", Seating.encode(Seating.spotOf(state, player.UserId)))
+end
+
+local function leaveSeat(humanoid: Humanoid)
+	local seatPart = humanoid.SeatPart
+	if seatPart then
+		local weld = seatPart:FindFirstChild("SeatWeld")
+		if weld then
+			weld:Destroy()
+		end
+	end
+end
+
+local function lockHumanoid(humanoid: Humanoid)
+	humanoid.WalkSpeed = 0
+	humanoid.JumpPower = 0
+	humanoid.JumpHeight = 0
+end
+
+-- Puts the player's character into the seat the server assigned.
+local function sitPlayer(player: Player)
+	local spot = Seating.spotOf(state, player.UserId)
+	local character = player.Character
+	if not spot or not character or not character:IsDescendantOf(workspace) then
+		return
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 or not character.PrimaryPart then
+		return
+	end
+	local seat = seatFor(spot)
+	if humanoid.SeatPart == seat then
+		return
+	end
+
+	moving[player] = true
+	leaveSeat(humanoid)
+	local intruder = seat.Occupant
+	if intruder and intruder ~= humanoid then
+		leaveSeat(intruder)
+	end
+	character:PivotTo(seat.CFrame * CFrame.new(0, 2.5, 0))
+	seat:Sit(humanoid)
+	moving[player] = nil
+end
+
+local function move(player: Player, kind: Seating.Kind, index: number?)
+	local before = Seating.spotOf(state, player.UserId)
+	local oldSpot = if before then { kind = before.kind, index = before.index } else nil
+	local spot, reason = Seating.request(state, player.UserId, kind, index, RoomStateService.isHost(player))
+	if not spot then
+		if reason ~= "SameSpot" then
+			NetServer.fire("Seat_Refused", player, reason)
+		end
+		return
+	end
+	setOwner(oldSpot, 0)
+	setOwner(spot, player.UserId)
+	publish(player)
+	sitPlayer(player)
+end
+
+local function watchSeat(seat: Seat)
+	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+		local occupant = seat.Occupant
+		local ownerId = seat:GetAttribute("HR_OccupantUserId")
+		if occupant then
+			local intruder = Players:GetPlayerFromCharacter(occupant.Parent)
+			if not intruder or intruder.UserId ~= ownerId then
+				-- Someone sat where they weren't placed: remove them, return them home.
+				leaveSeat(occupant)
+				if intruder then
+					task.defer(sitPlayer, intruder)
+				end
+			end
+		elseif type(ownerId) == "number" and ownerId ~= 0 then
+			-- The owner got out (jump, exploit, physics): put them back unless the
+			-- server is moving them itself.
+			local owner = Players:GetPlayerByUserId(ownerId)
+			if owner and not moving[owner] then
+				task.delay(RESEAT_DELAY, function()
+					if owner.Parent then
+						sitPlayer(owner)
+					end
+				end)
+			end
+		end
+	end)
+end
+
+local function onCharacter(player: Player, character: Model)
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if not (humanoid and humanoid:IsA("Humanoid")) then
+		return
+	end
+	lockHumanoid(humanoid)
+	if not character:WaitForChild("HumanoidRootPart", 10) then
+		return
+	end
+	if not character:IsDescendantOf(workspace) then
+		character.AncestryChanged:Wait()
+	end
+	sitPlayer(player)
+end
+
+local function onPlayerAdded(player: Player)
+	RoomStateService.onJoin(player)
+	local spot = Seating.assignOnJoin(state, player.UserId, RoomStateService.isHost(player))
+	if not spot then
+		player:Kick("This room is full.")
+		return
+	end
+	setOwner(spot, player.UserId)
+	publish(player)
+
+	player.CharacterAdded:Connect(function(character)
+		onCharacter(player, character)
+	end)
+	if player.Character then
+		task.spawn(onCharacter, player, player.Character)
+	end
+end
+
+function SeatService.init()
+	local env = RoomStateService.environment()
+	map = RoomMap.load(env)
+	state = Seating.new(env.tableSeats, env.audienceSpots, env.hostSeat)
+
+	local function prepare(seat: Seat, kind: Seating.Kind, index: number)
+		seat:SetAttribute("HR_OccupantUserId", 0)
+		local detector = Instance.new("ClickDetector")
+		detector.MaxActivationDistance = CLICK_DISTANCE
+		detector.Parent = seat
+		detectors[seat] = detector
+		detector.MouseClick:Connect(function(player)
+			if clickLimiter:check(player) then
+				move(player, kind, index)
+			end
+		end)
+		watchSeat(seat)
+	end
+	for index, seat in map.tableSeats do
+		prepare(seat, "table", index)
+	end
+	for index, seat in map.audienceSpots do
+		prepare(seat, "audience", index)
+	end
+
+	NetServer.on("Seat_Request", function(player: Player, request: { kind: Seating.Kind, index: number? })
+		-- Shape, kind and index range were validated by NetServer.
+		move(player, request.kind, request.index)
+	end)
+	Log.info("Room", `{env.displayName}: {env.tableSeats} table seats, {env.audienceSpots} audience spots`)
+end
+
+function SeatService.start()
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		setOwner(Seating.release(state, player.UserId), 0)
+		moving[player] = nil
+		clickLimiter:forget(player)
+	end)
+end
+
+return SeatService
