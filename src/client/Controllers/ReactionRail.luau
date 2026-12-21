@@ -2,7 +2,8 @@
 -- Your reaction and Toast plays (chip-shop "uses" items) as buttons on the left rail,
 -- each with a badge of plays left. A button appears once you own plays and goes when
 -- they run out. Clicking plays one for the whole room (Shop_Use; the server checks it).
--- While you hold a drink there is also a Drink button: a free gulp (Shop_Sip).
+-- While you hold a drink, clicking or tapping any empty part of the screen (not the UI,
+-- not a player) takes a free gulp (Shop_Sip).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,6 +11,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SessionShop = require(ReplicatedStorage.Shared.Config.SessionShop)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Toast = require(script.Parent.Parent.UI.Components.Toast)
+local PlayerPicker = require(script.Parent.PlayerPicker)
+local UserInputService = game:GetService("UserInputService")
 
 local ReactionRail = {}
 
@@ -66,21 +69,20 @@ function ReactionRail.start(rail)
 	player:GetAttributeChangedSignal(SessionShop.USES_ATTRIBUTE):Connect(refresh)
 	refresh()
 
-	local drinkButton = nil
-	local function refreshDrink()
-		local holding = player:GetAttribute(SessionShop.ATTRIBUTE.drink) ~= nil
-		if holding and not drinkButton then
-			drinkButton = rail:add("Drink", "circle-check", "Drink", ORDER_FROM)
-			drinkButton.Activated:Connect(function()
-				NetClient.fire("Shop_Sip")
-			end)
-		elseif not holding and drinkButton then
-			rail:remove("Drink")
-			drinkButton = nil
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed or player:GetAttribute(SessionShop.ATTRIBUTE.drink) == nil then
+			return
 		end
-	end
-	player:GetAttributeChangedSignal(SessionShop.ATTRIBUTE.drink):Connect(refreshDrink)
-	refreshDrink()
+		local kind = input.UserInputType
+		if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then
+			return
+		end
+		local at = Vector2.new(input.Position.X, input.Position.Y)
+		if PlayerPicker.playerAt(at) then
+			return -- that click opens the player's card
+		end
+		NetClient.fire("Shop_Sip")
+	end)
 end
 
 return ReactionRail

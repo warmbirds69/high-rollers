@@ -3,7 +3,7 @@
 --   * HR_Drink on a player = the drink they hold: a giant Draft Soda Pitcher or a huge
 --     bottle of Sparkling Grape Juice, built from parts and welded to the right hand.
 --     The right arm bends into a holding pose (Motor6D C0, no animation upload).
---   * Shop_Effect "sip" (the Drink button on the left rail): a big gulp. The arm brings
+--   * Shop_Effect "sip" (click any empty part of the screen while holding one): a big gulp. The arm brings
 --     the drink to the mouth, the head tips back, drops fly, the drink level goes down
 --     (it follows the 10 minutes left, HR_DrinkUntil) and a happy face pops up.
 --   * Shop_Effect "drink_toast": the drink goes up high with a clink.
@@ -104,7 +104,7 @@ BUILDERS.drink_soda = function(model: Model, base: CFrame, item, level: number)
 	local H, D = 1.7, 1.05
 	local soda = Color3.fromHex(item.colors[1])
 	local foamColor = Color3.fromHex(item.colors[2])
-	local x = -(D / 2 + 0.2) -- the hand holds the handle; the pitcher sits towards the chest
+	local x = 0 -- held out in front, facing the room
 	cylinder(model, base, x, 0, 0.08, D, GLASS, Enum.Material.Glass, 0.3)
 	cylinder(model, base, x, 0.08, H, D, GLASS, Enum.Material.Glass, 0.65)
 	local fill = math.max(0.08, (H - 0.35) * level)
@@ -149,7 +149,7 @@ BUILDERS.drink_grape = function(model: Model, base: CFrame, item, level: number)
 	local grape = Color3.fromHex(item.colors[1])
 	local gold = Color3.fromHex(item.colors[2])
 	local bottle = Color3.fromRGB(28, 60, 40)
-	local x = -(D / 2 + 0.05)
+	local x = 0
 	cylinder(model, base, x, 0, H, D, bottle, Enum.Material.Glass, 0.45)
 	local fill = math.max(0.08, (H - 0.1) * level)
 	local juice = cylinder(model, base, x, 0.05, fill, D - 0.1, grape, Enum.Material.Neon, 0.25)
@@ -177,8 +177,10 @@ BUILDERS.drink_grape = function(model: Model, base: CFrame, item, level: number)
 	return cylinder(model, base, x, H + 0.55, 0.32, D * 0.4, gold, Enum.Material.Metal)
 end
 
--- The hand's height above the drink's base for each drink (where it grips).
+-- The hand's height above the drink's base for each drink (where it grips), before SIZE.
 local GRIP = { drink_soda = 0.85, drink_grape = 0.75 }
+-- Drinks are drawn this much larger than built, so they read big from the room camera.
+local SIZE = 1.6
 
 ---------------------------------------------------------------- arm and head poses
 
@@ -320,8 +322,17 @@ local function build(player: Player, character: Model, item, hand: BasePart, off
 	local model = Instance.new("Model")
 	model.Name = DRINK_NAME
 	model:SetAttribute("ItemId", item.id)
-	local mouth = BUILDERS[item.id](model, hand.CFrame * offset, item, levelOf(player))
+	local base = hand.CFrame * offset
+	local mouth = BUILDERS[item.id](model, base, item, levelOf(player))
 	model.PrimaryPart = mouth
+	-- Scale the whole drink up around its base.
+	for _, p in model:GetChildren() do
+		if p:IsA("BasePart") then
+			local rel = base:ToObjectSpace(p.CFrame)
+			p.Size *= SIZE
+			p.CFrame = base * (rel - rel.Position + rel.Position * SIZE)
+		end
+	end
 	for _, p in model:GetChildren() do
 		if p:IsA("BasePart") then
 			local weld = Instance.new("WeldConstraint")
@@ -378,7 +389,8 @@ local function apply(player: Player)
 		return
 	end
 	local facing = rootPart.CFrame - rootPart.CFrame.Position
-	local base = CFrame.new(hand.Position) * facing * CFrame.new(0, -(GRIP[item.id] or 0.8), -0.05)
+	-- Centred in front of the hand, facing the same way as the player (towards the room).
+	local base = CFrame.new(hand.Position) * facing * CFrame.new(-0.2, -(GRIP[item.id] or 0.8) * SIZE, -0.55)
 	local offset = hand.CFrame:ToObjectSpace(base)
 	gripOffset[character] = offset
 	build(player, character, item, hand, offset)

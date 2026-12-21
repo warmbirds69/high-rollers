@@ -40,6 +40,9 @@ local function playerAt(screen: Vector2): Player?
 	return nil
 end
 
+-- The player under a screen point (nil = none). Also used by the drink click (ReactionRail).
+PlayerPicker.playerAt = playerAt
+
 local function getHighlight(): Highlight
 	if highlight and highlight.Parent then
 		return highlight
