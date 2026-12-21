@@ -6,8 +6,8 @@
 --   * Voice_Speaking from each client about ITS OWN mic (level 0..1). Only the
 --     speaker's client can measure their voice reliably; the server ignores reports
 --     from players who are muted (mic or host) or have no voice input.
---   * Chat messages (fallback when nobody is on voice), seen through the general
---     channel's delivery callback; nothing is blocked, it always returns true.
+--   * Chat messages only count as activity (chip rewards); they never move the camera.
+--     Seen through the general channel's delivery callback, which always returns true.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
