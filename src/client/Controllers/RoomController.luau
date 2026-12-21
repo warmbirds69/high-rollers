@@ -19,6 +19,7 @@ local HeadBadges = require(script.Parent.Parent.UI.Screens.HeadBadges)
 local ShopPanel = require(script.Parent.Parent.UI.Screens.ShopPanel)
 local ChipStacks = require(script.Parent.ChipStacks)
 local UIController = require(script.Parent.UIController)
+local Toast = require(script.Parent.Parent.UI.Components.Toast)
 
 local RoomController = {}
 
@@ -95,6 +96,18 @@ function RoomController.start()
 		})
 		HeadBadges.start()
 		ChipStacks.start(map, RoomContext.get())
+		-- Only the table talks: tell me when my mic is switched off in the audience.
+		local me = Players.LocalPlayer
+		local wasOff = false
+		local function onAudienceMic()
+			local off = me:GetAttribute("HR_AudienceMic") == false
+			if off and not wasOff then
+				Toast.show("Audience mics are off. Use chat, or Join table to talk.", "info", 4)
+			end
+			wasOff = off
+		end
+		me:GetAttributeChangedSignal("HR_AudienceMic"):Connect(onAudienceMic)
+		onAudienceMic()
 		local rail = UIController.rail
 		if rail then
 			local shopButton = rail:add("ChipShop", "sparkles", "Chip shop", 3)

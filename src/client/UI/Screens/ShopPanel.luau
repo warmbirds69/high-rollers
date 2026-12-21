@@ -171,7 +171,7 @@ local function row(item, order: number, owned, kept, worn): Frame
 			).Parent =
 				actions
 		end
-		if item.keepsakePrice and not kept then
+		if item.keepsakePrice and not kept and not owned then
 			local keepPrice = ChipRules.format(item.keepsakePrice)
 			local confirming = confirmKeep == item.id
 			actionButton(

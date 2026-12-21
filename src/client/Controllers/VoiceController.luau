@@ -60,6 +60,7 @@ local mixFolder: Folder? = nil
 local output: AudioDeviceOutput? = nil
 local mixing = false
 local watchCharacter: (player: Player) -> ()
+local applyEmitters: (player: Player) -> ()
 
 local function defaultVoiceOn(): boolean
 	local ok, value = pcall(function()
@@ -198,8 +199,11 @@ local function watchPlayer(player: Player)
 	if not mixing then
 		watchCharacter(player)
 	end
-	for _, name in { "HR_VoiceMuted", "HR_MicMuted" } do
+	for _, name in { "HR_VoiceMuted", "HR_MicMuted", "HR_AudienceMic" } do
 		player:GetAttributeChangedSignal(name):Connect(function()
+			if not mixing then
+				applyEmitters(player)
+			end
 			VoiceController.MuteChanged:Fire(player.UserId)
 		end)
 	end
@@ -211,7 +215,7 @@ end
 -- a zero curve is "Mute for me". Both are set on this client only.
 local SILENT = { [0] = 0, [2000] = 0 }
 
-local function applyEmitters(player: Player)
+applyEmitters = function(player: Player)
 	local character = player.Character
 	if not character or player == Players.LocalPlayer then
 		return
@@ -219,7 +223,10 @@ local function applyEmitters(player: Player)
 	for _, item in character:GetDescendants() do
 		if item:IsA("AudioEmitter") then
 			pcall(function()
-				local v = volumeOf(player.UserId)
+				-- Audience mics are off in rooms (the server blocks them too).
+				local v = if player:GetAttribute("HR_AudienceMic") == false
+					then 0
+					else volumeOf(player.UserId)
 				item:SetDistanceAttenuation(if v <= 0 then SILENT else { [0] = v, [2000] = v })
 			end)
 		end
@@ -263,12 +270,16 @@ function VoiceController.isSpeaking(userId: number): boolean
 	return entry ~= nil and entry.speaking
 end
 
--- Muted by their own mic button or by the host.
+-- Muted by their own mic button, by the host, or because they sit in the audience.
 function VoiceController.isMuted(userId: number): boolean
 	local player = Players:GetPlayerByUserId(userId)
 	if
 		player
-		and (player:GetAttribute("HR_VoiceMuted") == true or player:GetAttribute("HR_MicMuted") == true)
+		and (
+			player:GetAttribute("HR_VoiceMuted") == true
+			or player:GetAttribute("HR_MicMuted") == true
+			or player:GetAttribute("HR_AudienceMic") == false
+		)
 	then
 		return true
 	end

@@ -39,9 +39,12 @@ Switch back to **Client** to keep playing. This only works in Studio's server vi
 - [ ] Buying with too few chips shows "Not enough chips" and spends nothing.
 - [ ] Wear / take off an owned item switches it on your avatar.
 - [ ] Keep (Keepsake): Confirm, chips go down by the bigger price, the row shows "Kept".
+- [ ] Once you own an item (bought or kept), it has no Buy or Keep button anymore, only Wear / Worn.
+- [ ] Audience mics: Leave table. A note says audience mics are off and your mic badge shows muted. Join table: you can talk again.
 - [ ] Stop and press Play again: chips are back to 100 and session items are gone, but your Keepsake is still worn.
 
 ## Needs a second player (live game)
+- [ ] Audience players can't be heard by anyone (try with a second voice account in the audience).
 - [ ] Other players see your nameplate, aura, reactions and chip tower.
 - [ ] Host bonus: the host gets +20 every 5 minutes while 2+ people are in the room.
 - [ ] Very tall towers (280+ chips) wobble, and a full tower tips over and starts a new one next to it.

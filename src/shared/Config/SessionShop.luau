@@ -196,7 +196,8 @@ function SessionShop.check(
 		if not item.keepsakePrice then
 			return false, "NotKeepsake", nil
 		end
-		if ownedKeepsake then
+		-- One purchase per item: bought for this session or kept, it can't be bought again.
+		if ownedKeepsake or ownedSession then
 			return false, "Owned", nil
 		end
 		local price = item.keepsakePrice :: number

@@ -32,6 +32,7 @@ local folder: Instance
 local function canBeHeard(player: Player): boolean
 	return player:GetAttribute("HR_MicMuted") ~= true
 		and player:GetAttribute("HR_VoiceMuted") ~= true
+		and player:GetAttribute("HR_AudienceMic") ~= false
 		and player:FindFirstChildWhichIsA("AudioDeviceInput") ~= nil
 end
 

@@ -17,6 +17,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
+local VoiceService = require(script.Parent.Parent.Common.VoiceService)
 local Seating = require(ReplicatedStorage.Shared.Room.Seating)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local RoomMap = require(script.Parent.RoomMap)
@@ -43,7 +44,10 @@ local function setOwner(spot: Seating.Spot?, userId: number)
 end
 
 local function publish(player: Player)
-	player:SetAttribute("HR_Spot", Seating.encode(Seating.spotOf(state, player.UserId)))
+	local spot = Seating.spotOf(state, player.UserId)
+	player:SetAttribute("HR_Spot", Seating.encode(spot))
+	-- Only the table talks: audience mics are off (they use chat).
+	VoiceService.setAudienceOnly(player, spot ~= nil and spot.kind == "audience")
 end
 
 local function leaveSeat(humanoid: Humanoid)
