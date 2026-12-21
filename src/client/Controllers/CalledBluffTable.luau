@@ -517,13 +517,15 @@ function CalledBluffTable.start(roomMap: Model, context, rail)
 	NetClient.on("Bluff_Reveal", onReveal)
 
 	if rail then
-		local button = rail:add("CalledBluff", "star", "Play Called Bluff at the table", 4)
+		local button = rail:add("CalledBluff", "star", "Play Called Bluff (or tag in)", 4)
 		button.Activated:Connect(function()
-			if lastState and lastState.active then
-				Toast.show("A match is already running at the table.", "info", 3)
+			local running = lastState and lastState.active
+			if running and lastState.you ~= nil then
+				Toast.show("You're already in this match.", "info", 3)
 				return
 			end
-			local ok, result = pcall(NetClient.invoke, "Bluff_Start")
+			-- A match is on: tag in for an AI player. Otherwise start one.
+			local ok, result = pcall(NetClient.invoke, if running then "Bluff_TagIn" else "Bluff_Start")
 			if not (ok and type(result) == "table" and result.ok) then
 				Toast.show(
 					if ok

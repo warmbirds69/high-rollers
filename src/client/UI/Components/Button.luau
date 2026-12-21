@@ -164,6 +164,11 @@ function Button.new(props: Props): Button
 		if variant == "ghost" and hovering and not disabled then
 			alpha = 0
 		end
+		if disabled and variant ~= "ghost" then
+			alpha = math.max(colors.fillAlpha, Theme.Transparency.Disabled)
+		end
+		-- One tween to the final look (setting the disabled transparency after the tween
+		-- started made the button flicker when refreshed repeatedly).
 		Motion.play(root, "Hover", { BackgroundColor3 = fill, BackgroundTransparency = alpha })
 		local textColor = if variant == "ghost" and hovering then Theme.Color.Text else colors.text
 		label.TextColor3 = textColor
@@ -174,9 +179,6 @@ function Button.new(props: Props): Button
 		label.TextTransparency = if loading then 1 else dim
 		if icon then
 			icon.ImageTransparency = if loading then 1 else dim
-		end
-		if disabled and variant ~= "ghost" then
-			root.BackgroundTransparency = math.max(colors.fillAlpha, Theme.Transparency.Disabled)
 		end
 	end
 
@@ -210,10 +212,16 @@ function Button.new(props: Props): Button
 	local self = { Instance = root, Activated = activated } :: Button
 
 	function self:setText(text: string)
+		if label.Text == text then
+			return
+		end
 		label.Text = text
 	end
 
 	function self:setDisabled(value: boolean)
+		if disabled == value then
+			return
+		end
 		disabled = value
 		root.Active = not value
 		root.Selectable = not value

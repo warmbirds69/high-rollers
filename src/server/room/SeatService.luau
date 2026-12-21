@@ -241,6 +241,30 @@ local function onPlayerAdded(player: Player)
 	end
 end
 
+-- Table games: put a player straight into table seat `index` (tagging in for an AI
+-- player there) or into the audience (index nil). Ignores the in-match lock, which the
+-- game manages itself. Returns false if the seat isn't free.
+function SeatService.place(player: Player, kind: Seating.Kind, index: number?): boolean
+	local current = Seating.spotOf(state, player.UserId)
+	if current and current.kind == kind and current.index == index then
+		return true
+	end
+	local oldSpot = if current then { kind = current.kind, index = current.index } else nil
+	local spot = Seating.request(state, player.UserId, kind, index, true)
+	if not spot then
+		return false
+	end
+	setOwner(oldSpot, 0)
+	setOwner(spot, player.UserId)
+	publish(player)
+	task.spawn(sitPlayer, player)
+	return true
+end
+
+function SeatService.hostSeat(): number
+	return RoomStateService.environment().hostSeat
+end
+
 -- Who sits at table seat `index` (0 = free), and how many table seats there are.
 function SeatService.tableOccupant(index: number): number
 	return Seating.occupant(state, "table", index) or 0

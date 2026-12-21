@@ -1,205 +1,178 @@
 --!nonstrict
--- Called Bluff scoreboard, styled like a TV card-table overlay (ayds's reference):
--- a stack of player rows down the left of the screen, each with a headshot (🤖 for AI
--- players), their cards, name and chip count, and a status tag; under them, the claim
--- to beat. Only your own cards show faces; everyone else's are card backs.
+-- Called Bluff players, small and clean down the left edge: a round avatar per player
+-- (Discord-style: their equipped frame, the voice halo that grows when they talk and
+-- the mic-off badge; 🤖 for AI players), a card-count badge on the avatar, and their
+-- name and chips beside it. Whoever's turn it is gets a gold ring that spins.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
-local CalledBluff = require(ReplicatedStorage.Shared.Games.CalledBluff)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Layers = require(script.Parent.Parent.Core.Layers)
-local PlayingCard = require(script.Parent.Parent.Components.PlayingCard)
+local Avatar = require(script.Parent.Parent.Components.Avatar)
+local VoiceController = require(script.Parent.Parent.Parent.Controllers.VoiceController)
 
 local BluffBoard = {}
 
-local ROW_W = 330
-local ROW_H = 50
-local MINI = 24 -- mini card width
-local DARK = Color3.fromRGB(14, 12, 18)
-local RED_TAG = Color3.fromRGB(150, 22, 34)
+local SIZE = 44
+local ROW_W = 168
 
 local root: Frame? = nil
-local rows: Frame
-local footer: Frame
-local footerText: TextLabel
-local footerCards: Frame
-local drawnKey = ""
+local rows: { [number]: any } = {} -- by player id
+local spin = 0
 
 local function build()
-	rows = Create("Frame", {
-		Name = "Rows",
-		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(ROW_W, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = 1,
-		Children = { Style.list(Enum.FillDirection.Vertical, 2) },
-	})
-	footerText = Style.text("BodyStrong", "", {
-		LayoutOrder = 1,
-		TextColor3 = Theme.Color.Text,
-	})
-	footerCards = Create("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(0, 34),
-		AutomaticSize = Enum.AutomaticSize.X,
-		LayoutOrder = 2,
-		Children = {
-			Style.list(
-				Enum.FillDirection.Horizontal,
-				3,
-				Enum.HorizontalAlignment.Left,
-				Enum.VerticalAlignment.Center
-			),
-		},
-	})
-	footer = Create("Frame", {
-		Name = "Claim",
-		BackgroundColor3 = DARK,
-		BackgroundTransparency = 0.05,
-		Size = UDim2.fromOffset(ROW_W, 42),
-		LayoutOrder = 2,
-		Visible = false, -- the claim banner at the top centre shows this now
-		Children = {
-			Style.padding(4, 10, 4, 10),
-			Style.list(
-				Enum.FillDirection.Horizontal,
-				10,
-				Enum.HorizontalAlignment.Left,
-				Enum.VerticalAlignment.Center
-			),
-			footerText,
-			footerCards,
-		},
-	})
 	local frame = Create("Frame", {
 		Name = "CalledBluffBoard",
 		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 68, 1, -24),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 70, 0.55, 0),
 		Size = UDim2.fromOffset(ROW_W, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Visible = false,
-		Children = {
-			Style.list(Enum.FillDirection.Vertical, 4),
-			rows,
-			footer,
-		},
+		Children = { Style.list(Enum.FillDirection.Vertical, 8) },
 		Parent = Layers.get().Main,
 	})
 	Layers.applyScale(frame)
 	root = frame
+	RunService.RenderStepped:Connect(function(dt)
+		if not frame.Visible then
+			return
+		end
+		spin = (spin + dt * 240) % 360
+		for _, row in rows do
+			if row.ring.Visible then
+				row.gradient.Rotation = spin
+			end
+		end
+	end)
+	local function paint(userId: number)
+		local row = rows[userId]
+		if row and row.avatar then
+			row.avatar:setVoiceLevel(VoiceController.level(userId))
+			row.avatar:setMuted(VoiceController.isMuted(userId) or VoiceController.isLocallyMuted(userId))
+		end
+	end
+	VoiceController.LevelChanged:Connect(paint)
+	VoiceController.MuteChanged:Connect(paint)
+	BluffBoard.paint = paint
 end
 
-local function headshot(p): GuiObject
+local function newRow(p)
+	local holder = Create("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(SIZE + 8, SIZE + 8),
+	})
+	-- Spinning gold ring for the player whose turn it is.
+	local gradient = Create("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Theme.Color.Gold),
+			ColorSequenceKeypoint.new(0.5, Theme.Color.GoldSoft),
+			ColorSequenceKeypoint.new(1, Theme.Color.Gold),
+		}),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.5, 0.85),
+			NumberSequenceKeypoint.new(1, 0),
+		}),
+	})
+	local ring = Create("Frame", {
+		Name = "TurnRing",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Visible = false,
+		Children = {
+			Style.corner(Theme.Radius.Pill),
+			Create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3, Children = { gradient } }),
+		},
+		Parent = holder,
+	})
+	local avatar = nil
 	if p.bot then
-		return Create("TextLabel", {
+		Create("TextLabel", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(SIZE, SIZE),
 			BackgroundColor3 = Theme.Color.Card,
-			Size = UDim2.fromOffset(40, 40),
 			Text = "🤖",
 			TextSize = 24,
-			LayoutOrder = 1,
-			Children = { Style.corner(6), Style.stroke(Theme.Color.Line) },
+			Children = { Style.corner(Theme.Radius.Pill), Style.stroke(Theme.Color.Line, 2, 0) },
+			Parent = holder,
 		})
-	end
-	return Create("ImageLabel", {
-		BackgroundColor3 = Theme.Color.Card,
-		Size = UDim2.fromOffset(40, 40),
-		Image = `rbxthumb://type=AvatarHeadShot&id={p.id}&w=150&h=150`,
-		LayoutOrder = 1,
-		Children = { Style.corner(6), Style.stroke(Theme.Color.Line) },
-	})
-end
-
-local function row(state, index: number, p)
-	local me = state.you == index
-	local out = p.lives <= 0
-	local turn = state.turn == index and state.phase == "claim"
-	local cards = Create("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(5 * (MINI + 2), ROW_H - 10),
-		LayoutOrder = 2,
-		Children = {
-			Style.list(
-				Enum.FillDirection.Horizontal,
-				2,
-				Enum.HorizontalAlignment.Left,
-				Enum.VerticalAlignment.Center
-			),
-		},
-	})
-	if me and state.hand then
-		for i, c in state.hand do
-			PlayingCard.new(c, MINI, i).Parent = cards
-		end
 	else
-		for i = 1, p.cards do
-			PlayingCard.new(nil, MINI, i).Parent = cards
-		end
+		avatar = Avatar.new({ userId = p.id, size = SIZE, frame = true })
+		avatar.Instance.AnchorPoint = Vector2.new(0.5, 0.5)
+		avatar.Instance.Position = UDim2.fromScale(0.5, 0.5)
+		avatar.Instance.Parent = holder
 	end
-	local status = if out
-		then "OUT"
-		elseif turn then (if me then "YOUR TURN" else "THINKING")
-		elseif
-			state.claim and state.claim.by == index
-		then `CLAIMED {state.claim.count} {CalledBluff.RANK_LETTERS[state.claim.rank]}`
-		else ""
-	local info = Create("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, -40 - 5 * (MINI + 2) - 20, 1, 0),
-		LayoutOrder = 3,
-		Children = {
-			Style.list(
-				Enum.FillDirection.Vertical,
-				2,
-				Enum.HorizontalAlignment.Left,
-				Enum.VerticalAlignment.Center
-			),
-			Style.text("BodyStrong", string.upper(if me then "You" else p.name), {
-				LayoutOrder = 1,
-				AutomaticSize = Enum.AutomaticSize.None,
-				Size = UDim2.new(1, 0, 0, 16),
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				TextColor3 = if out then Theme.Color.TextMuted else Theme.Color.Text,
-			}),
-			Create("TextLabel", {
-				LayoutOrder = 2,
-				BackgroundColor3 = if turn then Theme.Color.Gold else RED_TAG,
-				BackgroundTransparency = if status == "" then 1 else 0,
-				Size = UDim2.new(1, 0, 0, 16),
-				Text = `{status}{if status ~= "" then "  ·  " else ""}{p.lives} CHIP{if p.lives == 1
-					then ""
-					else "S"}`,
-				TextSize = 11,
-				FontFace = Theme.Font.BodyStrong,
-				TextColor3 = if turn then Theme.Color.TextOnGold else Theme.Color.Text,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				Children = { Style.padding(0, 6, 0, 6), Style.corner(3) },
-			}),
-		},
+	-- Card count badge, bottom right of the circle.
+	local cards = Create("TextLabel", {
+		Name = "Cards",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, 2, 1, 2),
+		Size = UDim2.fromOffset(18, 22),
+		BackgroundColor3 = Color3.fromRGB(250, 247, 240),
+		Text = "5",
+		TextSize = 12,
+		FontFace = Theme.Font.BodyStrong,
+		TextColor3 = Color3.fromRGB(22, 20, 26),
+		ZIndex = 5,
+		Children = { Style.corner(4), Style.stroke(Theme.Color.Gold, 1.5, 0) },
+		Parent = holder,
 	})
-	return Create("Frame", {
-		Name = `Player{index}`,
-		BackgroundColor3 = DARK,
-		BackgroundTransparency = if out then 0.4 else 0.05,
-		Size = UDim2.fromOffset(ROW_W, ROW_H),
-		LayoutOrder = index,
+	local name = Style.text("BodyStrong", "", {
+		LayoutOrder = 1,
+		AutomaticSize = Enum.AutomaticSize.None,
+		Size = UDim2.new(1, 0, 0, 16),
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextStrokeTransparency = 0.5,
+	})
+	local chips = Style.text(
+		"Meta",
+		"",
+		{ LayoutOrder = 2, TextColor3 = Theme.Color.GoldSoft, TextStrokeTransparency = 0.6 }
+	)
+	local frame = Create("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(ROW_W, SIZE + 8),
 		Children = {
-			Style.padding(5, 8, 5, 5),
 			Style.list(
 				Enum.FillDirection.Horizontal,
 				8,
 				Enum.HorizontalAlignment.Left,
 				Enum.VerticalAlignment.Center
 			),
-			if turn then Create("UIStroke", { Color = Theme.Color.Gold, Thickness = 2 }) else nil,
-			headshot(p),
-			cards,
-			info,
+			holder,
+			Create("Frame", {
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, -SIZE - 16, 1, 0),
+				LayoutOrder = 2,
+				Children = {
+					Style.list(
+						Enum.FillDirection.Vertical,
+						0,
+						Enum.HorizontalAlignment.Left,
+						Enum.VerticalAlignment.Center
+					),
+					name,
+					chips,
+				},
+			}),
 		},
+		Parent = root,
 	})
+	return {
+		frame = frame,
+		ring = ring,
+		gradient = gradient,
+		avatar = avatar,
+		cards = cards,
+		name = name,
+		chips = chips,
+		bot = p.bot,
+	}
 end
 
 function BluffBoard.render(state)
@@ -207,49 +180,45 @@ function BluffBoard.render(state)
 		build()
 	end
 	local frame = root :: Frame
-	if not (state and state.active) then
-		frame.Visible = false
-		drawnKey = ""
-		return
-	end
-	frame.Visible = true
-	-- Redraw only when something on the board changed.
-	local parts =
-		{ state.turn, state.phase, state.round, if state.hand then table.concat(state.hand, ",") else "" }
-	for _, p in state.players do
-		table.insert(parts, `{p.lives}/{p.cards}/{if p.bot then 1 else 0}`)
-	end
-	local claim = state.claim
-	table.insert(parts, if claim then `{claim.count}:{claim.rank}:{claim.by}` else "-")
-	local key = table.concat(parts, "|")
-	if key == drawnKey then
-		return
-	end
-	drawnKey = key
-	for _, child in rows:GetChildren() do
-		if child:IsA("Frame") then
-			child:Destroy()
+	local active = state and state.active
+	frame.Visible = active == true
+	local seen = {}
+	if active then
+		for i, p in state.players do
+			local row = rows[p.id]
+			if row and row.bot ~= p.bot then
+				row.frame:Destroy()
+				row = nil
+			end
+			if not row then
+				row = newRow(p)
+				rows[p.id] = row
+				if not p.bot and BluffBoard.paint then
+					BluffBoard.paint(p.id)
+				end
+			end
+			seen[p.id] = true
+			local out = p.lives <= 0
+			row.frame.LayoutOrder = i
+			row.name.Text = if state.you == i then "You" else p.name
+			row.name.TextColor3 = if out then Theme.Color.TextMuted else Theme.Color.Text
+			row.chips.Text = if out then "Out" else `{p.lives} chip{if p.lives == 1 then "" else "s"}`
+			row.cards.Text = tostring(p.cards)
+			row.cards.Visible = not out
+			row.ring.Visible = state.turn == i and state.phase == "claim" and not out
+			row.frame.BackgroundTransparency = 1
+			for _, d in row.frame:GetDescendants() do
+				if d:IsA("ImageLabel") then
+					d.ImageTransparency = if out then 0.6 else 0
+				end
+			end
 		end
 	end
-	for i, p in state.players do
-		row(state, i, p).Parent = rows
-	end
-	for _, child in footerCards:GetChildren() do
-		if child:IsA("Frame") then
-			child:Destroy()
+	for id, row in rows do
+		if not seen[id] then
+			row.frame:Destroy()
+			rows[id] = nil
 		end
-	end
-	if state.phase == "over" then
-		local w = state.winner and state.players[state.winner]
-		footerText.Text = if w
-			then `WINNER  {string.upper(if state.you == state.winner then "You" else w.name)}`
-			else "MATCH OVER"
-	elseif claim then
-		footerText.Text = `CLAIM  AT LEAST {claim.count} ×`
-		-- Show the claimed rank as a card.
-		PlayingCard.new(claim.rank + 10, 24, 1).Parent = footerCards
-	else
-		footerText.Text = `ROUND {state.round}  ·  {state.cardsInPlay} CARDS IN PLAY`
 	end
 end
 

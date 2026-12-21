@@ -244,35 +244,6 @@ function CalledBluff.apply(state: State, action: Action, rng: Rng): Reveal?
 	return reveal
 end
 
--- A player gives up: their chips leave the table (to the dealer, nobody takes them)
--- and a fresh round is dealt. Returns true if that ended the match.
-function CalledBluff.forfeit(state: State, index: number, rng: Rng): boolean
-	if state.phase ~= "claim" or not CalledBluff.alive(state, index) then
-		return state.phase == "over"
-	end
-	local player = state.players[index]
-	player.lives = 0
-	player.hand = {}
-	local living, last = 0, 0
-	for i in state.players do
-		if CalledBluff.alive(state, i) then
-			living += 1
-			last = i
-		end
-	end
-	if living <= 1 then
-		state.phase = "over"
-		state.winner = last
-		state.claim = nil
-		return true
-	end
-	if not CalledBluff.alive(state, state.turn) then
-		state.turn = nextAlive(state, state.turn)
-	end
-	CalledBluff.deal(state, rng)
-	return false
-end
-
 ---------------------------------------------------------------- AI players
 -- Three styles: careful (calls early), reckless (raises high), sly (bluffs on purpose).
 export type Style = "careful" | "reckless" | "sly"

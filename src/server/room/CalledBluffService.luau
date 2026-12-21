@@ -29,6 +29,7 @@ local TURN_SECONDS = 25
 local BOT_THINK = { 1.6, 3.2 }
 local REVEAL_PAUSE = 5
 local MIN_PLAYERS = CalledBluff.MIN_PLAYERS
+local MIN_MOVES_FOR_REWARD = 2
 local BOT_NAMES = { "Ace", "Vega", "Nova", "Rex", "Lux", "Juno", "Orion" }
 
 type Match = {
@@ -39,6 +40,7 @@ type Match = {
 	revealing: boolean,
 	humans: { [number]: Player }, -- player index -> Player (while still here)
 	solo: boolean, -- only one human at the start
+	moves: { [number]: number }, -- moves each human made in their current spot
 	settled: { [number]: boolean }, -- humans already rewarded / released
 	lastReveal: any?,
 }
@@ -113,7 +115,8 @@ local function settle(m: Match, index: number, reward: boolean)
 	local player = m.humans[index]
 	if player and player.Parent then
 		player:SetAttribute("HR_InMatch", nil)
-		if reward then
+		-- Tagging in at the very end doesn't earn a reward: play a few moves first.
+		if reward and (m.moves[index] or 0) >= MIN_MOVES_FOR_REWARD then
 			EconomyService.gameReward(player, "Called Bluff", index == m.state.winner, m.solo)
 		end
 	end
@@ -267,7 +270,7 @@ local function start(player: Player): Result
 	-- Fill empty table seats with AI players, spread around the table.
 	local free = {}
 	for index = 1, SeatService.tableSeatCount() do
-		if not taken[index] and SeatService.tableOccupant(index) == 0 then
+		if not taken[index] and SeatService.tableOccupant(index) == 0 and index ~= SeatService.hostSeat() then
 			table.insert(free, index)
 		end
 	end
@@ -333,6 +336,7 @@ local function start(player: Player): Result
 		humans = humanByIndex,
 		solo = humanCount <= 1,
 		settled = {},
+		moves = {},
 	}
 	Log.info("Bluff", `{player.Name} started a match: {#list} players ({#botIds} AI)`)
 	schedule()
@@ -362,30 +366,90 @@ local function onAct(player: Player, request: { kind: string, count: number?, ra
 	if problem then
 		return { ok = false, message = problem }
 	end
+	m.moves[index] = (m.moves[index] or 0) + 1
 	return { ok = true }
 end
 
--- Give up: your chips leave the table, you're free to leave your seat, no reward.
-local function onForfeit(player: Player): Result
+-- An AI player takes over spot `index` (the human tagged out or left): same chips,
+-- same cards. The match ends if no human is left in it.
+local function handToBot(m: Match, index: number)
+	local p = m.state.players[index]
+	m.settled[index] = true
+	m.humans[index] = nil
+	p.bot = true
+	p.id = -100 - index
+	p.name = BOT_NAMES[((index - 1) % #BOT_NAMES) + 1]
+	m.styles[index] = "careful"
+	if not humansLeft(m) then
+		stopEarly(m)
+	elseif m.state.turn == index and not m.revealing then
+		m.token += 1
+		schedule()
+	else
+		broadcast()
+	end
+end
+
+-- Tag out: an AI player keeps your spot going and you go to the audience. No reward.
+local function onTagOut(player: Player): Result
 	local m = match
 	local index = m and indexOfPlayer(m, player)
 	if not (m and index) or m.settled[index] then
 		return { ok = false, message = "You're not playing in this match." }
 	end
+	player:SetAttribute("HR_InMatch", nil)
+	handToBot(m, index)
+	SeatService.place(player, "audience", nil)
+	Log.info("Bluff", `{player.Name} tagged out`)
+	return { ok = true }
+end
+
+-- Tag in: take over an AI player's spot mid-match (their chips and cards). You move
+-- into their seat. Anyone at the table who isn't playing can tag in.
+local function onTagIn(player: Player): Result
+	local m = match
+	if not m or m.state.phase ~= "claim" then
+		return { ok = false, message = "No match to join right now." }
+	end
+	if indexOfPlayer(m, player) then
+		return { ok = false, message = "You're already playing." }
+	end
+	if not tableIndexOf(player) then
+		return { ok = false, message = "Join the table to tag in." }
+	end
 	if m.revealing then
 		return { ok = false, message = "Wait for the cards to go down." }
 	end
-	local over = CalledBluff.forfeit(m.state, index, rng)
-	settle(m, index, false)
-	m.token += 1
-	Log.info("Bluff", `{player.Name} forfeited`)
-	if over then
-		broadcast()
-		finish(m)
-	elseif not humansLeft(m) then
-		stopEarly(m)
+	local mySeat = tableIndexOf(player)
+	local pick = nil
+	for i, p in m.state.players do
+		if p.bot and p.lives > 0 and not m.humans[i] then
+			if p.seat == mySeat or not pick then
+				pick = i
+			end
+		end
+	end
+	if not pick then
+		return { ok = false, message = "There's no AI seat to take over." }
+	end
+	local spot = m.state.players[pick]
+	if spot.seat ~= mySeat and not SeatService.place(player, "table", spot.seat) then
+		return { ok = false, message = "Couldn't move you to that seat." }
+	end
+	spot.bot = false
+	spot.id = player.UserId
+	spot.name = player.DisplayName
+	m.humans[pick] = player
+	m.settled[pick] = nil
+	m.moves[pick] = 0
+	m.styles[pick] = nil
+	player:SetAttribute("HR_InMatch", true)
+	Log.info("Bluff", `{player.Name} tagged in at seat {spot.seat}`)
+	if m.state.turn == pick then
+		m.token += 1
+		schedule() -- restart the turn clock for a human
 	else
-		schedule()
+		broadcast()
 	end
 	return { ok = true }
 end
@@ -393,7 +457,8 @@ end
 function CalledBluffService.init()
 	NetServer.handle("Bluff_Start", start)
 	NetServer.handle("Bluff_Act", onAct)
-	NetServer.handle("Bluff_Forfeit", onForfeit)
+	NetServer.handle("Bluff_TagOut", onTagOut)
+	NetServer.handle("Bluff_TagIn", onTagIn)
 end
 
 function CalledBluffService.start()
@@ -405,17 +470,8 @@ function CalledBluffService.start()
 		local m = match
 		local index = m and indexOfPlayer(m, player)
 		if m and index then
-			-- Their seat plays on as a careful AI so the match can finish.
-			m.settled[index] = true
-			m.humans[index] = nil
-			m.state.players[index].bot = true
-			m.styles[index] = "careful"
-			if not humansLeft(m) then
-				stopEarly(m)
-			elseif m.state.turn == index and not m.revealing then
-				m.token += 1
-				schedule()
-			end
+			-- Their spot plays on as an AI player; someone else can tag in.
+			handToBot(m, index)
 		end
 	end)
 end

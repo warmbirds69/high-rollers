@@ -298,17 +298,33 @@ local function build()
 	})
 	Layers.applyScale(banner)
 
-	-- Hand, bottom centre.
+	-- Bottom dock, centred on the room's centre line: [Sort/Shuffle] [hand] [move panel].
+	local dock: Frame = Create("Frame", {
+		Name = "BluffDock",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, CENTER_OFFSET, 1, -10),
+		Size = UDim2.fromOffset(0, HAND_H),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Visible = false,
+		Children = {
+			Style.list(
+				Enum.FillDirection.Horizontal,
+				10,
+				Enum.HorizontalAlignment.Center,
+				Enum.VerticalAlignment.Bottom
+			),
+		},
+		Parent = main,
+	})
+	local handScale = Layers.applyScale(dock)
 	local hand: Frame = Create("Frame", {
 		Name = "BluffHand",
 		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, CENTER_OFFSET, 1, -6),
 		Size = UDim2.fromOffset(HAND_W, HAND_H),
-		Visible = false,
-		Parent = main,
+		LayoutOrder = 2,
+		Parent = dock,
 	})
-	local handScale = Layers.applyScale(hand)
 	-- Hot streak glow under the hand.
 	local flame: Frame = Create("Frame", {
 		Name = "Flame",
@@ -343,15 +359,14 @@ local function build()
 	local tools: Frame = Create("Frame", {
 		Name = "Tools",
 		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(0, -6, 1, -18),
 		Size = UDim2.fromOffset(76, 60),
+		LayoutOrder = 1,
 		Children = {
 			Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Right),
 			pill("Sort", 1, sortHand),
 			pill("Shuffle", 2, shuffleHand),
 		},
-		Parent = hand,
+		Parent = dock,
 	})
 
 	-- Move panel, right of the hand.
@@ -417,7 +432,7 @@ local function build()
 	local call =
 		Button.new({ text = "Call Bluff!", variant = "danger", layoutOrder = 2, width = UDim.new(0, 150) })
 	local forfeit: TextButton = Create("TextButton", {
-		Text = "Forfeit",
+		Text = "Tag out",
 		TextSize = 12,
 		FontFace = Theme.Font.Body,
 		TextColor3 = Theme.Color.TextMuted,
@@ -430,11 +445,9 @@ local function build()
 		Name = "BluffMove",
 		BackgroundColor3 = Theme.Color.Panel,
 		BackgroundTransparency = 0.1,
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0.5, CENTER_OFFSET + HAND_W / 2 + 4, 1, -14),
 		Size = UDim2.fromOffset(190, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		Visible = false,
+		LayoutOrder = 3,
 		Children = {
 			Style.corner(Theme.Radius.Panel),
 			Style.stroke(Theme.Color.Line),
@@ -472,9 +485,8 @@ local function build()
 			}),
 			forfeit,
 		},
-		Parent = main,
+		Parent = dock,
 	})
-	Layers.applyScale(panel)
 	raise.Activated:Connect(function()
 		invoke("Bluff_Act", { kind = "raise", count = pickCount, rank = pickRank })
 	end)
@@ -485,13 +497,13 @@ local function build()
 	forfeit.Activated:Connect(function()
 		if os.clock() < confirmUntil then
 			confirmUntil = 0
-			invoke("Bluff_Forfeit")
+			invoke("Bluff_TagOut")
 		else
 			confirmUntil = os.clock() + 3
-			forfeit.Text = "Click again to forfeit"
+			forfeit.Text = "Click again to tag out"
 			forfeit.TextColor3 = Theme.Color.Danger
 			task.delay(3, function()
-				forfeit.Text = "Forfeit"
+				forfeit.Text = "Tag out"
 				forfeit.TextColor3 = Theme.Color.TextMuted
 			end)
 		end
@@ -532,26 +544,32 @@ local function build()
 		Children = {
 			Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
 			Create("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }),
-			Create(
-				"UIStroke",
-				{
-					Color = GOLD,
-					Thickness = 1.5,
-					Transparency = 0.4,
-					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-				}
-			),
+			Create("UIStroke", {
+				Color = GOLD,
+				Thickness = 1.5,
+				Transparency = 0.4,
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			}),
 		},
 		Parent = main,
 	})
 
+	-- Tag in: for people at the table who aren't playing, while AI players are in.
+	local tagIn = Button.new({ text = "Tag in", variant = "primary", icon = "users", layoutOrder = 4 })
+	tagIn.Instance.Parent = banner
+	tagIn.Activated:Connect(function()
+		invoke("Bluff_TagIn")
+	end)
+
 	ui = {
+		tagIn = tagIn,
 		main = main,
 		banner = banner,
 		bannerWho = bannerWho,
 		bannerClaim = bannerClaim,
 		timer = timerFill,
 		hand = hand,
+		dock = dock,
 		handScale = handScale,
 		flame = flame,
 		streak = streakLabel,
@@ -570,7 +588,7 @@ local function build()
 	local t = 0
 	RunService.RenderStepped:Connect(function(dt)
 		t += dt
-		if hand.Visible then
+		if dock.Visible then
 			stepHand(dt)
 		end
 		-- Flames flicker while you're on a streak.
@@ -634,7 +652,7 @@ end
 
 local function shake(strength: number)
 	task.spawn(function()
-		local frames = { ui.hand, ui.panel, ui.banner }
+		local frames = { ui.dock, ui.banner }
 		local base = {}
 		for i, f in frames do
 			base[i] = f.Position
@@ -728,9 +746,21 @@ function BluffHud.render(state)
 		seatRow.Visible = not active -- the scoreboard and your hand take its place
 	end
 	ui.banner.Visible = active
+	local me = game:GetService("Players").LocalPlayer
+	local spot = me:GetAttribute("HR_Spot")
+	local atTable = type(spot) == "string" and string.sub(spot, 1, 6) == "table:"
+	local botSpot = false
+	if active and state.phase == "claim" then
+		for _, p in state.players do
+			if p.bot and p.lives > 0 then
+				botSpot = true
+			end
+		end
+	end
+	ui.tagIn.Instance.Visible = active and state.you == nil and atTable and botSpot
 	local playing = active and state.you ~= nil and (state.players[state.you].lives > 0)
-	ui.hand.Visible = playing
-	ui.panel.Visible = playing and state.phase == "claim"
+	ui.dock.Visible = playing
+	ui.panel.Visible = state.phase == "claim"
 	if not active then
 		handKey = ""
 		streak = 0

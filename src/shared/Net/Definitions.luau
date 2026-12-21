@@ -148,12 +148,19 @@ local Definitions: { [string]: Definition } = {
 		},
 		rate = { capacity = 6, refillPerSecond = 2 },
 	},
-	-- Give up the current match (chips leave the table, no reward).
-	Bluff_Forfeit = {
+	-- Tag out (an AI player keeps your spot; you go to the audience) or tag in (take
+	-- over an AI player's spot and seat mid-match).
+	Bluff_TagOut = {
 		kind = "Function",
 		from = "Client",
 		args = {},
 		rate = { capacity = 2, refillPerSecond = 0.2 },
+	},
+	Bluff_TagIn = {
+		kind = "Function",
+		from = "Client",
+		args = {},
+		rate = { capacity = 3, refillPerSecond = 0.3 },
 	},
 	-- To each player: the table as they may see it (their own hand only).
 	Bluff_State = {
