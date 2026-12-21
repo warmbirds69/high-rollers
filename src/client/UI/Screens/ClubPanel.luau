@@ -5,6 +5,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local EconomyRules = require(ReplicatedStorage.Shared.Economy.EconomyRules)
@@ -42,6 +43,38 @@ local function card(name: string, order: number, height: number): Frame
 	})
 end
 
+-- A bright band that sweeps along an XP bar fill, over and over.
+local function addShine(fill: Frame)
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1)),
+	})
+	gradient.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.4, 1),
+		NumberSequenceKeypoint.new(0.5, 0.35),
+		NumberSequenceKeypoint.new(0.6, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	local overlay = Instance.new("Frame")
+	overlay.Name = "Shine"
+	overlay.BackgroundColor3 = Color3.new(1, 1, 1)
+	overlay.Size = UDim2.fromScale(1, 1)
+	overlay.ZIndex = fill.ZIndex + 1
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = overlay
+	gradient.Parent = overlay
+	overlay.Parent = fill
+	gradient.Offset = Vector2.new(-1, 0)
+	TweenService:Create(
+		gradient,
+		TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, false, 0.6),
+		{ Offset = Vector2.new(1, 0) }
+	):Play()
+end
+
 local function clock(seconds: number): string
 	local h = math.floor(seconds / 3600)
 	local m = math.floor((seconds % 3600) / 60)
@@ -73,6 +106,7 @@ local function build(): Panel.Panel
 		Children = { Style.corner(Theme.Radius.Pill) },
 		Parent = barBack,
 	})
+	addShine(barFill)
 	local xpLabel = Style.text("Meta", "", { Position = UDim2.fromOffset(0, 54) })
 	rankName.Parent = rankCard
 	levelLabel.Parent = rankCard

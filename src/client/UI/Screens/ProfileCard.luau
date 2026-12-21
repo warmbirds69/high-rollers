@@ -10,6 +10,7 @@
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
@@ -61,6 +62,38 @@ function ProfileCard.close()
 		current:Destroy()
 		current = nil
 	end
+end
+
+-- A bright band that sweeps along an XP bar fill, over and over.
+local function addShine(fill: Frame)
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1)),
+	})
+	gradient.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.4, 1),
+		NumberSequenceKeypoint.new(0.5, 0.35),
+		NumberSequenceKeypoint.new(0.6, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	local overlay = Instance.new("Frame")
+	overlay.Name = "Shine"
+	overlay.BackgroundColor3 = Color3.new(1, 1, 1)
+	overlay.Size = UDim2.fromScale(1, 1)
+	overlay.ZIndex = fill.ZIndex + 1
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = overlay
+	gradient.Parent = overlay
+	overlay.Parent = fill
+	gradient.Offset = Vector2.new(-1, 0)
+	TweenService:Create(
+		gradient,
+		TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, false, 0.6),
+		{ Offset = Vector2.new(1, 0) }
+	):Play()
 end
 
 local function statCell(label: string, order: number): (Frame, (string?) -> ())
@@ -235,6 +268,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		Size = UDim2.fromScale(0, 1),
 		Children = { Style.corner(Theme.Radius.Pill) },
 	})
+	addShine(xpFill)
 	local rankCard: Frame = Create("Frame", {
 		Name = "Rank",
 		BackgroundColor3 = Theme.Color.Card,
