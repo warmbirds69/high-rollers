@@ -21,7 +21,7 @@ decides every move. Send a screenshot for each step marked 📸.
 
 Press **Play**. The Output shows, with no red errors:
 
-- `[HR:Boot] ids verified: universe 10791992994, Room place 109220978883093`
+- `[HR:Boot] ids verified: universe 10791992349, Room place 109220978883093`
 - `[HR:Room] The Gold Room: 9 table seats, 16 audience spots`
 - `[HR:Room] Studio: <your name> is the host for this test`
 - `[HR:Boot] Room server started with 3 services`

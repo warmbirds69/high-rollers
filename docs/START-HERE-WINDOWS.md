@@ -52,7 +52,7 @@ Follow these in order. Text in `grey boxes` is typed exactly, then press **Enter
 ## E. Test
 
 1. Press **Play** (F5). In Output look for:
-   `[HR:Boot] ids verified: universe 10791992994, Lounge place 99768552237245`
+   `[HR:Boot] ids verified: universe 10791992349, Lounge place 99768552237245`
    and no red lines.
 2. Continue with `docs/TESTING-M1.md`, section 2 onward.
 3. Press **Stop** (Shift+F5) when done.

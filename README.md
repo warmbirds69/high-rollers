@@ -5,7 +5,7 @@ real avatars, and talk with Roblox chat and voice.
 
 - **Lounge** place (start place, id 99768552237245): the front door and room browser.
 - **Room** place (id 109220978883093): every room runs as its own reserved server.
-- Universe id 10791992994.
+- Universe id 10791992349.
 
 ## Setup (once)
 
