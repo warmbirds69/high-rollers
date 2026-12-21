@@ -18,6 +18,7 @@ local PlayingCard = require(script.Parent.Parent.UI.Components.PlayingCard)
 local BluffBoard = require(script.Parent.Parent.UI.Screens.BluffBoard)
 local CalledBluff = require(ReplicatedStorage.Shared.Games.CalledBluff)
 local ChipStacks = require(script.Parent.ChipStacks)
+local RoomCamera = require(script.Parent.RoomCamera)
 
 local CalledBluffTable = {}
 
@@ -185,7 +186,108 @@ local function drawSeat(state, index: number, faces: { number }?)
 	seats[p.seat] = model
 end
 
--- The loser's top chip lifts and slides across the felt onto the taker's stack.
+-- Anime-style chip steal: the camera punches in on the loser's stack, their top chip
+-- rips up and flies to the taker's stack (camera chasing it), SLAMS down with a big
+-- shake, everything on the table jumps, and the taker's chips float back up into their
+-- stack one by one, glowing.
+local function sparkle(at: BasePart, count: number, color: Color3)
+	local burst = Instance.new("ParticleEmitter")
+	burst.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	burst.Rate = 0
+	burst.Lifetime = NumberRange.new(0.4, 0.8)
+	burst.Speed = NumberRange.new(4, 9)
+	burst.SpreadAngle = Vector2.new(180, 180)
+	burst.Size = NumberSequence.new(0.4, 0)
+	burst.Color = ColorSequence.new(color)
+	burst.LightEmission = 1
+	burst.Parent = at
+	burst:Emit(count)
+	task.delay(1.2, function()
+		burst:Destroy()
+	end)
+end
+
+local function shot(focus: () -> Vector3, distance: number, height: number, fov: number, ease: number)
+	RoomCamera.setShot({
+		get = function()
+			local p = focus()
+			local out = Vector3.new(p.X, 0, p.Z)
+			out = if out.Magnitude > 0.1 then out.Unit else Vector3.new(0, 0, 1)
+			return CFrame.lookAt(p + out * distance + Vector3.new(0, height, 0), p)
+		end,
+		fov = fov,
+		ease = ease,
+	})
+end
+
+-- Everything on the felt hops (cards and chips), then settles.
+local function tableJolt(except: Instance?)
+	for _, model in seats do
+		for _, piece in model:GetChildren() do
+			if piece:IsA("BasePart") and piece ~= except then
+				local home = piece.CFrame
+				local hop = home
+					* CFrame.new(
+						(math.random() - 0.5) * 0.08,
+						0.12 + math.random() * 0.15,
+						(math.random() - 0.5) * 0.08
+					)
+					* CFrame.Angles((math.random() - 0.5) * 0.25, 0, (math.random() - 0.5) * 0.25)
+				local up =
+					TweenService:Create(piece, TweenInfo.new(0.08, Enum.EasingStyle.Quad), { CFrame = hop })
+				up:Play()
+				up.Completed:Once(function()
+					TweenService:Create(
+						piece,
+						TweenInfo.new(0.35, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out),
+						{ CFrame = home }
+					):Play()
+				end)
+			end
+		end
+	end
+end
+
+-- The taker's chips burst up and float back into their stack one by one.
+local function rebuild(model: Model)
+	local chips = {}
+	for _, piece in model:GetChildren() do
+		local level = tonumber(string.match(piece.Name, "^Life(%d+)$"))
+		if level and piece:IsA("BasePart") then
+			table.insert(chips, { part = piece, level = level, home = piece.CFrame })
+		end
+	end
+	table.sort(chips, function(a, b)
+		return a.level < b.level
+	end)
+	for i, c in chips do
+		local away = c.home
+			* CFrame.new(0.4 + math.random() * 0.9, (math.random() - 0.5) * 1.6, (math.random() - 0.5) * 1.6)
+			* CFrame.Angles(math.random() * 3, math.random() * 3, 0)
+		c.part.CFrame = away
+		local glow = Instance.new("Highlight")
+		glow.FillColor = Theme.Color.Purple
+		glow.FillTransparency = 0.3
+		glow.OutlineColor = Theme.Color.PurpleSoft
+		glow.DepthMode = Enum.HighlightDepthMode.Occluded
+		glow.Parent = c.part
+		task.delay(0.12 + i * 0.05, function()
+			if not c.part.Parent then
+				return
+			end
+			local back = TweenService:Create(
+				c.part,
+				TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+				{ CFrame = c.home }
+			)
+			back:Play()
+			back.Completed:Once(function()
+				glow:Destroy()
+			end)
+		end)
+	end
+end
+
 local function moveChip(fromSeat: number, toSeat: number)
 	local model = seats[fromSeat]
 	local target = seats[toSeat]
@@ -214,39 +316,79 @@ local function moveChip(fromSeat: number, toSeat: number)
 	top.Name = "Moving"
 	top.Parent = folder
 	local landing = lifeSlot(lifeBase(area), count + 1)
-	local lift = top.CFrame + Vector3.new(0, 0.8, 0)
-	local up = TweenService:Create(top, TweenInfo.new(0.25, Enum.EasingStyle.Quad), { CFrame = lift })
-	up:Play()
-	up.Completed:Once(function()
-		local slide = TweenService:Create(
-			top,
-			TweenInfo.new(0.9, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-			{ CFrame = landing }
-		)
-		slide:Play()
-		slide.Completed:Once(function()
-			local burst = Instance.new("ParticleEmitter")
-			burst.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-			burst.Rate = 0
-			burst.Lifetime = NumberRange.new(0.4, 0.8)
-			burst.Speed = NumberRange.new(3, 6)
-			burst.SpreadAngle = Vector2.new(180, 180)
-			burst.Size = NumberSequence.new(0.35, 0)
-			burst.Color = ColorSequence.new(Theme.Color.GoldSoft)
-			burst.LightEmission = 1
-			burst.Parent = top
-			burst:Emit(18)
-			task.delay(1, function()
-				burst:Destroy()
-			end)
-			if target and target.Parent then
-				top.Name = `Life{count + 1}`
-				top.Parent = target
-			else
-				top:Destroy()
-			end
-		end)
+	local chip = top :: BasePart
+
+	-- 1. Punch in on the loser's stack.
+	shot(function()
+		return chip.Position
+	end, 3.2, 1.6, 42, 14)
+	task.wait(0.35)
+	-- 2. Rip it up with a spin.
+	local high = chip.CFrame * CFrame.new(1.6, 0, 0) * CFrame.Angles(math.rad(200), 0, 0)
+	local rip = TweenService:Create(
+		chip,
+		TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ CFrame = high }
+	)
+	rip:Play()
+	sparkle(chip, 10, Theme.Color.PurpleSoft)
+	rip.Completed:Wait()
+	-- 3. Fly over the taker's stack (the camera chases it).
+	local above = landing * CFrame.new(2.4, 0, 0) * CFrame.Angles(math.rad(360), 0, 0)
+	shot(function()
+		return chip.Position
+	end, 4, 2.2, 48, 10)
+	local fly = TweenService:Create(
+		chip,
+		TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+		{ CFrame = above }
+	)
+	fly:Play()
+	fly.Completed:Wait()
+	-- 4. SLAM.
+	shot(function()
+		return landing.Position
+	end, 3, 1.3, 36, 22)
+	local slam = TweenService:Create(
+		chip,
+		TweenInfo.new(0.12, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
+		{ CFrame = landing }
+	)
+	slam:Play()
+	slam.Completed:Wait()
+	RoomCamera.kick(0.35, 0.45)
+	sparkle(chip, 30, Theme.Color.GoldSoft)
+	local ring = part({
+		Name = "Shockwave",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.02, 0.6, 0.6),
+		CFrame = CFrame.new(landing.Position - Vector3.new(0, 0.06, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Theme.Color.GoldSoft,
+		Material = Enum.Material.Neon,
+		Transparency = 0.2,
+		Parent = folder,
+	})
+	TweenService:Create(ring, TweenInfo.new(0.45, Enum.EasingStyle.Quad), {
+		Size = Vector3.new(0.02, 5, 5),
+		Transparency = 1,
+	}):Play()
+	task.delay(0.5, function()
+		ring:Destroy()
 	end)
+	if target and target.Parent then
+		chip.Name = `Life{count + 1}`
+		chip.Parent = target
+	else
+		chip:Destroy()
+	end
+	tableJolt(chip)
+	-- 5. The stack builds itself back up.
+	task.wait(0.25)
+	if target and target.Parent then
+		rebuild(target)
+	end
+	task.wait(0.9)
+	RoomCamera.setShot(nil)
 end
 
 local lastState = nil
@@ -303,7 +445,13 @@ local function onReveal(data)
 	local losing = lastState.players[data.loser]
 	local taking = lastState.players[data.taker]
 	if losing and taking then
-		task.delay(1.4, moveChip, losing.seat, taking.seat)
+		task.delay(1.4, function()
+			local ok, err = pcall(moveChip, losing.seat, taking.seat)
+			if not ok then
+				RoomCamera.setShot(nil)
+				warn(`[HR:Bluff] chip move failed: {err}`)
+			end
+		end)
 	end
 	-- Light up the matching cards one by one, in time with the count on screen.
 	local claim = data.claim

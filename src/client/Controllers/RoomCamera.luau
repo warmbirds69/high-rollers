@@ -44,6 +44,23 @@ local function shotFor(userId: number): CFrame?
 	return CFrame.lookAt(eye, face + Vector3.new(0, 0.1, 0))
 end
 
+-- Short cinematic shots (table games): while set, the camera eases to this shot
+-- instead of the room view. `get` is called every frame so a shot can follow something.
+export type Shot = { get: () -> CFrame, fov: number, ease: number }
+local cinematic: Shot? = nil
+local shakeUntil = 0
+local shakeStrength = 0
+
+function RoomCamera.setShot(shot: Shot?)
+	cinematic = shot
+end
+
+-- A camera shake that fades over `duration` seconds.
+function RoomCamera.kick(strength: number, duration: number)
+	shakeStrength = strength
+	shakeUntil = os.clock() + duration
+end
+
 function RoomCamera.start(marker: BasePart, folder: Instance)
 	local current: CFrame? = nil
 	local currentFov = BASE_FOV
@@ -78,10 +95,27 @@ function RoomCamera.start(marker: BasePart, folder: Instance)
 			end
 		end
 
-		local alpha = 1 - math.exp(-dt * EASE)
+		local ease = EASE
+		local shot = cinematic
+		if shot then
+			target = shot.get()
+			targetFov = shot.fov
+			ease = shot.ease
+		end
+		local alpha = 1 - math.exp(-dt * ease)
 		current = if current then (current :: CFrame):Lerp(target, alpha) else target
 		currentFov += (targetFov - currentFov) * alpha
-		camera.CFrame = current :: CFrame
+		local view = current :: CFrame
+		local left = shakeUntil - os.clock()
+		if left > 0 then
+			local a = shakeStrength * math.min(1, left * 3)
+			view *= CFrame.new((math.random() - 0.5) * a, (math.random() - 0.5) * a, 0) * CFrame.Angles(
+				0,
+				0,
+				(math.random() - 0.5) * a * 0.05
+			)
+		end
+		camera.CFrame = view
 		camera.FieldOfView = currentFov
 	end)
 end

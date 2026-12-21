@@ -23,12 +23,14 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
    (bottom left), your **hand** (big cards, bottom centre), the **move panel** (right of the hand)
    and the **claim banner** (top centre).
 2. Hand: hover a card (it lifts), drag it left/right (the others make room), **Sort** and **Shuffle**.
-   Cards sway a little at rest and deal in from below each round.
+   Cards rest still (no idle sway) and deal in from below each round.
 3. Your turn: "YOUR TURN" pops, the hand hops, and the gold timer bar runs under the banner.
    Pick a count and a rank card, then **Raise to …**, or **Call Bluff!**.
 4. Reveal: TRUE! or BLUFF! slams in with a shake, the count ticks up ("3 Kings on the table · claimed 4"),
-   the matching cards on the felt light up gold one by one, and a chip lifts and slides
-   onto the winner's stack with a sparkle.
+   the matching cards on the felt light up gold one by one. Then the chip steal: the camera
+   punches in on the loser's stack, the chip rips up and flies (camera chasing), SLAMS onto the
+   taker's stack with a shockwave and camera shake, everything on the table jumps, and the
+   taker's chips float back into their stack one by one, glowing purple. Camera returns after.
 5. Win 2+ calls in a row: "🔥 ON FIRE ×n" over your hand, with flickering flames under it.
 6. Try Leave table during a match: it's hidden, and seat moves are refused. Forfeit, then it comes back.
 7. Win: WINNER! + confetti, then Credits in a toast.

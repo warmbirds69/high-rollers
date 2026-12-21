@@ -192,7 +192,7 @@ local function shuffleHand()
 end
 
 -- Springs every card towards its slot each frame; the dragged card follows the mouse.
-local function stepHand(dt: number, t: number)
+local function stepHand(dt: number)
 	local n = #views
 	if dragging then
 		local dx = (mouse().X - dragStart.X) / scale()
@@ -217,18 +217,27 @@ local function stepHand(dt: number, t: number)
 		elseif v.hover then
 			lift = -30
 			tr = 0
-		else
-			tr += math.sin(t * 1.6 + i) * 1.2 -- idle sway
-			ty += math.sin(t * 2 + i * 0.8) * 1.5
 		end
-		v.x += (tx - v.x) * k
-		v.y += (ty + lift - v.y) * k
-		v.rot += (tr - v.rot) * k
-		v.button.Position = UDim2.new(0.5, v.x, 1, v.y)
-		v.button.Rotation = v.rot
-		v.button.ZIndex = if v == dragging then 50 else 10 + i
 		local targetScale = if v == dragging then 1.12 elseif v.hover then 1.08 else 1
-		v.scale.Scale += (targetScale - v.scale.Scale) * k
+		local ty2 = ty + lift
+		-- Settled cards aren't touched at all (no per-frame UI updates at rest).
+		if
+			math.abs(tx - v.x) > 0.3
+			or math.abs(ty2 - v.y) > 0.3
+			or math.abs(tr - v.rot) > 0.05
+			or math.abs(targetScale - v.scale.Scale) > 0.002
+		then
+			v.x += (tx - v.x) * k
+			v.y += (ty2 - v.y) * k
+			v.rot += (tr - v.rot) * k
+			v.scale.Scale += (targetScale - v.scale.Scale) * k
+			v.button.Position = UDim2.new(0.5, math.floor(v.x + 0.5), 1, math.floor(v.y + 0.5))
+			v.button.Rotation = v.rot
+		end
+		local z = if v == dragging then 50 else 10 + i
+		if v.button.ZIndex ~= z then
+			v.button.ZIndex = z
+		end
 	end
 end
 
@@ -508,17 +517,31 @@ local function build()
 	})
 	local tally = Create("TextLabel", {
 		Name = "BluffTally",
-		BackgroundTransparency = 1,
+		BackgroundColor3 = Color3.fromRGB(12, 8, 18),
+		BackgroundTransparency = 0.2,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, CENTER_OFFSET / 2, 0.38, 80),
-		Size = UDim2.fromOffset(600, 44),
-		TextScaled = true,
+		Size = UDim2.fromOffset(0, 44),
+		AutomaticSize = Enum.AutomaticSize.X,
+		TextSize = 26,
 		FontFace = Font.fromName("Montserrat", Enum.FontWeight.Bold),
 		TextColor3 = Theme.Color.Text,
 		Text = "",
 		Visible = false,
 		ZIndex = 80,
-		Children = { Create("UIStroke", { Color = Color3.fromRGB(20, 10, 28), Thickness = 4 }) },
+		Children = {
+			Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			Create("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }),
+			Create(
+				"UIStroke",
+				{
+					Color = GOLD,
+					Thickness = 1.5,
+					Transparency = 0.4,
+					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				}
+			),
+		},
 		Parent = main,
 	})
 
@@ -548,7 +571,7 @@ local function build()
 	RunService.RenderStepped:Connect(function(dt)
 		t += dt
 		if hand.Visible then
-			stepHand(dt, t)
+			stepHand(dt)
 		end
 		-- Flames flicker while you're on a streak.
 		if streak >= 2 then
@@ -582,6 +605,10 @@ local function pop(label: TextLabel, text: string, color: Color3, hold: number)
 	label.TextColor3 = color
 	label.Visible = true
 	label.TextTransparency = 0
+	local stroke = label:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Transparency = 0
+	end
 	local s = label:FindFirstChild("Pop") :: UIScale?
 	if s then
 		s.Scale = 2.6
@@ -592,6 +619,10 @@ local function pop(label: TextLabel, text: string, color: Color3, hold: number)
 	task.delay(hold, function()
 		if label.Text == text then
 			TweenService:Create(label, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
+			local stroke = label:FindFirstChildOfClass("UIStroke")
+			if stroke then
+				TweenService:Create(stroke, TweenInfo.new(0.4), { Transparency = 1 }):Play()
+			end
 			task.delay(0.45, function()
 				if label.Text == text then
 					label.Visible = false
@@ -656,15 +687,20 @@ function BluffHud.onReveal(data, you: number?)
 	-- Count the matching cards up, one tick at a time.
 	ui.tally.Visible = true
 	ui.tally.TextTransparency = 0
+	ui.tally.BackgroundTransparency = 0.2
 	task.spawn(function()
 		local name = CalledBluff.RANKS[claim.rank]
 		for n = 0, data.actual do
 			ui.tally.Text = `{n} {name}{if n == 1 then "" else "s"} on the table · claimed {claim.count}`
-			ui.tally.TextColor3 = if n >= claim.count then GOLD else Theme.Color.Text
+			ui.tally.TextColor3 = if n >= claim.count then Theme.Color.GoldSoft else Color3.new(1, 1, 1)
 			task.wait(0.16)
 		end
 		task.wait(1.6)
-		TweenService:Create(ui.tally, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
+		TweenService
+			:Create(ui.tally, TweenInfo.new(0.4), { TextTransparency = 1, BackgroundTransparency = 1 })
+			:Play()
+		task.wait(0.45)
+		ui.tally.Visible = false
 	end)
 	if you then
 		if data.taker == you then
