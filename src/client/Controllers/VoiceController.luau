@@ -64,6 +64,15 @@ local function defaultVoiceOn(): boolean
 	return not ok or value ~= false
 end
 
+-- Roblox's mic button may switch the input off (Active) rather than set Muted,
+-- so either one counts as muted.
+local function inputMuted(input: AudioDeviceInput): boolean
+	local ok, muted = pcall(function()
+		return input.Muted == true or input.Active == false
+	end)
+	return ok and muted
+end
+
 local function wire(source: Instance, target: Instance, parent: Instance): Wire
 	local w = Instance.new("Wire")
 	w.SourceInstance = source
@@ -153,13 +162,17 @@ local function track(player: Player, input: AudioDeviceInput)
 			VoiceController.MuteChanged:Fire(player.UserId)
 			if player == Players.LocalPlayer then
 				-- Only this client knows its own mic state: tell the server so others see it.
-				print(`[HR:Voice] your mic is {if input.Muted then "muted" else "on"}`)
-				NetClient.fire("Voice_MicState", input.Muted == true)
+				local muted = inputMuted(input)
+				print(
+					`[HR:Voice] your mic is {if muted then "muted" else "on"} (Muted={input.Muted}, Active={input.Active})`
+				)
+				NetClient.fire("Voice_MicState", muted)
 			end
 		end
 		input:GetPropertyChangedSignal("Muted"):Connect(onMuted)
+		input:GetPropertyChangedSignal("Active"):Connect(onMuted)
 		if player == Players.LocalPlayer then
-			NetClient.fire("Voice_MicState", input.Muted == true)
+			NetClient.fire("Voice_MicState", inputMuted(input))
 		end
 		VoiceController.MuteChanged:Fire(player.UserId)
 	end)
@@ -259,10 +272,7 @@ function VoiceController.isMuted(userId: number): boolean
 	if not entry then
 		return false
 	end
-	local ok, muted = pcall(function()
-		return entry.input.Muted
-	end)
-	return ok and muted == true
+	return inputMuted(entry.input)
 end
 
 -- "Mute for me": through the room mix, or the character's voice emitter.
