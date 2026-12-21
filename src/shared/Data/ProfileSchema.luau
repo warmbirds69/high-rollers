@@ -36,6 +36,8 @@ export type Economy = {
 	vault: { streak: number, lastDay: number },
 	roomBonusDay: number, -- UTC day the first-room-visit bonus was last paid
 	allowanceAt: number, -- os.time() of the last House Allowance
+	soloDay: number, -- UTC day of soloPaid
+	soloPaid: number, -- solo table games paid Credits that day
 }
 
 export type Profile = {
@@ -67,6 +69,8 @@ function ProfileSchema.newEconomy(): Economy
 		vault = { streak = 0, lastDay = 0 },
 		roomBonusDay = 0,
 		allowanceAt = 0,
+		soloDay = 0,
+		soloPaid = 0,
 	}
 end
 
@@ -142,6 +146,8 @@ local function economy(value: any): Economy
 		result.xp = count(value.xp)
 		result.roomBonusDay = count(value.roomBonusDay)
 		result.allowanceAt = count(value.allowanceAt)
+		result.soloDay = count(value.soloDay)
+		result.soloPaid = count(value.soloPaid)
 		if type(value.vault) == "table" then
 			result.vault = { streak = count(value.vault.streak), lastDay = count(value.vault.lastDay) }
 		end

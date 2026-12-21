@@ -110,6 +110,38 @@ local function applyAllowance(player: Player, profile: ProfileSchema.Profile)
 	end
 end
 
+-- Fixed reward for finishing a table game (Credits + XP), with a notice.
+function EconomyService.gameReward(player: Player, game: string, won: boolean, solo: boolean)
+	local profile = ProfileService.get(player)
+	if not profile then
+		return
+	end
+	local e = profile.economy
+	local today = EconomyRules.dayOf(os.time())
+	if e.soloDay ~= today then
+		e.soloDay = today
+		e.soloPaid = 0
+	end
+	local credits = EconomyRules.gameCredits(won, solo, e.soloPaid)
+	if solo and credits > 0 then
+		e.soloPaid += 1
+	end
+	credit(profile, credits)
+	publish(player, profile)
+	local text = if won then `You won {game}!` else `{game} finished.`
+	if credits > 0 then
+		text ..= ` +{credits} Credits.`
+	elseif solo then
+		text ..= " Solo Credits are used up for today (XP still counts)."
+	end
+	notify(player, text)
+	EconomyService.addXp(
+		player,
+		EconomyRules.GAME_FINISH_XP + (if won then EconomyRules.GAME_WIN_XP else 0),
+		1.5
+	)
+end
+
 type ClaimResult = { ok: boolean, message: string?, credits: number?, day: number? }
 
 local function claimVault(player: Player): ClaimResult

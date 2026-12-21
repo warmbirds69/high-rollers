@@ -233,6 +233,15 @@ local function onPlayerAdded(player: Player)
 	end
 end
 
+-- Who sits at table seat `index` (0 = free), and how many table seats there are.
+function SeatService.tableOccupant(index: number): number
+	return Seating.occupant(state, "table", index) or 0
+end
+
+function SeatService.tableSeatCount(): number
+	return #map.tableSeats
+end
+
 function SeatService.init()
 	local env = RoomStateService.environment()
 	map = RoomMap.load(env)

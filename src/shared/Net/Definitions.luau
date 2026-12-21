@@ -129,6 +129,36 @@ local Definitions: { [string]: Definition } = {
 		from = "Server",
 	},
 
+	-- Called Bluff (room table game). Start: anyone seated at the table. Act: raise or call.
+	Bluff_Start = {
+		kind = "Function",
+		from = "Client",
+		args = {},
+		rate = { capacity = 3, refillPerSecond = 0.3 },
+	},
+	Bluff_Act = {
+		kind = "Function",
+		from = "Client",
+		args = {
+			Validate.struct({
+				kind = Validate.oneOf({ "raise", "call" }),
+				count = Validate.optional(Validate.number({ min = 1, max = 64, integer = true })),
+				suit = Validate.optional(Validate.number({ min = 1, max = 5, integer = true })),
+			}),
+		},
+		rate = { capacity = 6, refillPerSecond = 2 },
+	},
+	-- To each player: the table as they may see it (their own hand only).
+	Bluff_State = {
+		kind = "Event",
+		from = "Server",
+	},
+	-- Everyone: all hands shown after a call.
+	Bluff_Reveal = {
+		kind = "Event",
+		from = "Server",
+	},
+
 	-- Everyone: a purchase line for the chat ("aydenfart wears the Gold Nameplate").
 	Shop_Announce = {
 		kind = "Event",

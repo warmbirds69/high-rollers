@@ -1,0 +1,94 @@
+local H = require("./Harness")
+local B = require("../../src/shared/Games/CalledBluff")
+
+local function rng(seed)
+	local state = seed
+	return {
+		NextInteger = function(_, a, b)
+			state = (state * 1103515245 + 12345) % 2147483648
+			return a + state % (b - a + 1)
+		end,
+	}
+end
+
+local function players(n)
+	local list = {}
+	for i = 1, n do
+		table.insert(list, { id = -i, name = `P{i}`, bot = true, seat = i, lives = 0, hand = {} })
+	end
+	return list
+end
+
+return function()
+	H.suite("CalledBluff", function()
+		H.test("deck has 40 cards with 5 Wilds", function()
+			local deck = B.newDeck()
+			H.equal(#deck, 40, "size")
+			local wilds = 0
+			for _, c in deck do
+				if c == B.WILD then
+					wilds += 1
+				end
+			end
+			H.equal(wilds, 5, "wilds")
+		end)
+
+		H.test("new match deals 5 cards and 5 lives each", function()
+			local s = B.newMatch(players(4), 1, rng(1))
+			H.equal(B.cardsInPlay(s), 20, "20 cards")
+			H.equal(s.players[2].lives, 5, "lives")
+		end)
+
+		H.test("raises must go higher", function()
+			local claim = { count = 3, suit = 2, by = 1 }
+			H.equal(B.isHigher(claim, 3, 3, 20), true, "same count higher suit")
+			H.equal(B.isHigher(claim, 3, 1, 20), false, "same count lower suit")
+			H.equal(B.isHigher(claim, 4, 1, 20), true, "more cards")
+			H.equal(B.isHigher(claim, 21, 1, 20), false, "more than in play")
+			H.equal(B.minimumCount(claim, 1, 20), 4, "min on lower suit")
+			H.equal(B.minimumCount(claim, 5, 20), 3, "min on higher suit")
+		end)
+
+		H.test("a true claim costs the caller a life; a false one the claimer", function()
+			local s = B.newMatch(players(3), 1, rng(2))
+			s.players[1].hand = { 1, 1, B.WILD }
+			s.players[2].hand = { 1, 2 }
+			s.players[3].hand = { 3 }
+			B.apply(s, { kind = "raise", count = 4, suit = 1 }, rng(3))
+			local reveal = B.apply(s, { kind = "call" }, rng(3))
+			assert(reveal)
+			H.equal(reveal.actual, 4, "wild counts")
+			H.equal(reveal.loser, 2, "caller wrong")
+			H.equal(s.players[2].lives, 4, "life lost")
+			H.equal(#s.players[2].hand, 4, "fewer cards next round")
+			H.equal(s.turn, 2, "loser starts")
+
+			B.apply(s, { kind = "raise", count = B.cardsInPlay(s), suit = 5 }, rng(4))
+			local r2 = B.apply(s, { kind = "call" }, rng(4))
+			assert(r2)
+			H.equal(r2.loser, 2, "bluff caught")
+		end)
+
+		H.test("cannot call before any claim", function()
+			local s = B.newMatch(players(3), 1, rng(5))
+			H.equal(B.check(s, { kind = "call" }) ~= nil, true, "refused")
+		end)
+
+		H.test("AI-only matches always finish with one winner", function()
+			for seed = 1, 30 do
+				local r = rng(seed)
+				local s = B.newMatch(players(4), 1, r)
+				local steps = 0
+				while s.phase ~= "over" and steps < 2000 do
+					local action = B.decide(s, s.turn, B.STYLES[(s.turn % 3) + 1], r)
+					H.equal(B.check(s, action), nil, "AI action legal")
+					B.apply(s, action, r)
+					steps += 1
+				end
+				H.equal(s.phase, "over", `seed {seed} finished`)
+				assert(s.winner)
+				H.equal(s.players[s.winner].lives > 0, true, "winner alive")
+			end
+		end)
+	end)
+end

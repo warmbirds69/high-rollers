@@ -84,6 +84,23 @@ function EconomyRules.allowance(credits: number, lastAllowanceAt: number, now: n
 	return EconomyRules.ALLOWANCE_TO - credits
 end
 
+---------------------------------------------------------------- table games
+-- Fixed rewards for finishing a table game, the same however you played; a win adds
+-- a fixed bonus. Solo games (only AI opponents) pay Credits a few times a day.
+EconomyRules.GAME_FINISH = 50
+EconomyRules.GAME_WIN = 30
+EconomyRules.GAME_FINISH_XP = 40
+EconomyRules.GAME_WIN_XP = 20
+EconomyRules.SOLO_PAID_PER_DAY = 3
+
+-- Credits for one finished game. soloPaidToday = solo games already paid today.
+function EconomyRules.gameCredits(won: boolean, solo: boolean, soloPaidToday: number): number
+	if solo and soloPaidToday >= EconomyRules.SOLO_PAID_PER_DAY then
+		return 0
+	end
+	return EconomyRules.GAME_FINISH + (if won then EconomyRules.GAME_WIN else 0)
+end
+
 ---------------------------------------------------------------- levels and ranks
 -- XP for time spent in rooms (per active 2-minute tick), the vault and room visits.
 EconomyRules.TICK_XP = 10

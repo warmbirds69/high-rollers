@@ -73,6 +73,13 @@ return function()
 			H.equal(E.prestigeBetween(25, 49), 0, "none")
 		end)
 
+		H.test("table game rewards are fixed; solo pays 3 times a day", function()
+			H.equal(E.gameCredits(false, false, 0), 50, "finish")
+			H.equal(E.gameCredits(true, false, 9), 80, "win, multiplayer never capped")
+			H.equal(E.gameCredits(true, true, 2), 80, "third solo")
+			H.equal(E.gameCredits(true, true, 3), 0, "fourth solo")
+		end)
+
 		H.test("format adds commas", function()
 			H.equal(E.format(1234567), "1,234,567", "commas")
 			H.equal(E.format(100), "100", "small")
