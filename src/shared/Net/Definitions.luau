@@ -173,6 +173,51 @@ local Definitions: { [string]: Definition } = {
 		from = "Server",
 	},
 
+	-- Hot Streak (Shared/Games/HotStreak) at the room's table.
+	Streak_Start = {
+		kind = "Function",
+		from = "Client",
+		args = {},
+		rate = { capacity = 3, refillPerSecond = 0.3 },
+	},
+	Streak_Act = {
+		kind = "Function",
+		from = "Client",
+		args = {
+			Validate.struct({
+				kind = Validate.oneOf({ "play", "draw" }),
+				cards = Validate.optional(
+					Validate.array(Validate.number({ min = 2, max = 74, integer = true }), 4)
+				),
+				suit = Validate.optional(Validate.number({ min = 0, max = 3, integer = true })),
+				turn = Validate.number({ min = 0, max = 1e9, integer = true }),
+			}),
+		},
+		rate = { capacity = 6, refillPerSecond = 2 },
+	},
+	Streak_TagOut = {
+		kind = "Function",
+		from = "Client",
+		args = {},
+		rate = { capacity = 2, refillPerSecond = 0.2 },
+	},
+	Streak_TagIn = {
+		kind = "Function",
+		from = "Client",
+		args = {},
+		rate = { capacity = 3, refillPerSecond = 0.3 },
+	},
+	-- To each player: the table as they may see it (their own hand only).
+	Streak_State = {
+		kind = "Event",
+		from = "Server",
+	},
+	-- Everyone: one play or draw, with its score, chips and streak (for the show).
+	Streak_Played = {
+		kind = "Event",
+		from = "Server",
+	},
+
 	-- Everyone: a purchase line for the chat ("aydenfart wears the Gold Nameplate").
 	Shop_Announce = {
 		kind = "Event",

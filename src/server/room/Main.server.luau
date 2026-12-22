@@ -21,6 +21,7 @@ local services: { [string]: Bootstrap.Service } = {
 	CameraDirector = require(Room.CameraDirector),
 	ChipService = require(Room.ChipService),
 	CalledBluffService = require(Room.CalledBluffService),
+	HotStreakService = require(Room.HotStreakService),
 }
 
 Bootstrap.run("Room", services, {
@@ -37,4 +38,5 @@ Bootstrap.run("Room", services, {
 	"CameraDirector",
 	"ChipService",
 	"CalledBluffService",
+	"HotStreakService",
 })

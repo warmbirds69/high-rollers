@@ -17,6 +17,7 @@ local RoomCamera = require(script.Parent.RoomCamera)
 local RoomContext = require(script.Parent.RoomContext)
 local HeadBadges = require(script.Parent.Parent.UI.Screens.HeadBadges)
 local CalledBluffTable = require(script.Parent.CalledBluffTable)
+local HotStreakTable = require(script.Parent.HotStreakTable)
 local UIController = require(script.Parent.UIController)
 local Toast = require(script.Parent.Parent.UI.Components.Toast)
 
@@ -108,6 +109,7 @@ function RoomController.start()
 		onAudienceMic()
 		local rail = UIController.rail
 		CalledBluffTable.start(map, RoomContext.get(), rail) -- the table game
+		HotStreakTable.start(map, RoomContext.get(), rail) -- the streak card game
 		RoomHeader.new({
 			folder = folder,
 			fallbackName = env.displayName,

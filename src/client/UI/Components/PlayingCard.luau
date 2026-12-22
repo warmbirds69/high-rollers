@@ -65,9 +65,19 @@ function PlayingCard.face(holder: GuiObject, card: number)
 		Create("UIStroke", { Color = Theme.Color.Gold, Thickness = 2, Parent = holder })
 		return
 	end
-	local suit = CalledBluff.suitOf(card) + 1
+	PlayingCard.drawFace(holder, CalledBluff.RANK_LETTERS[rank], CalledBluff.suitOf(card))
+end
+
+-- A plain face: `letter` (A, K, 10, 7...) and suit 0-3 (♠ ♥ ♦ ♣) on white card.
+function PlayingCard.drawFace(holder: GuiObject, letter: string, suitIndex: number)
+	holder.BackgroundColor3 = PAPER
+	holder.BackgroundTransparency = 0
+	if not holder:FindFirstChildOfClass("UICorner") then
+		Create("UICorner", { CornerRadius = UDim.new(0.1, 0), Parent = holder })
+		Create("UIStroke", { Color = Color3.fromRGB(200, 192, 176), Thickness = 1, Parent = holder })
+	end
+	local suit = suitIndex + 1
 	local color = if suit == 2 or suit == 3 then RED else BLACK
-	local letter = CalledBluff.RANK_LETTERS[rank]
 	local function index(corner: boolean)
 		local frame = Create("Frame", {
 			BackgroundTransparency = 1,
@@ -105,6 +115,13 @@ function PlayingCard.face(holder: GuiObject, card: number)
 		Size = UDim2.fromScale(0.4, 0.2),
 	}).Parent =
 		holder
+end
+
+-- A standard 52-card deck card (Hot Streak): rank 2-14 + 20 * suit.
+function PlayingCard.standard(holder: GuiObject, card: number)
+	local rank = card % 20
+	local letters = { [11] = "J", [12] = "Q", [13] = "K", [14] = "A" }
+	PlayingCard.drawFace(holder, letters[rank] or tostring(rank), card // 20)
 end
 
 function PlayingCard.back(holder: GuiObject)
