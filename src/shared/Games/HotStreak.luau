@@ -44,6 +44,17 @@ HotStreak.RANK_LETTERS = {
 }
 HotStreak.SUIT_NAMES = { "Spades", "Hearts", "Diamonds", "Clubs" }
 
+-- Card modifiers, put on a card in your hand at the Forge by spending chips. They
+-- count when that card is played, then leave with it. Every roll gives one (never
+-- nothing); more chips = better odds of the rare one.
+HotStreak.MODS = {
+	holo = { name = "Holo", rarity = "Rare", text = "×1.5 multiplier when played" },
+	foil = { name = "Gold Foil", rarity = "Common", text = "+10 base points when played" },
+}
+HotStreak.FORGE_MIN = 2
+HotStreak.FORGE_MAX = 10
+HotStreak.HOLO_PER_CHIP = 0.08 -- 2 chips 16%, 5 chips 40%, 10 chips 80%
+
 export type Player = {
 	id: number,
 	name: string,
@@ -56,6 +67,7 @@ export type Player = {
 	best: number, -- best streak this match
 	plays: number, -- successful plays this match
 	roundWins: number,
+	mods: { [number]: string }?, -- card -> modifier id (cards in hand only)
 }
 
 export type State = {
@@ -86,6 +98,7 @@ export type Result = {
 	wentOut: boolean,
 	roundOver: boolean,
 	matchOver: boolean,
+	mods: { string }?, -- modifiers that fired, in order
 }
 
 export type Rng = any -- Random (Roblox) or a test stand-in with :NextInteger / :NextNumber
@@ -171,6 +184,7 @@ function HotStreak.deal(s: State, rng: Rng)
 	s.discard = {}
 	for _, p in s.players do
 		p.hand = {}
+		p.mods = {}
 		for _ = 1, HotStreak.HAND do
 			table.insert(p.hand, table.remove(s.deck) :: number)
 		end
@@ -268,8 +282,13 @@ function HotStreak.check(s: State, index: number, action: Action): string?
 	return "Unknown move."
 end
 
--- Base and multiplier of a play (before any Power Cards).
-function HotStreak.score(cards: { number }, wentOut: boolean): (number, number)
+-- Base and multiplier of a play, with the played cards' modifiers (`mods`: card -> id).
+-- Also returns the modifiers that fired, in order, for the show.
+function HotStreak.score(
+	cards: { number },
+	wentOut: boolean,
+	mods: { [number]: string }?
+): (number, number, { string })
 	local base = HotStreak.SET_BASE[#cards] or 0
 	for _, card in cards do
 		base += HotStreak.value(card)
@@ -277,7 +296,64 @@ function HotStreak.score(cards: { number }, wentOut: boolean): (number, number)
 	if wentOut then
 		base += HotStreak.GOING_OUT_BONUS
 	end
-	return base, HotStreak.SET_MULT[#cards] or 1
+	local mult = HotStreak.SET_MULT[#cards] or 1
+	local fired = {}
+	if mods then
+		for _, card in cards do
+			if mods[card] == "foil" then
+				base += 10
+				table.insert(fired, "foil")
+			end
+		end
+		for _, card in cards do
+			if mods[card] == "holo" then
+				mult *= 1.5
+				table.insert(fired, "holo")
+			end
+		end
+	end
+	return base, mult, fired
+end
+
+-- Odds for spending `chips` at the Forge: { holo = p, foil = 1 - p }.
+function HotStreak.forgeOdds(chips: number): { holo: number, foil: number }
+	local holo = math.clamp(chips * HotStreak.HOLO_PER_CHIP, 0, 1)
+	return { holo = holo, foil = 1 - holo }
+end
+
+-- Why `index` can't forge `card` with `chips` now; nil when they can.
+function HotStreak.checkForge(s: State, index: number, card: number, chips: number): string?
+	local p = s.players[index]
+	if not p then
+		return "Not in this match."
+	end
+	if s.phase ~= "play" then
+		return "Wait for the round to start."
+	end
+	if chips % 1 ~= 0 or chips < HotStreak.FORGE_MIN or chips > HotStreak.FORGE_MAX then
+		return `Put {HotStreak.FORGE_MIN} to {HotStreak.FORGE_MAX} chips on a card.`
+	end
+	if chips > p.chips then
+		return "You don't have that many chips."
+	end
+	if not table.find(p.hand, card) then
+		return "That card isn't in your hand."
+	end
+	if p.mods and p.mods[card] then
+		return "That card already has a modifier."
+	end
+	return nil
+end
+
+-- Spends the chips and rolls the modifier (call checkForge first). `roll` is a number
+-- in [0, 1) from the server's random source.
+function HotStreak.forge(s: State, index: number, card: number, chips: number, roll: number): string
+	local p = s.players[index]
+	p.chips -= chips
+	local mod = if roll < HotStreak.forgeOdds(chips).holo then "holo" else "foil"
+	p.mods = p.mods or {}
+	(p.mods :: { [number]: string })[card] = mod
+	return mod
 end
 
 local function nextTurn(s: State)
@@ -322,7 +398,12 @@ function HotStreak.apply(s: State, index: number, action: Action, rng: Rng): Res
 	local earned = HotStreak.chipsFor(p.streak)
 	p.chips += earned
 	local wentOut = #p.hand == 0
-	local base, mult = HotStreak.score(cards, wentOut)
+	local base, mult, fired = HotStreak.score(cards, wentOut, p.mods)
+	if p.mods then
+		for _, card in cards do
+			p.mods[card] = nil
+		end
+	end
 	local points = math.floor(base * mult + 0.5)
 	p.score += points
 	local result: Result = {
@@ -338,6 +419,7 @@ function HotStreak.apply(s: State, index: number, action: Action, rng: Rng): Res
 		wentOut = wentOut,
 		roundOver = false,
 		matchOver = false,
+		mods = fired,
 	}
 	if wentOut then
 		p.roundWins += 1

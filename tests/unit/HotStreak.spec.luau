@@ -104,6 +104,26 @@ return function()
 			H.equal(s.turn, 2, "next opener")
 		end)
 
+		H.test("forge: spends chips, odds grow with chips, holo multiplies", function()
+			local s = fixed({ C(6, HEART), C(6, CLUB) }, C(6, SPADE))
+			s.players[1].chips = 7
+			H.expect(S.checkForge(s, 1, C(6, HEART), 1) ~= nil, "too few")
+			H.expect(S.checkForge(s, 1, C(6, HEART), 8) ~= nil, "more than owned")
+			H.expect(S.checkForge(s, 1, C(9, HEART), 5) ~= nil, "not in hand")
+			H.equal(S.checkForge(s, 1, C(6, HEART), 5), nil, "ok")
+			H.equal(S.forgeOdds(5).holo, 0.4, "5 chips 40%")
+			H.equal(S.forgeOdds(10).holo, 0.8, "10 chips 80%")
+			H.equal(S.forge(s, 1, C(6, HEART), 5, 0.39), "holo", "roll under odds")
+			H.equal(s.players[1].chips, 2, "chips spent")
+			H.expect(S.checkForge(s, 1, C(6, HEART), 2) ~= nil, "already modified")
+			H.equal(S.forge(s, 1, C(6, CLUB), 2, 0.5), "foil", "roll over odds")
+			local r = S.apply(s, 1, { kind = "play", cards = { C(6, HEART), C(6, CLUB) } }, rng(1))
+			-- pair 50 + 12 + foil 10 + going out 150 = 222; x1.5 pair x1.5 holo
+			H.equal(r.base, 222, "foil adds base")
+			H.equal(r.mult, 2.25, "holo multiplies")
+			H.equal(#(r.mods or {}), 2, "both fired")
+		end)
+
 		H.test("AI matches always finish with a winner", function()
 			for seed = 1, 40 do
 				local r = rng(seed)

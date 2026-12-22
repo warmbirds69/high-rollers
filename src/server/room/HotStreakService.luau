@@ -56,6 +56,15 @@ local function tableIndexOf(player: Player): number?
 	return if spot and spot.kind == "table" then spot.index else nil
 end
 
+-- Your modifiers by card id as strings (remote tables can't have sparse number keys).
+local function modsView(p: HotStreak.Player): { [string]: string }
+	local out: { [string]: string } = {}
+	for card, mod in p.mods or {} :: { [number]: string } do
+		out[tostring(card)] = mod
+	end
+	return out
+end
+
 local function view(m: Match, forIndex: number?): { [string]: any }
 	local s = m.state
 	local list = {}
@@ -89,6 +98,7 @@ local function view(m: Match, forIndex: number?): { [string]: any }
 		busy = m.busy,
 		you = forIndex,
 		hand = if forIndex then table.clone(s.players[forIndex].hand) else nil,
+		mods = if forIndex then modsView(s.players[forIndex]) else nil,
 		roundWinner = s.roundWinner,
 		winner = s.winner,
 	}
@@ -115,6 +125,26 @@ local function broadcast()
 end
 
 local schedule: () -> ()
+
+-- Spends the chips and rolls (the server's own random source), then tells everyone.
+local function doForge(m: Match, index: number, card: number, chips: number): (string?, string?)
+	local problem = HotStreak.checkForge(m.state, index, card, chips)
+	if problem then
+		return nil, problem
+	end
+	local mod = HotStreak.forge(m.state, index, card, chips, rng:NextNumber())
+	local p = m.state.players[index]
+	Log.info("Streak", `{p.name} forged {HotStreak.label(card)} with {chips} chips: {mod}`)
+	NetServer.fireAll("Streak_Forged", {
+		by = index,
+		seat = p.seat,
+		name = p.name,
+		chips = chips,
+		mod = mod,
+	})
+	broadcast()
+	return mod, nil
+end
 
 local function settle(m: Match, index: number, reward: boolean)
 	if m.settled[index] then
@@ -185,6 +215,7 @@ local function act(m: Match, index: number, action: HotStreak.Action): string?
 		chips = result.chips,
 		streak = result.streak,
 		wentOut = result.wentOut,
+		mods = result.mods,
 		roundOver = result.roundOver,
 		matchOver = result.matchOver,
 	})
@@ -229,7 +260,13 @@ schedule = function()
 		if match ~= m or m.token ~= token or m.busy then
 			return
 		end
-		act(m, turn, HotStreak.decide(s, turn))
+		local action = HotStreak.decide(s, turn)
+		-- AI players forge the card they're about to play now and then.
+		local p = s.players[turn]
+		if isBot and action.kind == "play" and action.cards and p.chips >= 5 and rng:NextNumber() < 0.5 then
+			doForge(m, turn, action.cards[1], math.min(p.chips, HotStreak.FORGE_MAX))
+		end
+		act(m, turn, action)
 	end)
 end
 
@@ -360,6 +397,22 @@ local function onAct(
 	return { ok = true }
 end
 
+type ForgeResult = { ok: boolean, message: string?, mod: string?, odds: number? }
+
+local function onForge(player: Player, request: { card: number, chips: number }): ForgeResult
+	local m = match
+	local index = m and indexOfPlayer(m, player)
+	if not (m and index) then
+		return { ok = false, message = "You're not playing in this match." }
+	end
+	local odds = HotStreak.forgeOdds(request.chips).holo
+	local mod, problem = doForge(m, index, request.card, request.chips)
+	if not mod then
+		return { ok = false, message = problem }
+	end
+	return { ok = true, mod = mod, odds = odds }
+end
+
 local function handToBot(m: Match, index: number)
 	local p = m.state.players[index]
 	m.settled[index] = true
@@ -435,6 +488,7 @@ end
 function HotStreakService.init()
 	NetServer.handle("Streak_Start", start)
 	NetServer.handle("Streak_Act", onAct)
+	NetServer.handle("Streak_Forge", onForge)
 	NetServer.handle("Streak_TagOut", onTagOut)
 	NetServer.handle("Streak_TagIn", onTagIn)
 end

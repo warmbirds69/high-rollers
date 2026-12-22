@@ -40,6 +40,7 @@ function ChipStack.new()
 	self.count = 0 -- chips drawn (or on their way)
 	self.pieces = {}
 	self.queue = 0
+	self.lifted = 0
 	local viewport = Create("ViewportFrame", {
 		Name = "Viewport",
 		BackgroundTransparency = 1,
@@ -151,6 +152,34 @@ function ChipStack:dropOne()
 	fall:Play()
 end
 
+-- Lifts the top `n` chips off the stack (0 puts them all back): for dragging chips
+-- onto a card.
+function ChipStack:lift(n: number)
+	n = math.clamp(n, 0, #self.pieces)
+	if n == self.lifted then
+		return
+	end
+	self.lifted = n
+	local total = #self.pieces
+	for i, piece in self.pieces do
+		local up = i > total - n
+		local goal = slot(i)
+			+ (if up then Vector3.new(0, 0.7 + (i - (total - n)) * 0.05, 0.35) else Vector3.zero)
+		TweenService:Create(
+			piece,
+			TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ CFrame = goal }
+		):Play()
+	end
+	if n > 0 then
+		local tick = Instance.new("Sound")
+		tick.SoundId = CLICK
+		tick.Volume = 0.35
+		tick.PlaybackSpeed = 1.2 + n * 0.05
+		SoundService:PlayLocalSound(tick)
+	end
+end
+
 -- Shows `n` chips. More than drawn: the new ones drop in one after another (after a
 -- short wait, so they land as the score shows). Fewer: snaps down.
 function ChipStack:setCount(n: number)
@@ -158,6 +187,7 @@ function ChipStack:setCount(n: number)
 	local target = self.count + self.queue
 	if n < target then
 		self.queue = 0
+		self.lifted = 0
 		while self.count > n do
 			local piece = table.remove(self.pieces)
 			if piece then

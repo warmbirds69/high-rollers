@@ -195,6 +195,23 @@ local Definitions: { [string]: Definition } = {
 		},
 		rate = { capacity = 6, refillPerSecond = 2 },
 	},
+	-- Put chips on a card in your hand: the server rolls its modifier.
+	Streak_Forge = {
+		kind = "Function",
+		from = "Client",
+		args = {
+			Validate.struct({
+				card = Validate.number({ min = 2, max = 74, integer = true }),
+				chips = Validate.number({ min = 1, max = 99, integer = true }),
+			}),
+		},
+		rate = { capacity = 3, refillPerSecond = 0.5 },
+	},
+	-- Everyone: someone forged a card (who, which modifier, how many chips).
+	Streak_Forged = {
+		kind = "Event",
+		from = "Server",
+	},
 	Streak_TagOut = {
 		kind = "Function",
 		from = "Client",

@@ -8,13 +8,18 @@
 --                        for 8s; Tag out (click twice)
 --   score show (centre): the play's name, the base counting up, x multiplier, the
 --                        score slamming in, chips earned and the streak
---   chip stack (bottom left): ChipStack component, your match chips
+--   chip stack (bottom left): ChipStack component, your match chips. Press it and drag
+--                        up to lift chips (higher = more), drop them on a card in your
+--                        hand to forge it: a crate strip rolls and lands on its modifier
+--                        (Holo x1.5 rare, Gold Foil +10 common; odds shown while dragging)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
+local UserInputService = game:GetService("UserInputService")
+local SoundService = game:GetService("SoundService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local HotStreak = require(ReplicatedStorage.Shared.Games.HotStreak)
@@ -26,6 +31,7 @@ local Button = require(script.Parent.Parent.Components.Button)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local PlayingCard = require(script.Parent.Parent.Components.PlayingCard)
 local ChipStack = require(script.Parent.Parent.Components.ChipStack)
+local RoomCamera = require(script.Parent.Parent.Parent.Controllers.RoomCamera)
 
 local HotStreakHud = {}
 
@@ -41,6 +47,16 @@ local selected: { number } = {}
 local chosenSuit: number? = nil
 local cardViews: { [number]: Frame } = {}
 local sending = false
+local hovered: number? = nil -- hand card under the mouse
+local drag = nil -- { startY, count } while lifting chips
+local forging = false
+local HOLO_COLORS = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 90, 160)),
+	ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 220, 90)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(90, 255, 170)),
+	ColorSequenceKeypoint.new(0.75, Color3.fromRGB(90, 170, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 110, 255)),
+})
 
 local function invoke(name: string, payload: any?): boolean
 	local ok, result = pcall(NetClient.invoke, name, payload)
@@ -53,6 +69,11 @@ local function invoke(name: string, payload: any?): boolean
 		3
 	)
 	return false
+end
+
+local function modOf(card: number): string?
+	local mods = current and current.mods
+	return mods and mods[tostring(card)]
 end
 
 local function myTurn(): boolean
@@ -126,7 +147,11 @@ local function refreshControls()
 	ui.play:setDisabled(not mine or problem ~= nil or sending)
 	ui.play:setText(if #selected > 0 and problem == nil then `Play {comboName(selected)}` else "Play")
 	ui.draw:setDisabled(not mine or sending)
-	ui.hint.Text = if not mine then "" elseif #selected > 0 and problem then problem else ""
+	ui.hint.Text = if not mine
+		then "Drag chips from your stack onto a card to forge it."
+		elseif #selected > 0 and problem then problem
+		elseif #selected == 0 then "Click matching cards, then Play."
+		else "Play to keep your streak going."
 end
 
 local function layoutHand()
@@ -153,6 +178,12 @@ local function layoutHand()
 			view.Glow.Enabled = order ~= nil
 			local dim = myTurn() and not order and not playable(card)
 			view.Dim.Visible = dim
+			local mod = modOf(card)
+			view.Holo.Visible = mod == "holo"
+			view.Foil.Enabled = mod == "foil"
+			view.Tag.Visible = mod ~= nil
+			view.Tag.Text = if mod == "holo" then "HOLO ×1.5" elseif mod == "foil" then "FOIL +10" else ""
+			view.Target.Enabled = drag ~= nil and hovered == card
 		end
 	end
 end
@@ -208,6 +239,46 @@ local function buildHand()
 						ZIndex = 8,
 						Children = { Create("UICorner", { CornerRadius = UDim.new(0.1, 0) }) },
 					}),
+					Create("Frame", {
+						Name = "Holo",
+						BackgroundColor3 = Color3.new(1, 1, 1),
+						BackgroundTransparency = 0.45,
+						Size = UDim2.fromScale(1, 1),
+						Visible = false,
+						ZIndex = 6,
+						Children = {
+							Create("UICorner", { CornerRadius = UDim.new(0.1, 0) }),
+							Create("UIGradient", { Name = "Sheen", Color = HOLO_COLORS, Rotation = 35 }),
+						},
+					}),
+					Create("UIStroke", {
+						Name = "Foil",
+						Color = Color3.fromRGB(255, 214, 90),
+						Thickness = 4,
+						Enabled = true,
+						ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+					}),
+					Create("UIStroke", {
+						Name = "Target",
+						Color = Color3.fromRGB(120, 220, 255),
+						Thickness = 4,
+						Enabled = false,
+						ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+					}),
+					Create("TextLabel", {
+						Name = "Tag",
+						AnchorPoint = Vector2.new(0.5, 1),
+						Position = UDim2.new(0.5, 0, 1, -4),
+						Size = UDim2.new(1, -8, 0, 16),
+						BackgroundColor3 = Color3.fromRGB(20, 16, 28),
+						BackgroundTransparency = 0.15,
+						TextColor3 = Color3.fromRGB(255, 230, 140),
+						FontFace = Theme.Font.BodyStrong,
+						TextSize = 11,
+						Visible = false,
+						ZIndex = 9,
+						Children = { Create("UICorner", { CornerRadius = UDim.new(0, 4) }) },
+					}),
 					Create("TextLabel", {
 						Name = "Order",
 						AnchorPoint = Vector2.new(0.5, 0.5),
@@ -224,8 +295,23 @@ local function buildHand()
 				},
 			})
 			PlayingCard.standard(view, card)
+			view.Foil.Enabled = false
 			view.Activated:Connect(function()
 				toggle(card)
+			end)
+			view.MouseEnter:Connect(function()
+				hovered = card
+				if drag then
+					layoutHand()
+				end
+			end)
+			view.MouseLeave:Connect(function()
+				if hovered == card then
+					hovered = nil
+					if drag then
+						layoutHand()
+					end
+				end
 			end)
 			cardViews[card] = view
 		end
@@ -268,10 +354,29 @@ local function build()
 	title.Parent = banner
 	local line = Style.text("Title", "", { LayoutOrder = 2 })
 	line.Parent = banner
+	-- What you can play: the top card and one plain sentence.
+	local rule = Create("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(0, 46),
+		AutomaticSize = Enum.AutomaticSize.X,
+		LayoutOrder = 3,
+		Children = {
+			Style.list(
+				Enum.FillDirection.Horizontal,
+				10,
+				Enum.HorizontalAlignment.Center,
+				Enum.VerticalAlignment.Center
+			),
+		},
+		Parent = banner,
+	})
+	local topCard = Create("Frame", { Size = UDim2.fromOffset(32, 45), LayoutOrder = 1, Parent = rule })
+	local ruleText = Style.text("Body", "", { LayoutOrder = 2 })
+	ruleText.Parent = rule
 	local barBack = Create("Frame", {
 		BackgroundColor3 = Theme.Color.Card,
 		Size = UDim2.fromOffset(220, 4),
-		LayoutOrder = 3,
+		LayoutOrder = 4,
 		Children = { Style.corner(Theme.Radius.Pill) },
 		Parent = banner,
 	})
@@ -281,7 +386,7 @@ local function build()
 		Children = { Style.corner(Theme.Radius.Pill) },
 		Parent = barBack,
 	})
-	local tagIn = Button.new({ text = "Tag in", variant = "primary", icon = "users", layoutOrder = 4 })
+	local tagIn = Button.new({ text = "Tag in", variant = "primary", icon = "users", layoutOrder = 5 })
 	tagIn.Instance.Parent = banner
 	tagIn.Activated:Connect(function()
 		invoke("Streak_TagIn")
@@ -363,7 +468,7 @@ local function build()
 	local play = Button.new({ text = "Play", variant = "primary", size = "large", layoutOrder = 2 })
 	play.Instance.Size = UDim2.new(1, 0, 0, play.Instance.Size.Y.Offset)
 	play.Instance.Parent = panel
-	local draw = Button.new({ text = "Draw (streak resets)", variant = "secondary", layoutOrder = 3 })
+	local draw = Button.new({ text = "Draw a card", variant = "secondary", layoutOrder = 3 })
 	draw.Instance.Size = UDim2.new(1, 0, 0, draw.Instance.Size.Y.Offset)
 	draw.Instance.Parent = panel
 	local hint = Style.text("Meta", "", {
@@ -473,12 +578,34 @@ local function build()
 	stack.Instance.Visible = false
 	stack.Instance.Parent = main
 	Layers.applyScale(stack.Instance)
+	local dragTag = Create("TextLabel", {
+		Name = "DragTag",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 0, -6),
+		Size = UDim2.fromOffset(0, 26),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = Theme.Color.Panel,
+		BackgroundTransparency = 0.1,
+		TextColor3 = Theme.Color.Text,
+		FontFace = Theme.Font.BodyStrong,
+		TextSize = 14,
+		RichText = true,
+		Text = "",
+		Children = {
+			Style.corner(Theme.Radius.Pill),
+			Style.stroke(GOLD, 1, 0.4),
+			Style.padding(0, 10, 0, 10),
+		},
+		Parent = stack.Instance,
+	})
 
 	ui = {
 		main = main,
 		banner = banner,
 		title = title,
 		line = line,
+		topCard = topCard,
+		ruleText = ruleText,
 		bar = bar,
 		tagIn = tagIn,
 		dock = dock,
@@ -494,7 +621,9 @@ local function build()
 		showScore = showScore,
 		showExtra = showExtra,
 		stack = stack,
+		dragTag = dragTag,
 	}
+	HotStreakHud.wireForge()
 
 	RunService.RenderStepped:Connect(function()
 		if not (current and current.active and banner.Visible) then
@@ -504,6 +633,320 @@ local function build()
 		local total = if current.turn == current.you then 20 else 3
 		bar.Size = UDim2.fromScale(math.clamp(left / total, 0, 1), 1)
 	end)
+end
+
+---------------------------------------------------------------- the Forge
+
+local function rarityColor(mod: string): Color3
+	return if mod == "holo" then Color3.fromRGB(150, 200, 255) else Color3.fromRGB(255, 214, 90)
+end
+
+-- One tile of the crate strip.
+local function tile(mod: string, order: number): Frame
+	local info = HotStreak.MODS[mod]
+	local frame = Create("Frame", {
+		Size = UDim2.fromOffset(96, 120),
+		BackgroundColor3 = Color3.fromRGB(28, 24, 38),
+		LayoutOrder = order,
+		Children = {
+			Create("UICorner", { CornerRadius = UDim.new(0, 10) }),
+			Create("UIStroke", { Color = rarityColor(mod), Thickness = 2 }),
+			Create("TextLabel", {
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(0, 18),
+				Size = UDim2.new(1, 0, 0, 44),
+				Text = if mod == "holo" then "◆" else "✦",
+				TextScaled = true,
+				TextColor3 = rarityColor(mod),
+				FontFace = Theme.Font.BodyStrong,
+			}),
+			Create("TextLabel", {
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(0, 70),
+				Size = UDim2.new(1, 0, 0, 20),
+				Text = info.name,
+				TextSize = 15,
+				TextColor3 = Theme.Color.Text,
+				FontFace = Theme.Font.BodyStrong,
+			}),
+			Create("TextLabel", {
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(0, 92),
+				Size = UDim2.new(1, 0, 0, 16),
+				Text = string.upper(info.rarity),
+				TextSize = 11,
+				TextColor3 = rarityColor(mod),
+				FontFace = Theme.Font.BodyStrong,
+			}),
+		},
+	})
+	if mod == "holo" then
+		frame.BackgroundColor3 = Color3.fromRGB(60, 70, 110)
+		Create("UIGradient", { Color = HOLO_COLORS, Rotation = 35, Parent = frame })
+	end
+	return frame
+end
+
+-- The crate: a strip of possible modifiers (drawn from the same odds you rolled with)
+-- scrolls past the gold marker, slows down and stops on the one the server rolled.
+local function openCrate(mod: string, odds: number, card: number)
+	local main = ui.main
+	local overlay = Create("Frame", {
+		Name = "Forge",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.42),
+		Size = UDim2.fromOffset(620, 250),
+		BackgroundColor3 = Theme.Color.Panel,
+		BackgroundTransparency = 0.05,
+		ZIndex = 50,
+		Children = {
+			Style.corner(Theme.Radius.Panel),
+			Style.stroke(GOLD, 1.5, 0.2),
+			Create("UIScale", { Name = "Pop", Scale = 0.7 }),
+		},
+		Parent = main,
+	})
+	Layers.applyScale(overlay)
+	Create("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 10),
+		Size = UDim2.new(1, 0, 0, 24),
+		Text = `THE FORGE  ·  {HotStreak.label(card)}{SUITS[(card // 20) + 1]}  ·  Holo {math.floor(
+			odds * 100 + 0.5
+		)}%  ·  Gold Foil {100 - math.floor(odds * 100 + 0.5)}%`,
+		TextColor3 = Theme.Color.GoldSoft,
+		FontFace = Theme.Font.BodyStrong,
+		TextSize = 15,
+		ZIndex = 51,
+		Parent = overlay,
+	})
+	local window = Create("Frame", {
+		BackgroundColor3 = Color3.fromRGB(12, 10, 18),
+		Position = UDim2.fromOffset(10, 44),
+		Size = UDim2.new(1, -20, 0, 140),
+		ClipsDescendants = true,
+		ZIndex = 51,
+		Children = { Create("UICorner", { CornerRadius = UDim.new(0, 12) }) },
+		Parent = overlay,
+	})
+	local strip = Create("Frame", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 10),
+		Size = UDim2.fromOffset(0, 120),
+		AutomaticSize = Enum.AutomaticSize.X,
+		ZIndex = 52,
+		Children = { Style.list(Enum.FillDirection.Horizontal, 8) },
+		Parent = window,
+	})
+	local COUNT, STOP, STEP = 40, 34, 104
+	for i = 1, COUNT do
+		local m = if i == STOP then mod elseif math.random() < odds then "holo" else "foil"
+		tile(m, i).Parent = strip
+	end
+	Create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 0),
+		Size = UDim2.new(0, 4, 1, 0),
+		BackgroundColor3 = GOLD,
+		BorderSizePixel = 0,
+		ZIndex = 60,
+		Parent = window,
+	})
+	local result = Create("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 0, 1, -58),
+		Size = UDim2.new(1, 0, 0, 48),
+		Text = "",
+		TextScaled = true,
+		FontFace = Font.fromName("Montserrat", Enum.FontWeight.Heavy),
+		TextColor3 = rarityColor(mod),
+		ZIndex = 51,
+		Children = { Create("UIStroke", { Color = Color3.fromRGB(20, 10, 28), Thickness = 3 }) },
+		Parent = overlay,
+	})
+	TweenService
+		:Create(
+			overlay.Pop,
+			TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Scale = 1 }
+		)
+		:Play()
+	-- Land somewhere inside the winning tile, not always dead centre.
+	local width = window.AbsoluteSize.X / overlay.Pop.Scale
+	local finalX = -((STOP - 1) * STEP + 48) + width / 2 + math.random(-34, 34)
+	local spin = TweenService:Create(
+		strip,
+		TweenInfo.new(4.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+		{ Position = UDim2.fromOffset(finalX, 10) }
+	)
+	local lastTile = 0
+	local ticker = RunService.RenderStepped:Connect(function()
+		local passed = math.floor((-strip.Position.X.Offset + width / 2) / STEP)
+		if passed ~= lastTile then
+			lastTile = passed
+			local tick = Instance.new("Sound")
+			tick.SoundId = "rbxasset://sounds/clickfast.wav"
+			tick.Volume = 0.25
+			SoundService:PlayLocalSound(tick)
+		end
+	end)
+	spin:Play()
+	spin.Completed:Wait()
+	ticker:Disconnect()
+	for _, child in strip:GetChildren() do
+		if child:IsA("Frame") and child.LayoutOrder == STOP then
+			local scale = Create("UIScale", { Scale = 1, Parent = child })
+			TweenService:Create(
+				scale,
+				TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+				{ Scale = 1.12 }
+			):Play()
+		end
+	end
+	local info = HotStreak.MODS[mod]
+	result.Text = `{string.upper(info.name)}!  {info.text}`
+	local pop = Create("UIScale", { Scale = 2, Parent = result })
+	TweenService
+		:Create(pop, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+		:Play()
+	if mod == "holo" then
+		RoomCamera.kick(0.5, 0.4)
+	end
+	task.wait(1.8)
+	TweenService:Create(overlay.Pop, TweenInfo.new(0.2), { Scale = 0.6 }):Play()
+	task.wait(0.2)
+	overlay:Destroy()
+	-- The card in your hand flashes as it takes the modifier.
+	local view = cardViews[card]
+	if view then
+		local flash = Create("Frame", {
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0,
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 12,
+			Children = { Create("UICorner", { CornerRadius = UDim.new(0.1, 0) }) },
+			Parent = view,
+		})
+		TweenService:Create(flash, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+		task.delay(0.5, function()
+			flash:Destroy()
+		end)
+	end
+end
+
+local function dragText(n: number): string
+	if n < HotStreak.FORGE_MIN then
+		return `{n} chip · need {HotStreak.FORGE_MIN}+`
+	end
+	local holo = math.floor(HotStreak.forgeOdds(n).holo * 100 + 0.5)
+	return `{n} chips  ·  <font color="#96C8FF">Holo {holo}%</font>  ·  Foil {100 - holo}%`
+end
+
+function HotStreakHud.wireForge()
+	local stack = ui.stack
+	local box = stack.Instance
+	box.Active = true
+	ui.dragTag.Text = "Drag chips up, drop on a card"
+	box.InputBegan:Connect(function(input)
+		if
+			input.UserInputType ~= Enum.UserInputType.MouseButton1
+			and input.UserInputType ~= Enum.UserInputType.Touch
+		then
+			return
+		end
+		local mineChips = current and current.you and current.players[current.you].chips or 0
+		if forging or mineChips < 1 then
+			return
+		end
+		drag = {
+			startY = UserInputService:GetMouseLocation().Y,
+			count = 1,
+			max = math.min(mineChips, HotStreak.FORGE_MAX),
+		}
+		stack:lift(1)
+		ui.dragTag.Text = dragText(1)
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if not drag then
+			return
+		end
+		if
+			input.UserInputType == Enum.UserInputType.MouseMovement
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
+			local dy = drag.startY - UserInputService:GetMouseLocation().Y
+			local n = math.clamp(math.floor(dy / 14) + 1, 1, drag.max)
+			if n ~= drag.count then
+				drag.count = n
+				stack:lift(n)
+				ui.dragTag.Text = dragText(n)
+			end
+			layoutHand()
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if not drag then
+			return
+		end
+		if
+			input.UserInputType ~= Enum.UserInputType.MouseButton1
+			and input.UserInputType ~= Enum.UserInputType.Touch
+		then
+			return
+		end
+		local n, card = drag.count, hovered
+		drag = nil
+		layoutHand()
+		ui.dragTag.Text = "Drag chips up, drop on a card"
+		if not card or n < HotStreak.FORGE_MIN then
+			stack:lift(0)
+			if card then
+				Toast.show(`Put at least {HotStreak.FORGE_MIN} chips on a card.`, "info", 3)
+			end
+			return
+		end
+		forging = true
+		local ok, result = pcall(NetClient.invoke, "Streak_Forge", { card = card, chips = n })
+		if ok and type(result) == "table" and result.ok then
+			task.spawn(function()
+				openCrate(result.mod, result.odds or 0, card)
+				forging = false
+			end)
+		else
+			forging = false
+			stack:lift(0)
+			Toast.show(
+				if ok
+						and type(result) == "table"
+						and result.message
+					then result.message
+					else "Couldn't forge that card.",
+				"error",
+				3
+			)
+		end
+	end)
+	-- The holo sheen drifts across modified cards.
+	RunService.RenderStepped:Connect(function()
+		local t = os.clock()
+		for _, view in cardViews do
+			if view.Holo.Visible then
+				view.Holo.Sheen.Offset = Vector2.new(math.sin(t * 1.6) * 0.5, 0)
+				view.Holo.Sheen.Rotation = 35 + math.sin(t * 0.9) * 20
+			end
+		end
+	end)
+end
+
+-- Someone else forged a card: a short line for the table.
+function HotStreakHud.onForged(data)
+	if type(data) ~= "table" or (current and data.by == current.you) then
+		return
+	end
+	local info = HotStreak.MODS[data.mod]
+	if info then
+		Toast.show(`{data.name} put {data.chips} chips on a card: {info.name}!`, "info", 3)
+	end
 end
 
 local function setSeatRow(visible: boolean)
@@ -545,11 +988,26 @@ function HotStreakHud.render(state)
 		end
 	end
 	ui.tagIn.Instance.Visible = state.you == nil and atTable and botSpot and state.phase ~= "over"
-	local top = state.top and `{HotStreak.label(state.top)}{SUITS[(state.top // 20) + 1]}` or "?"
-	ui.title.Text =
-		`HOT STREAK · ROUND {state.round}/{state.rounds} · TOP {top} · PLAY {SUITS[state.suit + 1]} OR {HotStreak.label(
-			state.top or 2
-		)}`
+	ui.title.Text = `HOT STREAK  ·  ROUND {state.round} OF {state.rounds}`
+	if ui.shownTop ~= state.top and state.top then
+		ui.shownTop = state.top
+		ui.topCard:ClearAllChildren()
+		PlayingCard.standard(ui.topCard, state.top)
+	end
+	local suitWord = HotStreak.SUIT_NAMES[state.suit + 1]
+	local rank = HotStreak.label(state.top or 2)
+	local mine = state.turn == state.you and state.phase == "play"
+	local anyPlay = false
+	if mine then
+		for _, card in state.hand or {} do
+			if playable(card) then
+				anyPlay = true
+			end
+		end
+	end
+	ui.ruleText.Text = if mine and not anyPlay
+		then "Nothing matches. Draw a card (your streak resets)."
+		else `Match: {SUITS[state.suit + 1]} {suitWord} or a {rank}  ·  8s are wild`
 	local turnPlayer = state.players[state.turn]
 	if state.phase == "over" then
 		local w = state.winner and state.players[state.winner]
@@ -565,8 +1023,13 @@ function HotStreakHud.render(state)
 		ui.line.Text = `{turnPlayer and turnPlayer.name or "?"}'s turn`
 	end
 	if playing then
-		local mine = state.players[state.you]
-		ui.stack:setCount(mine.chips)
+		local chips = state.players[state.you].chips
+		ui.stack:setCount(chips)
+		if not drag then
+			ui.dragTag.Text = if chips < HotStreak.FORGE_MIN
+				then "Play without drawing to earn chips"
+				else "Drag chips up, drop on a card"
+		end
 	end
 	buildHand()
 	refreshControls()
@@ -621,6 +1084,14 @@ function HotStreakHud.onPlayed(data)
 			task.wait(0.03)
 		end
 		ui.showMath.Text = `{data.base} × {data.mult}`
+		local tags = {}
+		for _, mod in data.mods or {} do
+			table.insert(tags, if mod == "holo" then "HOLO ×1.5" else "FOIL +10")
+		end
+		if #tags > 0 then
+			ui.showMath.Text ..= `   ✦ {table.concat(tags, "  ✦ ")}`
+			RoomCamera.kick(0.35, 0.3)
+		end
 		task.wait(0.18)
 		if showToken ~= token then
 			return

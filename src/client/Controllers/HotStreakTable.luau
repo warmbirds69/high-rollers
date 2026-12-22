@@ -462,6 +462,7 @@ function HotStreakTable.start(roomMap: Model, context, rail)
 		drawAll(state)
 	end)
 	NetClient.on("Streak_Played", onPlayed)
+	NetClient.on("Streak_Forged", HotStreakHud.onForged)
 
 	if rail then
 		local button = rail:add("HotStreak", "sparkles", "Play Hot Streak (or tag in)", 5)
