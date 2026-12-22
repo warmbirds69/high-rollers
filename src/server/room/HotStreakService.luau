@@ -33,7 +33,7 @@ local GAME = "Hot Streak"
 local TURN_SECONDS = 20
 local BOT_THINK = { 1.2, 2.4 }
 local PLAY_PAUSE = 1.1 -- lets the cards land and the score count before the next turn
-local ROUND_PAUSE = 6
+local ROUND_PAUSE = 7 -- the round results screen
 local MIN_MOVES_FOR_REWARD = 2
 local BOT_NAMES = { "Ace", "Vega", "Nova", "Rex", "Lux", "Juno", "Orion" }
 
@@ -100,6 +100,8 @@ local function view(m: Match, forIndex: number?): { [string]: any }
 		hand = if forIndex then table.clone(s.players[forIndex].hand) else nil,
 		mods = if forIndex then modsView(s.players[forIndex]) else nil,
 		roundWinner = s.roundWinner,
+		roundResults = s.roundResults,
+		tiebreak = s.tiebreak,
 		winner = s.winner,
 	}
 end
@@ -216,6 +218,8 @@ local function act(m: Match, index: number, action: HotStreak.Action): string?
 		streak = result.streak,
 		wentOut = result.wentOut,
 		mods = result.mods,
+		combo = result.combo,
+		roundResults = result.roundResults,
 		roundOver = result.roundOver,
 		matchOver = result.matchOver,
 	})

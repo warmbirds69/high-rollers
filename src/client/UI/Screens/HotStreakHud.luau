@@ -39,7 +39,6 @@ local GOLD = Theme.Color.Gold
 local FIRE = Color3.fromRGB(255, 132, 38)
 local SUITS = { "♠", "♥", "♦", "♣" }
 local CARD_W = 78
-local LIFT = 26
 
 local ui = nil
 local current = nil
@@ -154,36 +153,58 @@ local function refreshControls()
 		else "Play to keep your streak going."
 end
 
+-- The hand feels like real cards (the same spring hand as Called Bluff): fanned, each
+-- card springs to its slot every frame; hover lifts, tilts towards the mouse and grows;
+-- picked cards ride higher with a gold edge; drag a card sideways to reorder.
+local SPACING_MAX = 66
+local CARD_H = math.floor(CARD_W * 1.4)
+local springs: { [number]: any } = {} -- card -> { x, y, rot, scale, hover }
+local order: { number } = {} -- cards left to right as you arranged them
+local pressing = nil -- { card, start, fromX, moved }
+
+local function spacing(n: number): number
+	return if n <= 1 then 0 else math.min(SPACING_MAX, 520 / (n - 1))
+end
+
+local function rest(i: number, n: number): (number, number, number)
+	local d = i - (n + 1) / 2
+	return d * spacing(n), d * d * 3 - 18, d * 4
+end
+
+local function mouse(): Vector2
+	return UserInputService:GetMouseLocation()
+end
+
+local function handScale(): number
+	return ui.handScale and ui.handScale.Scale or 1
+end
+
+-- Picked / playable / modifier looks (positions are left to the springs).
 local function layoutHand()
-	local hand = (current and current.hand) or {}
-	local n = #hand
-	local spacing = if n <= 1 then 0 else math.min(CARD_W + 6, 640 / (n - 1))
-	local width = (n - 1) * spacing + CARD_W
-	ui.hand.Size = UDim2.fromOffset(math.max(width, CARD_W), CARD_W * 1.4 + LIFT)
-	for i, card in hand do
+	local n = #order
+	ui.hand.Size = UDim2.fromOffset((n - 1) * spacing(n) + CARD_W + 60, CARD_H + 70)
+	for _, card in order do
 		local view = cardViews[card]
 		if view then
-			local order = table.find(selected, card)
-			local x = (i - 1) * spacing
-			local y = if order then 0 else LIFT
-			TweenService:Create(
-				view,
-				TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-				{ Position = UDim2.fromOffset(x, y) }
-			):Play()
-			view.ZIndex = i
+			local picked = table.find(selected, card)
 			local badge = view:FindFirstChild("Order")
-			badge.Visible = order ~= nil and #selected > 1
-			badge.Text = tostring(order or "")
-			view.Glow.Enabled = order ~= nil
-			local dim = myTurn() and not order and not playable(card)
-			view.Dim.Visible = dim
+			badge.Visible = picked ~= nil and #selected > 1
+			badge.Text = tostring(picked or "")
+			view.Dim.Visible = myTurn() and not picked and not playable(card)
 			local mod = modOf(card)
 			view.Holo.Visible = mod == "holo"
-			view.Foil.Enabled = mod == "foil"
 			view.Tag.Visible = mod ~= nil
 			view.Tag.Text = if mod == "holo" then "HOLO ×1.5" elseif mod == "foil" then "FOIL +10" else ""
-			view.Target.Enabled = drag ~= nil and hovered == card
+			local edge = view.Edge
+			if drag ~= nil and hovered == card then
+				edge.Color, edge.Thickness = Color3.fromRGB(120, 220, 255), 4
+			elseif picked then
+				edge.Color, edge.Thickness = GOLD, 3
+			elseif mod == "foil" then
+				edge.Color, edge.Thickness = Color3.fromRGB(255, 214, 90), 4
+			else
+				edge.Color, edge.Thickness = Color3.fromRGB(200, 192, 176), 1
+			end
 		end
 	end
 end
@@ -205,8 +226,87 @@ local function toggle(card: number)
 	if #selected == 0 or HotStreak.rankOf(selected[1]) ~= HotStreak.WILD_RANK then
 		chosenSuit = nil
 	end
+	local tick = Instance.new("Sound")
+	tick.SoundId = "rbxasset://sounds/clickfast.wav"
+	tick.Volume = 0.3
+	tick.PlaybackSpeed = if at then 0.85 else 1.15
+	SoundService:PlayLocalSound(tick)
 	layoutHand()
 	refreshControls()
+end
+
+local function sortOrder()
+	table.sort(order, function(a, b)
+		local ra, rb = HotStreak.rankOf(a), HotStreak.rankOf(b)
+		if ra ~= rb then
+			return ra < rb
+		end
+		return a < b
+	end)
+end
+
+-- Springs every card towards its slot each frame.
+local function stepHand(dt: number)
+	local n = #order
+	if n == 0 then
+		return
+	end
+	local m = mouse()
+	if pressing and not pressing.moved and math.abs(m.X - pressing.start.X) > 8 then
+		pressing.moved = true
+	end
+	local dragged = pressing and pressing.moved and pressing.card
+	if dragged then
+		local x = pressing.fromX + (m.X - pressing.start.X) / handScale()
+		local slot = math.clamp(math.floor(x / math.max(spacing(n), 1) + (n + 1) / 2 + 0.5), 1, n)
+		local at = table.find(order, dragged)
+		if at and at ~= slot then
+			table.remove(order, at)
+			table.insert(order, slot, dragged)
+		end
+	end
+	local k = 1 - math.exp(-dt * 16)
+	for i, card in order do
+		local sp = springs[card]
+		local view = cardViews[card]
+		if sp and view then
+			local tx, ty, tr = rest(i, n)
+			local targetScale = 1
+			if card == dragged then
+				tx = pressing.fromX + (m.X - pressing.start.X) / handScale()
+				ty, tr, targetScale = -70, 0, 1.12
+			else
+				if table.find(selected, card) then
+					ty -= 44
+					targetScale = 1.05
+				end
+				if sp.hover then
+					ty -= 22
+					targetScale += 0.06
+					-- Tilt towards the mouse, like picking up a real card.
+					local centre = view.AbsolutePosition.X + view.AbsoluteSize.X / 2
+					tr = math.clamp((m.X - centre) / CARD_W * 9, -9, 9)
+				end
+			end
+			if
+				math.abs(tx - sp.x) > 0.3
+				or math.abs(ty - sp.y) > 0.3
+				or math.abs(tr - sp.rot) > 0.05
+				or math.abs(targetScale - sp.scale.Scale) > 0.002
+			then
+				sp.x += (tx - sp.x) * k
+				sp.y += (ty - sp.y) * k
+				sp.rot += (tr - sp.rot) * k
+				sp.scale.Scale += (targetScale - sp.scale.Scale) * k
+				view.Position = UDim2.new(0.5, math.floor(sp.x + 0.5), 1, math.floor(sp.y + 0.5))
+				view.Rotation = sp.rot
+			end
+			local z = if card == dragged then 60 elseif sp.hover then 40 else 10 + i
+			if view.ZIndex ~= z then
+				view.ZIndex = z
+			end
+		end
+	end
 end
 
 local function buildHand()
@@ -215,19 +315,23 @@ local function buildHand()
 	for _, card in hand do
 		keep[card] = true
 		if not cardViews[card] then
+			local scale = Instance.new("UIScale")
 			local view = Create("TextButton", {
 				Name = "Card",
 				Text = "",
 				AutoButtonColor = false,
-				Size = UDim2.fromOffset(CARD_W, math.floor(CARD_W * 1.4)),
-				Position = UDim2.fromOffset(0, LIFT + 60),
+				AnchorPoint = Vector2.new(0.5, 1),
+				Size = UDim2.fromOffset(CARD_W, CARD_H),
+				Position = UDim2.new(0.5, 0, 1, 260),
 				Parent = ui.hand,
 				Children = {
+					scale,
+					Create("UICorner", { CornerRadius = UDim.new(0.1, 0) }),
+					-- One edge that shows the card's state (one UIStroke per object).
 					Create("UIStroke", {
-						Name = "Glow",
-						Color = GOLD,
-						Thickness = 3,
-						Enabled = false,
+						Name = "Edge",
+						Color = Color3.fromRGB(200, 192, 176),
+						Thickness = 1,
 						ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 					}),
 					Create("Frame", {
@@ -250,20 +354,6 @@ local function buildHand()
 							Create("UICorner", { CornerRadius = UDim.new(0.1, 0) }),
 							Create("UIGradient", { Name = "Sheen", Color = HOLO_COLORS, Rotation = 35 }),
 						},
-					}),
-					Create("UIStroke", {
-						Name = "Foil",
-						Color = Color3.fromRGB(255, 214, 90),
-						Thickness = 4,
-						Enabled = true,
-						ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-					}),
-					Create("UIStroke", {
-						Name = "Target",
-						Color = Color3.fromRGB(120, 220, 255),
-						Thickness = 4,
-						Enabled = false,
-						ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 					}),
 					Create("TextLabel", {
 						Name = "Tag",
@@ -292,25 +382,44 @@ local function buildHand()
 						ZIndex = 9,
 						Children = { Style.corner(Theme.Radius.Pill) },
 					}),
+					-- A soft shadow under the card.
+					Create("Frame", {
+						Name = "Shadow",
+						BackgroundColor3 = Color3.new(0, 0, 0),
+						BackgroundTransparency = 0.6,
+						Position = UDim2.fromOffset(5, 8),
+						Size = UDim2.fromScale(1, 1),
+						ZIndex = -1,
+						Children = { Create("UICorner", { CornerRadius = UDim.new(0.1, 0) }) },
+					}),
 				},
 			})
 			PlayingCard.standard(view, card)
-			view.Foil.Enabled = false
-			view.Activated:Connect(function()
-				toggle(card)
-			end)
+			local sp = { x = 0, y = 260 + #order * 40, rot = 0, scale = scale, hover = false }
+			springs[card] = sp
+			table.insert(order, card)
 			view.MouseEnter:Connect(function()
+				sp.hover = true
 				hovered = card
 				if drag then
 					layoutHand()
 				end
 			end)
 			view.MouseLeave:Connect(function()
+				sp.hover = false
 				if hovered == card then
 					hovered = nil
 					if drag then
 						layoutHand()
 					end
+				end
+			end)
+			view.InputBegan:Connect(function(input)
+				if
+					input.UserInputType == Enum.UserInputType.MouseButton1
+					or input.UserInputType == Enum.UserInputType.Touch
+				then
+					pressing = { card = card, start = mouse(), fromX = sp.x, moved = false }
 				end
 			end)
 			cardViews[card] = view
@@ -320,6 +429,11 @@ local function buildHand()
 		if not keep[card] then
 			view:Destroy()
 			cardViews[card] = nil
+			springs[card] = nil
+			local at = table.find(order, card)
+			if at then
+				table.remove(order, at)
+			end
 		end
 	end
 	for i = #selected, 1, -1 do
@@ -350,9 +464,9 @@ local function build()
 		Parent = main,
 	})
 	Layers.applyScale(banner)
-	local title = Style.text("Meta", "", { LayoutOrder = 1, TextColor3 = Theme.Color.GoldSoft })
+	local title = Style.text("Title", "", { LayoutOrder = 1, TextColor3 = GOLD })
 	title.Parent = banner
-	local line = Style.text("Title", "", { LayoutOrder = 2 })
+	local line = Style.text("BodyStrong", "", { LayoutOrder = 2 })
 	line.Parent = banner
 	-- What you can play: the top card and one plain sentence.
 	local rule = Create("Frame", {
@@ -398,7 +512,7 @@ local function build()
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -10),
-		Size = UDim2.fromOffset(0, CARD_W * 1.4 + LIFT),
+		Size = UDim2.fromOffset(0, math.floor(CARD_W * 1.4) + 70),
 		AutomaticSize = Enum.AutomaticSize.X,
 		Visible = false,
 		Children = {
@@ -411,12 +525,12 @@ local function build()
 		},
 		Parent = main,
 	})
-	Layers.applyScale(dock)
+	local dockScale = Layers.applyScale(dock)
 	local hand = Create("Frame", {
 		Name = "StreakHand",
 		BackgroundTransparency = 1,
 		LayoutOrder = 1,
-		Size = UDim2.fromOffset(CARD_W, CARD_W * 1.4 + LIFT),
+		Size = UDim2.fromOffset(CARD_W, math.floor(CARD_W * 1.4) + 70),
 		Parent = dock,
 	})
 	local panel = Create("Frame", {
@@ -434,6 +548,53 @@ local function build()
 		},
 		Parent = dock,
 	})
+	-- Your numbers: score (gold), chips (purple), streak (fire).
+	local stats = Create("Frame", {
+		Name = "Stats",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 46),
+		LayoutOrder = 0,
+		Children = { Style.list(Enum.FillDirection.Horizontal, 6, Enum.HorizontalAlignment.Center) },
+		Parent = panel,
+	})
+	local function stat(name: string, color: Color3, order: number)
+		local value = Create("TextLabel", {
+			Name = "Value",
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 24),
+			Text = "0",
+			TextScaled = true,
+			FontFace = Font.fromName("Montserrat", Enum.FontWeight.Heavy),
+			TextColor3 = color,
+		})
+		Create("Frame", {
+			BackgroundColor3 = Color3.fromRGB(18, 15, 24),
+			Size = UDim2.fromOffset(58, 46),
+			LayoutOrder = order,
+			Children = {
+				Style.corner(8),
+				Create("UIStroke", { Color = color, Thickness = 1, Transparency = 0.5 }),
+				Style.padding(4, 4, 2, 4),
+				Style.list(Enum.FillDirection.Vertical, 0, Enum.HorizontalAlignment.Center),
+				value,
+				Create("TextLabel", {
+					BackgroundTransparency = 1,
+					Size = UDim2.new(1, 0, 0, 12),
+					Text = name,
+					TextSize = 10,
+					FontFace = Theme.Font.BodyStrong,
+					TextColor3 = color,
+					LayoutOrder = 2,
+				}),
+				Create("UIScale", { Name = "Pop" }),
+			},
+			Parent = stats,
+		})
+		return value
+	end
+	local scoreValue = stat("SCORE", GOLD, 1)
+	local chipsValue = stat("CHIPS", Color3.fromRGB(168, 120, 255), 2)
+	local streakValue = stat("STREAK", FIRE, 3)
 	local suits = Create("Frame", {
 		Name = "Suits",
 		BackgroundTransparency = 1,
@@ -622,7 +783,45 @@ local function build()
 		showExtra = showExtra,
 		stack = stack,
 		dragTag = dragTag,
+		handScale = dockScale,
+		scoreValue = scoreValue,
+		chipsValue = chipsValue,
+		streakValue = streakValue,
 	}
+	-- Sort lives at the bottom of the panel.
+	local sort = Create("TextButton", {
+		Text = "Sort cards",
+		BackgroundTransparency = 1,
+		TextColor3 = Theme.Color.GoldSoft,
+		FontFace = Theme.Font.BodyStrong,
+		TextSize = 13,
+		Size = UDim2.new(1, 0, 0, 18),
+		LayoutOrder = 6,
+		Parent = panel,
+	})
+	sort.Activated:Connect(function()
+		sortOrder()
+	end)
+	RunService.RenderStepped:Connect(function(dt)
+		if dock.Visible then
+			stepHand(dt)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if
+			pressing
+			and (
+				input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch
+			)
+		then
+			local p = pressing
+			pressing = nil
+			if not p.moved then
+				toggle(p.card)
+			end
+		end
+	end)
 	HotStreakHud.wireForge()
 
 	RunService.RenderStepped:Connect(function()
@@ -988,7 +1187,9 @@ function HotStreakHud.render(state)
 		end
 	end
 	ui.tagIn.Instance.Visible = state.you == nil and atTable and botSpot and state.phase ~= "over"
-	ui.title.Text = `HOT STREAK  ·  ROUND {state.round} OF {state.rounds}`
+	ui.title.Text = if state.tiebreak and state.round > state.rounds
+		then "TIEBREAKER ROUND"
+		else `ROUND {state.round} / {state.rounds}`
 	if ui.shownTop ~= state.top and state.top then
 		ui.shownTop = state.top
 		ui.topCard:ClearAllChildren()
@@ -1023,8 +1224,25 @@ function HotStreakHud.render(state)
 		ui.line.Text = `{turnPlayer and turnPlayer.name or "?"}'s turn`
 	end
 	if playing then
-		local chips = state.players[state.you].chips
+		local myRow = state.players[state.you]
+		local chips = myRow.chips
 		ui.stack:setCount(chips)
+		local function setStat(label: TextLabel, value: number)
+			local text = tostring(value)
+			if label.Text ~= text then
+				label.Text = text
+				local pop = (label.Parent :: Instance):FindFirstChild("Pop") :: UIScale
+				pop.Scale = 1.25
+				TweenService:Create(
+					pop,
+					TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+					{ Scale = 1 }
+				):Play()
+			end
+		end
+		setStat(ui.scoreValue, myRow.score)
+		setStat(ui.chipsValue, chips)
+		setStat(ui.streakValue, myRow.streak)
 		if not drag then
 			ui.dragTag.Text = if chips < HotStreak.FORGE_MIN
 				then "Play without drawing to earn chips"
@@ -1052,6 +1270,122 @@ end
 local showToken = 0
 
 -- One play or draw, for everyone: the score show in the middle of the screen.
+-- End of a round (and of the match): who went out, everyone's change and new total.
+local function showRound(data)
+	local results = data.roundResults
+	if type(results) ~= "table" or not current then
+		return
+	end
+	local over = data.matchOver
+	local panel = Create("Frame", {
+		Name = "RoundResults",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.45),
+		Size = UDim2.fromOffset(420, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = Theme.Color.Panel,
+		BackgroundTransparency = 0.04,
+		ZIndex = 70,
+		Children = {
+			Style.corner(Theme.Radius.Panel),
+			Style.stroke(GOLD, 1.5, 0.2),
+			Style.padding(18, 22, 18, 22),
+			Style.list(Enum.FillDirection.Vertical, 8, Enum.HorizontalAlignment.Center),
+			Create("UIScale", { Name = "Pop", Scale = 0.6 }),
+		},
+		Parent = ui.main,
+	})
+	Layers.applyScale(panel)
+	local round = current.round
+	local heading = if over
+		then "MATCH OVER"
+		elseif current.tiebreak and round >= current.rounds then "TIED! TIEBREAKER NEXT"
+		else `ROUND {round} / {current.rounds} COMPLETE`
+	Style.text("Title", heading, { LayoutOrder = 1, TextColor3 = GOLD, ZIndex = 71 }).Parent = panel
+	local outName = if data.by == current.you then "You" else data.name
+	Style.text("BodyStrong", `{outName} went out first!`, { LayoutOrder = 2, ZIndex = 71 }).Parent = panel
+	-- Players by total, best first.
+	local list = {}
+	for i, p in current.players do
+		table.insert(list, { i = i, p = p })
+	end
+	table.sort(list, function(a, b)
+		return a.p.score > b.p.score
+	end)
+	for rank, entry in list do
+		local change = results[entry.i] or 0
+		local row = Create("Frame", {
+			BackgroundColor3 = if entry.i == current.you
+				then Color3.fromRGB(40, 30, 60)
+				else Color3.fromRGB(24, 20, 32),
+			Size = UDim2.new(1, 0, 0, 30),
+			LayoutOrder = 10 + rank,
+			ZIndex = 71,
+			Children = { Style.corner(8), Style.padding(0, 10, 0, 10) },
+			Parent = panel,
+		})
+		local function cell(text, x, align, color)
+			Create("TextLabel", {
+				BackgroundTransparency = 1,
+				Position = UDim2.fromScale(x, 0),
+				Size = UDim2.fromScale(0.34, 1),
+				Text = text,
+				TextXAlignment = align,
+				TextColor3 = color,
+				FontFace = Theme.Font.BodyStrong,
+				TextSize = 15,
+				ZIndex = 72,
+				Parent = row,
+			})
+		end
+		local name = if entry.i == current.you then "You" else entry.p.name
+		cell(`{rank}. {name}`, 0, Enum.TextXAlignment.Left, Theme.Color.Text)
+		cell(
+			if change >= 0 then `+{change}` else tostring(change),
+			0.4,
+			Enum.TextXAlignment.Center,
+			if change > 0
+				then Color3.fromRGB(120, 230, 140)
+				elseif change < 0 then Theme.Color.Danger
+				else Theme.Color.TextMuted
+		)
+		cell(tostring(entry.p.score), 0.66, Enum.TextXAlignment.Right, GOLD)
+	end
+	if over then
+		local w = current.winner and current.players[current.winner]
+		if w then
+			Style.text(
+				"Title",
+				`{if current.winner == current.you then "YOU WIN!" else w.name .. " wins!"}`,
+				{ LayoutOrder = 99, TextColor3 = GOLD, ZIndex = 71 }
+			).Parent =
+				panel
+		end
+	else
+		Style.text(
+			"Meta",
+			"Streaks and chips reset. Scores carry on.",
+			{ LayoutOrder = 99, TextColor3 = Theme.Color.TextMuted, ZIndex = 71 }
+		).Parent =
+			panel
+	end
+	TweenService
+		:Create(
+			panel.Pop,
+			TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Scale = 1 }
+		)
+		:Play()
+	task.delay(if over then 7 else 5, function()
+		TweenService:Create(panel.Pop, TweenInfo.new(0.2), { Scale = 0.6 }):Play()
+		task.wait(0.2)
+		panel:Destroy()
+	end)
+end
+
+-- One play, for everyone: the score show in the middle of the screen. Each step on its
+-- own beat: the combination, the base counting up, each modifier, the multiplier, the
+-- score, then chips and streak.
 function HotStreakHud.onPlayed(data)
 	if not ui then
 		build()
@@ -1064,7 +1398,7 @@ function HotStreakHud.onPlayed(data)
 	local show = ui.show
 	local mine = current and data.by == current.you
 	show.Visible = true
-	ui.showName.Text = `{if mine then "You" else data.name}: {comboName(data.cards)}`
+	ui.showName.Text = `{if mine then "You" else data.name}: {data.combo or comboName(data.cards)}`
 	ui.showMath.Text = ""
 	ui.showScore.Text = ""
 	ui.showExtra.Text = ""
@@ -1074,28 +1408,46 @@ function HotStreakHud.onPlayed(data)
 	end
 	pop(show)
 	task.spawn(function()
-		-- Base counts up, then the multiplier, then the score slams in.
-		local steps = 10
-		for i = 1, steps do
-			if showToken ~= token then
+		local mods = data.mods or {}
+		local foil = 0
+		for _, mod in mods do
+			if mod == "foil" then
+				foil += 10
+			end
+		end
+		local setBase = data.base - foil
+		local function alive()
+			return showToken == token
+		end
+		task.wait(0.25)
+		for i = 1, 8 do
+			if not alive() then
 				return
 			end
-			ui.showMath.Text = `{math.floor(data.base * i / steps)}`
+			ui.showMath.Text = `{math.floor(setBase * i / 8)} base`
 			task.wait(0.03)
 		end
-		ui.showMath.Text = `{data.base} × {data.mult}`
-		local tags = {}
-		for _, mod in data.mods or {} do
-			table.insert(tags, if mod == "holo" then "HOLO ×1.5" else "FOIL +10")
+		local base, mult = setBase, 1
+		for _, mod in mods do
+			task.wait(0.3)
+			if not alive() then
+				return
+			end
+			if mod == "foil" then
+				base += 10
+				ui.showMath.Text = `{base} base  ✦ GOLD FOIL +10`
+			else
+				mult *= 1.5
+				ui.showMath.Text = `{base} base × {mult}  ✦ HOLO ×1.5`
+				RoomCamera.kick(0.35, 0.3)
+			end
+			pop(ui.showMath)
 		end
-		if #tags > 0 then
-			ui.showMath.Text ..= `   ✦ {table.concat(tags, "  ✦ ")}`
-			RoomCamera.kick(0.35, 0.3)
-		end
-		task.wait(0.18)
-		if showToken ~= token then
+		task.wait(0.3)
+		if not alive() then
 			return
 		end
+		ui.showMath.Text = `{data.base} base × {data.mult}`
 		ui.showScore.Text = `+{data.score}`
 		local scale = Create("UIScale", { Scale = 2.2, Parent = ui.showScore })
 		TweenService
@@ -1108,16 +1460,17 @@ function HotStreakHud.onPlayed(data)
 		task.delay(0.3, function()
 			scale:Destroy()
 		end)
+		local bonus = HotStreak.streakBonus(data.streak)
 		local extra = `+{data.chips} chip{if data.chips == 1 then "" else "s"}`
-		if data.streak >= 2 then
-			extra ..= `   🔥 {data.streak} streak`
+		if bonus > 0 then
+			extra ..= ` (streak +{bonus})`
 		end
-		if data.wentOut then
-			extra = "WENT OUT! +150   " .. extra
+		if data.streak >= 2 then
+			extra ..= `   🔥 {data.streak}`
 		end
 		ui.showExtra.Text = extra
-		task.wait(1.1)
-		if showToken ~= token then
+		task.wait(1.3)
+		if not alive() then
 			return
 		end
 		local fade = TweenInfo.new(0.3)
@@ -1128,6 +1481,9 @@ function HotStreakHud.onPlayed(data)
 		task.wait(0.32)
 		if showToken == token then
 			show.Visible = false
+		end
+		if data.roundOver then
+			showRound(data)
 		end
 	end)
 end

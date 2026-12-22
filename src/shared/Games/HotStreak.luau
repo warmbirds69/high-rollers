@@ -11,22 +11,29 @@
 -- card put down sets the next suit. Can't (or won't) play: draw 1, your turn ends and
 -- your streak goes back to 0. Other players' turns never touch your streak.
 --
--- Chips (match only, start at 0): +1 for every successful play, plus a milestone bonus
--- when your streak reaches 2, 3, 4, 5 (+2, +3, +4, +5) and +5 for every play at 6 or more.
--- The first player to empty their hand wins the round (+150 base on that play). A match
--- is ROUNDS rounds; the highest total score wins.
+-- Every successful play (one turn, however many cards) scores Base x Multiplier: base
+-- 10 / 30 / 60 / 100 for a single / pair / three / four of a kind, multiplier x1, and
+-- card modifiers on the played cards raise them. It also earns chips (match only):
+-- 1 / 2 / 4 / 6 by combination, plus a streak bonus (+1 at 3-4, +2 at 5-6, +3 at 7+).
+--
+-- A match is ROUNDS rounds of HAND cards. The first player to empty their hand ends the
+-- round: +ROUND_WIN_BONUS for them, -LEFTOVER_PENALTY per card left for everyone else.
+-- Every round starts fresh (new deal, streaks and chips back to 0); scores carry over.
+-- A tie for first after the last round plays one tiebreaker round.
 
 local HotStreak = {}
 
-HotStreak.ROUNDS = 3
-HotStreak.HAND = 7
+HotStreak.ROUNDS = 10
+HotStreak.HAND = 6
 HotStreak.MIN_PLAYERS = 3
 HotStreak.MAX_PLAYERS = 6
 HotStreak.MAX_SET = 4
 HotStreak.WILD_RANK = 8
-HotStreak.GOING_OUT_BONUS = 150
-HotStreak.SET_BASE = { 20, 50, 90, 150 }
-HotStreak.SET_MULT = { 1, 1.5, 2, 3 }
+HotStreak.ROUND_WIN_BONUS = 100
+HotStreak.LEFTOVER_PENALTY = 5
+HotStreak.SET_BASE = { 10, 30, 60, 100 }
+HotStreak.SET_CHIPS = { 1, 2, 4, 6 }
+HotStreak.COMBO_NAMES = { "Single", "Pair", "Three of a kind", "Four of a kind" }
 HotStreak.RANK_LETTERS = {
 	[2] = "2",
 	[3] = "3",
@@ -81,6 +88,8 @@ export type State = {
 	phase: string, -- "play" | "roundEnd" | "over"
 	roundWinner: number?,
 	winner: number?,
+	tiebreak: boolean?, -- the current round is the tiebreaker
+	roundResults: { number }?, -- per player: score change at the last round end
 }
 
 export type Action = { kind: string, cards: { number }?, suit: number? }
@@ -99,6 +108,8 @@ export type Result = {
 	roundOver: boolean,
 	matchOver: boolean,
 	mods: { string }?, -- modifiers that fired, in order
+	combo: string?,
+	roundResults: { number }?, -- per player, when the round ended
 }
 
 export type Rng = any -- Random (Roblox) or a test stand-in with :NextInteger / :NextNumber
@@ -130,14 +141,21 @@ function HotStreak.value(card: number): number
 	return rank
 end
 
--- Chips for reaching `streak` with a successful play.
-function HotStreak.chipsFor(streak: number): number
-	if streak <= 1 then
+-- Extra chips for a play made at `streak` (the streak after this play).
+function HotStreak.streakBonus(streak: number): number
+	if streak >= 7 then
+		return 3
+	elseif streak >= 5 then
+		return 2
+	elseif streak >= 3 then
 		return 1
-	elseif streak <= 5 then
-		return 1 + streak
 	end
-	return 1 + 5
+	return 0
+end
+
+-- Chips for a play of `count` cards that brings the streak to `streak`.
+function HotStreak.chipsFor(count: number, streak: number): number
+	return (HotStreak.SET_CHIPS[count] or 0) + HotStreak.streakBonus(streak)
 end
 
 function HotStreak.newDeck(rng: Rng): { number }
@@ -185,6 +203,8 @@ function HotStreak.deal(s: State, rng: Rng)
 	for _, p in s.players do
 		p.hand = {}
 		p.mods = {}
+		p.streak = 0
+		p.chips = 0
 		for _ = 1, HotStreak.HAND do
 			table.insert(p.hand, table.remove(s.deck) :: number)
 		end
@@ -284,19 +304,9 @@ end
 
 -- Base and multiplier of a play, with the played cards' modifiers (`mods`: card -> id).
 -- Also returns the modifiers that fired, in order, for the show.
-function HotStreak.score(
-	cards: { number },
-	wentOut: boolean,
-	mods: { [number]: string }?
-): (number, number, { string })
+function HotStreak.score(cards: { number }, mods: { [number]: string }?): (number, number, { string })
 	local base = HotStreak.SET_BASE[#cards] or 0
-	for _, card in cards do
-		base += HotStreak.value(card)
-	end
-	if wentOut then
-		base += HotStreak.GOING_OUT_BONUS
-	end
-	local mult = HotStreak.SET_MULT[#cards] or 1
+	local mult = 1
 	local fired = {}
 	if mods then
 		for _, card in cards do
@@ -395,10 +405,10 @@ function HotStreak.apply(s: State, index: number, action: Action, rng: Rng): Res
 	p.streak += 1
 	p.best = math.max(p.best, p.streak)
 	p.plays += 1
-	local earned = HotStreak.chipsFor(p.streak)
+	local earned = HotStreak.chipsFor(#cards, p.streak)
 	p.chips += earned
 	local wentOut = #p.hand == 0
-	local base, mult, fired = HotStreak.score(cards, wentOut, p.mods)
+	local base, mult, fired = HotStreak.score(cards, p.mods)
 	if p.mods then
 		for _, card in cards do
 			p.mods[card] = nil
@@ -420,25 +430,53 @@ function HotStreak.apply(s: State, index: number, action: Action, rng: Rng): Res
 		roundOver = false,
 		matchOver = false,
 		mods = fired,
+		combo = HotStreak.COMBO_NAMES[#cards],
 	}
 	if wentOut then
 		p.roundWins += 1
 		s.roundWinner = index
 		result.roundOver = true
+		-- Round results: bonus for going out, penalty for cards left.
+		local results = {}
+		for i, other in s.players do
+			local change = if i == index
+				then HotStreak.ROUND_WIN_BONUS
+				else -HotStreak.LEFTOVER_PENALTY * #other.hand
+			other.score += change
+			results[i] = change
+		end
+		s.roundResults = results
+		result.roundResults = results
 		if s.round >= HotStreak.ROUNDS then
-			s.phase = "over"
-			local best = 1
+			-- Highest total wins; a tie for first plays one tiebreaker round (once).
+			local top = -math.huge
+			for _, other in s.players do
+				top = math.max(top, other.score)
+			end
+			local leaders = {}
 			for i, other in s.players do
-				local lead = s.players[best]
-				if
-					other.score > lead.score
-					or (other.score == lead.score and other.roundWins > lead.roundWins)
-				then
-					best = i
+				if other.score == top then
+					table.insert(leaders, i)
 				end
 			end
-			s.winner = best
-			result.matchOver = true
+			if #leaders > 1 and not s.tiebreak then
+				s.phase = "roundEnd"
+				s.tiebreak = true
+			else
+				local best = leaders[1]
+				for _, i in leaders do
+					-- Still tied after the tiebreaker: whoever went out last round wins, else most round wins.
+					if i == index then
+						best = i
+						break
+					elseif s.players[i].roundWins > s.players[best].roundWins then
+						best = i
+					end
+				end
+				s.phase = "over"
+				s.winner = best
+				result.matchOver = true
+			end
 		else
 			s.phase = "roundEnd"
 		end
@@ -451,6 +489,7 @@ end
 -- Starts the next round (after a roundEnd). The next player round the table opens.
 function HotStreak.nextRound(s: State, rng: Rng)
 	s.round += 1
+	s.roundResults = nil
 	s.opener = (s.opener % #s.players) + 1
 	s.turn = s.opener
 	HotStreak.deal(s, rng)
