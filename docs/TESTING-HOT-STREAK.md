@@ -1,4 +1,25 @@
-# Testing Hot Streak (v2 step 1: card feel, 10 rounds, new scoring and chips)
+# Testing Hot Streak (v2 step 1b: chip picking, spin reveal, 5 rounds, cleaner look)
+
+## What changed in 1b
+- Matches are 5 rounds (plus a tiebreaker round if first place is tied).
+- Chips: click your chip stack once to pick them all (up to 10). Click again to drop them.
+  Press on a chip and drag up or down to pick just the chips you sweep.
+  Picked chips float off the stack, bob, and get a gold rim; the pill says how many.
+- With 2+ chips picked, your cards without a modifier get a purple edge. Click one to
+  put the chips on it: the card jumps up, spins fast, flashes, and the modifier name
+  pops over it (Holo x1.5 or Gold Foil +10). No more crate strip.
+- New card faces (bold rank, one big suit, faint frame; 8s say WILD).
+- One slim bar at the top (top card, round, whose turn, what matches, clock line).
+  The dock is chips | hand | moves, with the help line floating above the hand.
+
+## Check in Studio
+1. Start Hot Streak. The top bar reads "ROUND 1 OF 5".
+2. Earn chips (play without drawing). They still drop onto the stack.
+3. Click the stack: all chips lift with a gold rim. Click again: they drop back.
+4. Press the bottom chip and drag up: only the swept chips lift.
+5. With 2+ picked, click a card: spin, flash, modifier. The chip count goes down.
+6. Play to round 5: the match ends with the results card.
+
 
 Room place, Studio. Sync: `cd $HOME\Documents\high-rollers; git pull; rojo serve room.project.json --port 34873`
 

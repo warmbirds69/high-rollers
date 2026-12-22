@@ -23,7 +23,7 @@
 
 local HotStreak = {}
 
-HotStreak.ROUNDS = 10
+HotStreak.ROUNDS = 5
 HotStreak.HAND = 6
 HotStreak.MIN_PLAYERS = 3
 HotStreak.MAX_PLAYERS = 6
