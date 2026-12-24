@@ -12,6 +12,7 @@ local EconomyRules = require(ReplicatedStorage.Shared.Economy.EconomyRules)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Panel = require(script.Parent.Parent.Components.Panel)
 local Button = require(script.Parent.Parent.Components.Button)
 local Toast = require(script.Parent.Parent.Components.Toast)
@@ -37,7 +38,8 @@ local function card(name: string, order: number, height: number): Frame
 		LayoutOrder = order,
 		Children = {
 			Style.corner(Theme.Radius.Card),
-			Style.stroke(Theme.Color.Line),
+			Chunky.outline(2),
+			Chunky.rim(),
 			Style.padding(12, 14, 12, 14),
 		},
 	})
@@ -82,8 +84,12 @@ local function clock(seconds: number): string
 end
 
 local function build(): Panel.Panel
-	local p =
-		Panel.new({ title = "The Club", subtitle = "Your rank, Credits and Daily Vault", width = WIDTH })
+	local p = Panel.new({
+		title = "The Club",
+		subtitle = "Your rank, Credits and Daily Vault",
+		art = "crown",
+		width = WIDTH,
+	})
 
 	---------------------------------------------------------------- rank and level
 	local rankCard = card("Rank", 1, 96)
@@ -96,8 +102,8 @@ local function build(): Panel.Panel
 		Name = "XpBar",
 		BackgroundColor3 = Theme.Color.Base,
 		Position = UDim2.fromOffset(0, 38),
-		Size = UDim2.new(1, 0, 0, 10),
-		Children = { Style.corner(Theme.Radius.Pill) },
+		Size = UDim2.new(1, 0, 0, 12),
+		Children = { Style.corner(Theme.Radius.Pill), Chunky.outline(2) },
 	})
 	local barFill: Frame = Create("Frame", {
 		Name = "Fill",
@@ -159,7 +165,7 @@ local function build(): Panel.Panel
 	})
 	local tiles = {}
 	for day, amount in EconomyRules.VAULT_REWARDS do
-		local stroke = Style.stroke(Theme.Color.Line)
+		local stroke = Chunky.rim()
 		local check = Style.icon("check", 14, Theme.Color.Success, {
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.new(1, -4, 0, 4),
@@ -172,6 +178,7 @@ local function build(): Panel.Panel
 			LayoutOrder = day,
 			Children = {
 				Style.corner(Theme.Radius.Card),
+				Chunky.outline(2),
 				stroke,
 				check,
 				Style.text("Meta", `Day {day}`, {
@@ -189,7 +196,7 @@ local function build(): Panel.Panel
 		tiles[day] = { frame = tile, stroke = stroke, check = check }
 	end
 	local claim =
-		Button.new({ text = "Open today's vault", variant = "primary", icon = "sparkles", layoutOrder = 4 })
+		Button.new({ text = "Open today's vault", variant = "primary", art = "vault", layoutOrder = 4 })
 	claim.Instance.Parent = vaultCard
 	Style.text("Meta", "", {
 		Name = "Rules",
@@ -249,8 +256,7 @@ local function build(): Panel.Panel
 			local claimedToday = not ready and day <= current
 			local done = (ready and day < current) or claimedToday
 			tile.check.Visible = done
-			tile.stroke.Color = if day == current then Theme.Color.Gold else Theme.Color.Line
-			tile.stroke.Thickness = if day == current then 2 else 1
+			tile.stroke.Color = if day == current then Theme.Color.Gold else Theme.Color.Rim
 			tile.frame.BackgroundColor3 = if done then Theme.Color.PurpleDeep else Theme.Color.Base
 		end
 		local streak = if ready and current == 1 then 0 else vault.streak

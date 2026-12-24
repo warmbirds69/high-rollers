@@ -20,6 +20,7 @@ local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Layers = require(script.Parent.Parent.Core.Layers)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Button = require(script.Parent.Parent.Components.Button)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local PlayingCard = require(script.Parent.Parent.Components.PlayingCard)
@@ -277,19 +278,9 @@ end
 
 ---------------------------------------------------------------- build
 local function pill(text: string, order: number, onClick: () -> ())
-	local b: TextButton = Create("TextButton", {
-		Text = text,
-		TextSize = 13,
-		FontFace = Theme.Font.BodyStrong,
-		TextColor3 = Theme.Color.Text,
-		AutoButtonColor = true,
-		BackgroundColor3 = Theme.Color.Card,
-		Size = UDim2.fromOffset(76, 26),
-		LayoutOrder = order,
-		Children = { Style.corner(Theme.Radius.Pill), Style.stroke(Theme.Color.Line) },
-	})
+	local b = Button.new({ text = text, variant = "secondary", layoutOrder = order, width = UDim.new(0, 84) })
 	b.Activated:Connect(onClick)
-	return b
+	return b.Instance
 end
 
 local function build()
@@ -297,22 +288,26 @@ local function build()
 	local main = Layers.get().Main
 
 	-- Claim banner, top centre under the room header.
-	local bannerWho = Style.text("Label", "", { LayoutOrder = 1, TextColor3 = Theme.Color.TextMuted })
+	local bannerWho = Style.text("Label", "", { LayoutOrder = 1, TextColor3 = Theme.Color.Text })
 	local bannerClaim = Style.text("Title", "", { LayoutOrder = 2, TextColor3 = Theme.Color.GoldSoft })
+	Chunky.ink(bannerWho, 1.5)
+	Chunky.ink(bannerClaim, 3)
 	-- The House Prize: what the last player standing gets (Table Chips, from the house).
 	local prize = Create("TextLabel", {
 		Name = "Prize",
 		LayoutOrder = 0,
-		Size = UDim2.fromOffset(0, 24),
+		Size = UDim2.fromOffset(0, 28),
 		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = GOLD,
-		BackgroundTransparency = 0.05,
-		TextColor3 = Theme.Color.TextOnGold,
-		FontFace = Theme.Font.BodyStrong,
+		BackgroundColor3 = Theme.Color.Purple,
+		TextColor3 = Theme.Color.Text,
+		FontFace = Theme.Font.Button,
 		TextSize = 14,
 		Text = "",
 		Children = {
-			Style.corner(Theme.Radius.Pill),
+			Style.corner(8),
+			Chunky.outline(2),
+			Chunky.rim(Theme.Color.PurpleSoft, 0, 1.5),
+			Chunky.ink(nil),
 			Style.padding(0, 12, 0, 12),
 			Create("UIScale", { Name = "Pop" }),
 		},
@@ -325,7 +320,6 @@ local function build()
 	local banner: Frame = Create("Frame", {
 		Name = "BluffBanner",
 		BackgroundColor3 = Theme.Color.Panel,
-		BackgroundTransparency = 0.15,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, CENTER_OFFSET, 0, 74),
 		Size = UDim2.fromOffset(0, 0),
@@ -333,18 +327,19 @@ local function build()
 		Visible = false,
 		Children = {
 			Style.corner(Theme.Radius.Panel),
-			Style.stroke(GOLD, 1, 0.5),
-			Style.padding(8, 22, 10, 22),
-			Style.list(Enum.FillDirection.Vertical, 2, Enum.HorizontalAlignment.Center),
+			Chunky.outline(),
+			Chunky.rim(GOLD),
+			Style.padding(12, 22, 12, 22),
+			Style.list(Enum.FillDirection.Vertical, 4, Enum.HorizontalAlignment.Center),
 			prize,
 			bannerWho,
 			bannerClaim,
 			Create("Frame", {
 				Name = "Timer",
 				BackgroundColor3 = Theme.Color.Base,
-				Size = UDim2.fromOffset(220, 4),
+				Size = UDim2.fromOffset(220, 8),
 				LayoutOrder = 3,
-				Children = { Style.corner(Theme.Radius.Pill), timerFill },
+				Children = { Style.corner(Theme.Radius.Pill), Chunky.outline(2), timerFill },
 			}),
 		},
 		Parent = main,
@@ -413,7 +408,7 @@ local function build()
 		Name = "Tools",
 		BackgroundTransparency = 1,
 		-- Same width as the move panel so the hand sits exactly in the middle.
-		Size = UDim2.fromOffset(190, 28),
+		Size = UDim2.fromOffset(196, 40),
 		LayoutOrder = 1,
 		Children = {
 			Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Right),
@@ -429,28 +424,26 @@ local function build()
 		TextXAlignment = Enum.TextXAlignment.Center,
 		LayoutOrder = 2,
 	})
+	Chunky.ink(count, 3)
 	local function step(text: string, order: number, delta: number)
-		local b: TextButton = Create("TextButton", {
-			Text = text,
-			TextSize = 20,
-			FontFace = Theme.Font.BodyStrong,
-			TextColor3 = Theme.Color.Text,
-			AutoButtonColor = true,
-			BackgroundColor3 = Theme.Color.Card,
-			Size = UDim2.fromOffset(36, 36),
-			LayoutOrder = order,
-			Children = { Style.corner(Theme.Radius.Pill), Style.stroke(Theme.Color.Line) },
+		local b = Button.new({
+			text = text,
+			variant = "secondary",
+			size = "large",
+			layoutOrder = order,
+			width = UDim.new(0, 44),
 		})
+		b.Instance.Size = UDim2.fromOffset(44, 40)
 		b.Activated:Connect(function()
 			pickCount = math.max(1, pickCount + delta)
 			BluffHud.render(current)
 		end)
-		return b
+		return b.Instance
 	end
 	local rankButtons = {}
 	local rankRow: Frame = Create("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(0, 56),
+		Size = UDim2.fromOffset(0, 44),
 		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = 2,
 		Children = {
@@ -463,31 +456,37 @@ local function build()
 		},
 	})
 	for rank = 1, #CalledBluff.RANKS do
-		local card = PlayingCard.new(rank + 10 * 2, 36, rank)
-		local s = Instance.new("UIScale")
-		s.Parent = card
+		-- One big letter per rank: a whole card is unreadable this small.
+		local letter = Style.text("Title", CalledBluff.RANK_LETTERS[rank], {
+			TextSize = 24,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.46),
+		})
+		Chunky.ink(letter, 2.5)
 		local b: TextButton = Create("TextButton", {
+			Name = `Rank_{CalledBluff.RANK_LETTERS[rank]}`,
 			Text = "",
-			BackgroundTransparency = 1,
-			Size = UDim2.fromOffset(36, 52),
+			AutoButtonColor = false,
+			Size = UDim2.fromOffset(37, 44),
 			LayoutOrder = rank,
+			Children = { Style.corner(8), letter },
 			Parent = rankRow,
 		})
-		card.Parent = b
+		local rim = Chunky.dress(b)
 		b.Activated:Connect(function()
 			pickRank = rank
 			BluffHud.render(current)
 		end)
-		rankButtons[rank] = { button = b, card = card, scale = s }
+		rankButtons[rank] = { button = b, rim = rim }
 	end
 	local raise =
-		Button.new({ text = "Raise", variant = "primary", layoutOrder = 1, width = UDim.new(0, 150) })
+		Button.new({ text = "Raise", variant = "primary", layoutOrder = 1, width = UDim.new(0, 166) })
 	local call =
-		Button.new({ text = "Call Bluff!", variant = "danger", layoutOrder = 2, width = UDim.new(0, 150) })
+		Button.new({ text = "Call Bluff!", variant = "danger", layoutOrder = 2, width = UDim.new(0, 166) })
 	local forfeit: TextButton = Create("TextButton", {
 		Text = "Tag out",
-		TextSize = 12,
-		FontFace = Theme.Font.Body,
+		TextSize = 13,
+		FontFace = Theme.Font.Label,
 		TextColor3 = Theme.Color.TextMuted,
 		BackgroundTransparency = 1,
 		Size = UDim2.fromOffset(150, 18),
@@ -497,19 +496,19 @@ local function build()
 	local panel: Frame = Create("Frame", {
 		Name = "BluffMove",
 		BackgroundColor3 = Theme.Color.Panel,
-		BackgroundTransparency = 0.1,
-		Size = UDim2.fromOffset(190, 0),
+		Size = UDim2.fromOffset(196, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = 3,
 		Children = {
 			Style.corner(Theme.Radius.Panel),
-			Style.stroke(Theme.Color.Line),
-			Style.padding(10, 12, 8, 12),
-			Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Center),
+			Chunky.outline(),
+			Chunky.rim(GOLD),
+			Style.padding(14, 12, 10, 12),
+			Style.list(Enum.FillDirection.Vertical, 10, Enum.HorizontalAlignment.Center),
 			waiting,
 			Create("Frame", {
 				BackgroundTransparency = 1,
-				Size = UDim2.fromOffset(0, 36),
+				Size = UDim2.fromOffset(0, 40),
 				AutomaticSize = Enum.AutomaticSize.X,
 				LayoutOrder = 1,
 				Children = {
@@ -527,11 +526,11 @@ local function build()
 			rankRow,
 			Create("Frame", {
 				BackgroundTransparency = 1,
-				Size = UDim2.fromOffset(150, 0),
+				Size = UDim2.fromOffset(166, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
 				LayoutOrder = 3,
 				Children = {
-					Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Center),
+					Style.list(Enum.FillDirection.Vertical, 10, Enum.HorizontalAlignment.Center),
 					raise.Instance,
 					call.Instance,
 				},
@@ -595,7 +594,8 @@ local function build()
 		Visible = false,
 		ZIndex = 80,
 		Children = {
-			Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			Style.corner(Theme.Radius.Card),
+			Chunky.outline(),
 			Create("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }),
 			Create("UIStroke", {
 				Color = GOLD,
@@ -608,7 +608,7 @@ local function build()
 	})
 
 	-- Tag in: for people at the table who aren't playing, while AI players are in.
-	local tagIn = Button.new({ text = "Tag in", variant = "primary", icon = "users", layoutOrder = 4 })
+	local tagIn = Button.new({ text = "Tag in", variant = "primary", art = "players", layoutOrder = 4 })
 	tagIn.Instance.Parent = banner
 	tagIn.Activated:Connect(function()
 		invoke("Bluff_TagIn")
@@ -828,7 +828,7 @@ function BluffHud.render(state)
 		return
 	end
 
-	-- The House Prize pill (pops when it grows; purple on a lucky round).
+	-- The House Prize pill (pops when it grows; gold on a lucky round).
 	local amount = state.prize or 0
 	local text = if state.lucky
 		then `✦ LUCKY GAME · HOUSE PRIZE {BluffHud.commas(amount)} ✦`
@@ -836,8 +836,7 @@ function BluffHud.render(state)
 	ui.prize.Visible = amount > 0
 	if ui.prize.Text ~= text then
 		ui.prize.Text = text
-		ui.prize.BackgroundColor3 = if state.lucky then Theme.Color.Purple else GOLD
-		ui.prize.TextColor3 = if state.lucky then Theme.Color.Text else Theme.Color.TextOnGold
+		ui.prize.BackgroundColor3 = if state.lucky then GOLD else Theme.Color.Purple
 		local scale = ui.prize.Pop
 		scale.Scale = 1.35
 		game:GetService("TweenService")
@@ -924,8 +923,8 @@ function BluffHud.render(state)
 	ui.call:setDisabled(not (myTurn and claim ~= nil))
 	for rank, b in ui.rankButtons do
 		local on = rank == pickRank
-		b.scale.Scale = if on then 1.12 else 0.92
-		b.card.Position = UDim2.fromOffset(0, if on then -4 else 0)
+		b.button.BackgroundColor3 = if on then Theme.Color.PurpleBright else Theme.Color.ButtonDark
+		b.rim.Color = if on then Theme.Color.PurpleSoft else Theme.Color.Rim
 	end
 end
 

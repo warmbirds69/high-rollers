@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Create = require(script.Parent.Parent.Core.Create)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Style = require(script.Parent.Parent.Core.Style)
 
 export type Slider = {
@@ -25,26 +26,26 @@ function Slider.new(props: { value: number, width: UDim?, layoutOrder: number? }
 
 	local fill: Frame = Create("Frame", {
 		Name = "Fill",
-		BackgroundColor3 = Theme.Color.Gold,
+		BackgroundColor3 = Theme.Color.GoldBright,
 		Size = UDim2.fromScale(value, 1),
-		Children = { Style.corner(Theme.Radius.Pill) },
+		Children = { Style.corner(4), Chunky.bevel() },
 	})
 	local knob: Frame = Create("Frame", {
 		Name = "Knob",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(value, 0.5),
-		Size = UDim2.fromOffset(16, 16),
+		Size = UDim2.fromOffset(14, 22),
 		BackgroundColor3 = Theme.Color.Text,
 		ZIndex = 2,
-		Children = { Style.corner(Theme.Radius.Pill) },
+		Children = { Style.corner(4), Chunky.outline(2), Chunky.grade() },
 	})
 	local track: Frame = Create("Frame", {
 		Name = "Track",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.fromScale(0, 0.5),
-		Size = UDim2.new(1, 0, 0, 6),
+		Size = UDim2.new(1, 0, 0, 12),
 		BackgroundColor3 = Theme.Color.CardRaised,
-		Children = { Style.corner(Theme.Radius.Pill), fill, knob },
+		Children = { Style.corner(4), Chunky.outline(2), fill, knob },
 	})
 	local hit: TextButton = Create("TextButton", {
 		Name = "Hit",

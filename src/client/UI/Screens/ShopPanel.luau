@@ -14,6 +14,7 @@ local ChipRules = require(ReplicatedStorage.Shared.Room.ChipRules)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Panel = require(script.Parent.Parent.Components.Panel)
 local Tabs = require(script.Parent.Parent.Components.Tabs)
 local Button = require(script.Parent.Parent.Components.Button)
@@ -31,6 +32,19 @@ local TIER_TONE = {
 	Rare = "purple",
 	Exclusive = "gold",
 	Legendary = "gold",
+}
+
+-- Picture per item, or per category; the ring around it carries the item's own colours.
+local SWATCH_ART = {
+	seat = "seat",
+	seat_royal = "crown",
+	drink = "drink",
+	nameplate = "nametag",
+	aura = "aura",
+	entrance = "leave",
+	reaction_applause = "hand",
+	reaction_hearts = "smile",
+	reaction_sick = "sick",
 }
 
 local panel: Panel.Panel? = nil
@@ -104,16 +118,8 @@ local function swatch(item): Frame
 	for _, h in item.colors do
 		table.insert(colors, Color3.fromHex(h))
 	end
-	local icon = if item.category == "nameplate"
-		then "user"
-		elseif item.id == "seat_royal" then "crown"
-		elseif item.category == "seat" then "armchair"
-		elseif item.category == "drink" then "star"
-		elseif item.category == "entrance" then "door-open"
-		elseif item.category == "aura" then "sparkles"
-		elseif item.icon then item.icon
-		else "star"
-	local image = Style.icon(icon, 24, colors[1] or Theme.Color.Gold, {
+	local art = SWATCH_ART[item.id] or SWATCH_ART[item.category] or "star"
+	local image = Style.art(art, 38, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 	})
@@ -266,7 +272,8 @@ local function row(item, order: number, owned, kept, worn): Frame
 		LayoutOrder = order,
 		Children = {
 			Style.corner(Theme.Radius.Card),
-			Style.stroke(if worn then Theme.Color.Gold else Theme.Color.Line),
+			Chunky.outline(2),
+			Chunky.rim(if worn then Theme.Color.Gold else nil),
 			Create("Frame", {
 				BackgroundTransparency = 1,
 				Position = UDim2.fromOffset(14, 0),
@@ -350,7 +357,7 @@ local function getPanel(): Panel.Panel
 	if panel then
 		return panel
 	end
-	local p = Panel.new({ title = "Chip shop", subtitle = "", width = WIDTH, maxHeight = 660 })
+	local p = Panel.new({ title = "Chip shop", subtitle = "", art = "shop", width = WIDTH, maxHeight = 660 })
 	local specs = {}
 	for _, tab in SessionShop.TABS do
 		table.insert(specs, { id = tab.id, label = tab.label })

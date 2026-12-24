@@ -112,6 +112,22 @@ function Style.icon(name: string, size: number?, color: Color3?, props: Create.P
 	return image
 end
 
+-- Full-colour, outlined art (see Icons.applyArt). Never tinted.
+function Style.art(name: string, size: number, props: Create.Props?): ImageLabel
+	local image: ImageLabel = Create("ImageLabel", {
+		Name = "Art",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(size, size),
+	})
+	Icons.applyArt(image, name)
+	if props then
+		for key, value in props do
+			(image :: any)[key] = value
+		end
+	end
+	return image
+end
+
 -- Invisible frame used as a flexible spacer inside list layouts.
 function Style.spacer(width: number, height: number, order: number?): Frame
 	return Create("Frame", {

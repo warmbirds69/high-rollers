@@ -20,6 +20,7 @@ local CreateRoomPanel = {}
 function CreateRoomPanel.new(): Panel.Panel
 	local panel = Panel.new({
 		title = "Create a room",
+		art = "create",
 		subtitle = "You'll be the host, in the gold seat.",
 		width = 460,
 		maxHeight = 520,
@@ -63,7 +64,7 @@ function CreateRoomPanel.new(): Panel.Panel
 		text = "Create room",
 		variant = "primary",
 		size = "large",
-		icon = "plus",
+		art = "create",
 		width = UDim.new(1, 0),
 		layoutOrder = 6,
 	})

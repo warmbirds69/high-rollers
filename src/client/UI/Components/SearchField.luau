@@ -8,6 +8,7 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Interact = require(script.Parent.Parent.Core.Interact)
 
 export type Props = {
@@ -35,7 +36,7 @@ function SearchField.new(props: Props): SearchField
 	local changed = Signal.new() :: Signal.Signal<string>
 	local submitted = Signal.new() :: Signal.Signal<string>
 
-	local ring = Style.stroke(Theme.Color.Line)
+	local ring = Chunky.rim()
 
 	local box: TextBox = Create("TextBox", {
 		Name = "Input",
@@ -109,8 +110,8 @@ function SearchField.new(props: Props): SearchField
 		ring.Thickness = Theme.Size.FocusStrokeWidth
 	end)
 	box.FocusLost:Connect(function(enterPressed)
-		ring.Color = Theme.Color.Line
-		ring.Thickness = Theme.Size.StrokeWidth
+		ring.Color = Theme.Color.Rim
+		ring.Thickness = Theme.Size.RimWidth
 		if enterPressed then
 			submitted:Fire(box.Text)
 		end

@@ -4,6 +4,7 @@
 --   secondary charcoal with a border
 --   danger    red, for leave / kick / report
 --   ghost     no fill, for low-emphasis actions
+-- Filled variants are chunky: dark outline, bright rim, bevel and outlined lettering.
 -- States: hover, pressed, focused (gold ring), disabled, loading.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +15,7 @@ local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Motion = require(script.Parent.Parent.Core.Motion)
 local Interact = require(script.Parent.Parent.Core.Interact)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 
 export type Variant = "primary" | "secondary" | "danger" | "ghost"
 export type Size = "medium" | "large"
@@ -22,7 +24,8 @@ export type Props = {
 	text: string,
 	variant: Variant?,
 	size: Size?,
-	icon: string?,
+	icon: string?, -- white glyph
+	art: string?, -- full-colour icon, instead of `icon`
 	width: UDim?, -- omit to size to content
 	layoutOrder: number?,
 }
@@ -41,7 +44,7 @@ type Colors = {
 	fillPress: Color3,
 	fillAlpha: number,
 	text: Color3,
-	stroke: Color3?,
+	rim: Color3?, -- nil = flat, no outline
 }
 
 local function lighten(color: Color3, amount: number): Color3
@@ -50,19 +53,20 @@ end
 
 local VARIANTS: { [Variant]: Colors } = {
 	primary = {
-		fill = Theme.Color.Gold,
-		fillHover = lighten(Theme.Color.Gold, 0.12),
-		fillPress = Theme.Color.GoldPressed,
+		fill = Theme.Color.GoldBright,
+		fillHover = lighten(Theme.Color.GoldBright, 0.2),
+		fillPress = Theme.Color.Gold,
 		fillAlpha = 0,
-		text = Theme.Color.TextOnGold,
+		text = Color3.new(1, 1, 1),
+		rim = lighten(Theme.Color.GoldBright, 0.5),
 	},
 	secondary = {
-		fill = Theme.Color.Card,
-		fillHover = Theme.Color.CardHover,
+		fill = Theme.Color.ButtonDark,
+		fillHover = lighten(Theme.Color.ButtonDark, 0.12),
 		fillPress = Theme.Color.CardRaised,
 		fillAlpha = 0,
 		text = Theme.Color.Text,
-		stroke = Theme.Color.Line,
+		rim = lighten(Theme.Color.ButtonDark, 0.22),
 	},
 	danger = {
 		fill = Theme.Color.Danger,
@@ -70,6 +74,7 @@ local VARIANTS: { [Variant]: Colors } = {
 		fillPress = Theme.Color.Danger:Lerp(Color3.new(0, 0, 0), 0.15),
 		fillAlpha = 0,
 		text = Color3.new(1, 1, 1),
+		rim = lighten(Theme.Color.Danger, 0.4),
 	},
 	ghost = {
 		fill = Theme.Color.CardHover,
@@ -98,7 +103,9 @@ function Button.new(props: Props): Button
 	})
 
 	local icon: ImageLabel? = nil
-	if props.icon then
+	if props.art then
+		icon = Style.art(props.art, Theme.Size.Icon + 6, { LayoutOrder = 1 })
+	elseif props.icon then
 		icon = Style.icon(props.icon, Theme.Size.Icon, colors.text, { LayoutOrder = 1 })
 	end
 
@@ -127,10 +134,6 @@ function Button.new(props: Props): Button
 		},
 	})
 
-	local focusRing = Style.stroke(Theme.Color.Gold, Theme.Size.FocusStrokeWidth)
-	focusRing.Name = "FocusRing"
-	focusRing.Enabled = false
-
 	local scale = Create("UIScale", { Name = "PressScale" })
 
 	local root: TextButton = Create("TextButton", {
@@ -149,34 +152,51 @@ function Button.new(props: Props): Button
 			spinner,
 		},
 	})
-	if colors.stroke then
-		local border = Style.stroke(colors.stroke)
-		border.Name = "Border"
-		border.Parent = root
+	-- The rim doubles as the focus ring (white while focused).
+	local ink: UIStroke? = nil
+	local rim: UIStroke
+	if colors.rim then
+		rim = Chunky.dress(root, colors.rim)
+		ink = Chunky.ink(label)
+	else
+		rim = Chunky.rim(Color3.new(1, 1, 1))
+		rim.Enabled = false
+		rim.Parent = root
 	end
-	focusRing.Parent = root
+	local focused = false
 
 	local activated = Signal.new() :: Signal.Signal<>
 
 	local function refresh()
 		local fill = if hovering and not disabled then colors.fillHover else colors.fill
 		local alpha = colors.fillAlpha
+		if disabled and colors.rim then
+			fill = Theme.Color.CardRaised -- greyed out, still solid over the room
+		end
 		if variant == "ghost" and hovering and not disabled then
 			alpha = 0
-		end
-		if disabled and variant ~= "ghost" then
-			alpha = math.max(colors.fillAlpha, Theme.Transparency.Disabled)
 		end
 		-- One tween to the final look (setting the disabled transparency after the tween
 		-- started made the button flicker when refreshed repeatedly).
 		Motion.play(root, "Hover", { BackgroundColor3 = fill, BackgroundTransparency = alpha })
 		local textColor = if variant == "ghost" and hovering then Theme.Color.Text else colors.text
 		label.TextColor3 = textColor
-		if icon then
+		if icon and not props.art then
 			icon.ImageColor3 = textColor
+		end
+		if colors.rim then
+			rim.Color = if focused
+				then Color3.new(1, 1, 1)
+				elseif disabled then Theme.Color.Rim
+				else colors.rim
+		else
+			rim.Enabled = focused
 		end
 		local dim = if disabled then Theme.Transparency.Disabled else 0
 		label.TextTransparency = if loading then 1 else dim
+		if ink then
+			ink.Transparency = if loading then 1 else dim
+		end
 		if icon then
 			icon.ImageTransparency = if loading then 1 else dim
 		end
@@ -199,7 +219,8 @@ function Button.new(props: Props): Button
 			)
 		end,
 		focus = function(v)
-			focusRing.Enabled = v
+			focused = v
+			refresh()
 		end,
 	})
 

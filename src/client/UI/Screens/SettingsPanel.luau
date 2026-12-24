@@ -25,6 +25,7 @@ end
 function SettingsPanel.new(): Panel.Panel
 	local panel = Panel.new({
 		title = "Settings",
+		art = "settings",
 		subtitle = "Display and voice for this visit.",
 		width = 440,
 		maxHeight = 520,

@@ -14,6 +14,7 @@ local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Motion = require(script.Parent.Parent.Core.Motion)
 local Interact = require(script.Parent.Parent.Core.Interact)
 local Panel = require(script.Parent.Parent.Components.Panel)
@@ -102,6 +103,8 @@ local function gameCard(activity, layoutOrder: number)
 		LayoutOrder = layoutOrder,
 		Children = {
 			Style.corner(Theme.Radius.Card),
+			Chunky.outline(2),
+			Chunky.rim(),
 			scale,
 			Create("Frame", {
 				Name = "Tile",
@@ -111,7 +114,7 @@ local function gameCard(activity, layoutOrder: number)
 				Size = UDim2.fromOffset(52, 52),
 				Children = {
 					Style.corner(Theme.Radius.Control),
-					Style.icon(activity.icon, 26, Theme.Color.PurpleSoft, {
+					Style.art(activity.art, 40, {
 						AnchorPoint = Vector2.new(0.5, 0.5),
 						Position = UDim2.fromScale(0.5, 0.5),
 					}),
@@ -176,7 +179,7 @@ local function roomCard(entry, layoutOrder: number, isHere: boolean, onJoin: (en
 	local join = Button.new({
 		text = if isHere then "You're here" elseif full then "Full" else "Join",
 		variant = if full or isHere then "secondary" else "primary",
-		icon = if full or isHere then nil else "door-open",
+		art = if full or isHere then nil else "leave",
 		layoutOrder = 3,
 	})
 	join:setDisabled(full or isHere)
@@ -195,6 +198,8 @@ local function roomCard(entry, layoutOrder: number, isHere: boolean, onJoin: (en
 		LayoutOrder = layoutOrder,
 		Children = {
 			Style.corner(Theme.Radius.Card),
+			Chunky.outline(2),
+			Chunky.rim(),
 			avatar.Instance,
 			Create("Frame", {
 				Name = "Text",
@@ -266,6 +271,7 @@ function BrowserPanels.new(host, canCreate: boolean): Browser
 	-------------------------------------------- Games
 	local games = Panel.new({
 		title = "Games",
+		art = "servers",
 		subtitle = "Pick a game, then a room to join.",
 		width = 560,
 		maxHeight = 560,
@@ -310,6 +316,7 @@ function BrowserPanels.new(host, canCreate: boolean): Browser
 	-------------------------------------------- Rooms
 	local rooms = Panel.new({
 		title = "Rooms",
+		art = "servers",
 		width = 600,
 		maxHeight = 620,
 		showBack = true,
@@ -399,7 +406,7 @@ function BrowserPanels.new(host, canCreate: boolean): Browser
 				1
 			)
 			if canCreate then
-				local create = Button.new({ text = "Create a room", variant = "primary", icon = "plus" })
+				local create = Button.new({ text = "Create a room", variant = "primary", art = "create" })
 				create.Instance.Parent = actions
 				create.Activated:Connect(function()
 					createRequested:Fire()
