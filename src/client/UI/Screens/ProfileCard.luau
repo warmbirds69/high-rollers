@@ -192,19 +192,22 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		dots = button
 	end
 
+	-- What doesn't fit beside the picture goes on a second line, never past the card's edge.
+	local function wrapped(gap: number): UIListLayout
+		local layout = Style.list(Enum.FillDirection.Horizontal, gap)
+		layout.Wraps = true
+		layout.ItemLineAlignment = Enum.ItemLineAlignment.Center
+		return layout
+	end
+
 	local tags: Frame = Create("Frame", {
 		Name = "Tags",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(0, 26),
-		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = 3,
 		Children = {
-			Style.list(
-				Enum.FillDirection.Horizontal,
-				6,
-				Enum.HorizontalAlignment.Left,
-				Enum.VerticalAlignment.Center
-			),
+			wrapped(6),
 			KarmaPill.new({ userId = userId, layoutOrder = 0 }),
 			if target and target:GetAttribute("HR_VIP") == true
 				then Chip.new({ text = "VIP", tone = "gold", icon = "star", layoutOrder = 1 }).Instance
@@ -212,7 +215,6 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			if isHost
 				then Chip.new({ text = "Host", tone = "gold", icon = "crown", layoutOrder = 1 }).Instance
 				else nil,
-			if isMe then Chip.new({ text = "You", tone = "purple", layoutOrder = 2 }).Instance else nil,
 		},
 	})
 	-- Already friends: a small tag beside the karma.
@@ -224,7 +226,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 	local titleLabel = Style.text("BodyStrong", "", { LayoutOrder = 2, Visible = false })
 	local stopTitle = CosmeticStyle.watch(userId, "title", function(item)
 		titleLabel.Visible = item.id ~= Cosmetics.DEFAULT.title
-		titleLabel.Text = `·  {item.name}`
+		titleLabel.Text = item.name
 		CosmeticStyle.paint(titleLabel, item)
 	end)
 	holder.Destroying:Connect(stopTitle)
@@ -232,7 +234,8 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 	local header: Frame = Create("Frame", {
 		Name = "Header",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(WIDTH - 32, 92),
+		Size = UDim2.fromOffset(WIDTH - 32, 64),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = 1,
 		Children = {
 			Avatar.new({
@@ -244,14 +247,10 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 				Name = "Names",
 				BackgroundTransparency = 1,
 				Position = UDim2.fromOffset(76, 0),
-				Size = UDim2.new(1, -76, 1, 0),
+				Size = UDim2.new(1, -76, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
 				Children = {
-					Style.list(
-						Enum.FillDirection.Vertical,
-						2,
-						Enum.HorizontalAlignment.Left,
-						Enum.VerticalAlignment.Center
-					),
+					Style.list(Enum.FillDirection.Vertical, 3),
 					Style.text("Heading", if target then target.DisplayName else "Player", {
 						LayoutOrder = 1,
 						AutomaticSize = Enum.AutomaticSize.None,
@@ -261,16 +260,11 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 					Create("Frame", {
 						Name = "Handle",
 						BackgroundTransparency = 1,
-						Size = UDim2.fromOffset(0, 16),
-						AutomaticSize = Enum.AutomaticSize.X,
+						Size = UDim2.fromScale(1, 0),
+						AutomaticSize = Enum.AutomaticSize.Y,
 						LayoutOrder = 2,
 						Children = {
-							Style.list(
-								Enum.FillDirection.Horizontal,
-								6,
-								Enum.HorizontalAlignment.Left,
-								Enum.VerticalAlignment.Center
-							),
+							wrapped(8),
 							Style.text("Meta", if target then `@{target.Name}` else "", { LayoutOrder = 1 }),
 							titleLabel,
 						},
