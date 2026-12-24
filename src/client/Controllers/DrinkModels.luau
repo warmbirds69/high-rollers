@@ -124,8 +124,10 @@ function DrinkModels.build(id: string, scale: number?): Drink?
 	local size = scale or spec.scale
 	local model = source:Clone()
 	model.Name = "HR_Glass"
+	-- Set by name: a live Rojo sync can leave PrimaryPart empty on models from .rbxm files.
+	local root = model:FindFirstChild("Root") :: BasePart
+	model.PrimaryPart = root
 	model:ScaleTo(size)
-	local root = model.PrimaryPart :: BasePart
 	for _, p in model:GetChildren() do
 		if p:IsA("BasePart") and p ~= root then
 			local weld = Instance.new("Weld")
