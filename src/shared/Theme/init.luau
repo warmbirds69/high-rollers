@@ -19,10 +19,15 @@ Theme.Color = table.freeze({
 	CardHover = c(Palette.CardHover),
 	CardRaised = c(Palette.CardRaised),
 	Line = c(Palette.Line),
+	ButtonDark = c(Palette.ButtonDark),
+	Outline = c(Palette.Outline),
+	Rim = c(Palette.Rim),
 	Gold = c(Palette.Gold),
 	GoldSoft = c(Palette.GoldSoft),
+	GoldBright = c(Palette.GoldBright),
 	GoldPressed = c(Palette.GoldPressed),
 	Purple = c(Palette.Purple),
+	PurpleBright = c(Palette.PurpleBright),
 	PurpleSoft = c(Palette.PurpleSoft),
 	PurpleDeep = c(Palette.PurpleDeep),
 	Text = c(Palette.Text),
@@ -43,9 +48,9 @@ Theme.Transparency = table.freeze({
 
 -- Built-in Roblox font families, so nothing needs uploading.
 Theme.Font = table.freeze({
-	Title = Font.fromName("Montserrat", Enum.FontWeight.Bold),
-	Heading = Font.fromName("Montserrat", Enum.FontWeight.SemiBold),
-	Button = Font.fromName("Montserrat", Enum.FontWeight.SemiBold),
+	Title = Font.fromName("Montserrat", Enum.FontWeight.Heavy),
+	Heading = Font.fromName("Montserrat", Enum.FontWeight.ExtraBold),
+	Button = Font.fromName("Montserrat", Enum.FontWeight.ExtraBold),
 	Body = Font.fromName("BuilderSans", Enum.FontWeight.Regular),
 	BodyStrong = Font.fromName("BuilderSans", Enum.FontWeight.SemiBold),
 	Meta = Font.fromName("BuilderSans", Enum.FontWeight.Medium),
@@ -90,6 +95,8 @@ Theme.Size = table.freeze({
 	PanelWidth = 480,
 	StrokeWidth = 1,
 	FocusStrokeWidth = 2,
+	OutlineWidth = 3,
+	RimWidth = 2,
 })
 
 export type MotionName = "Panel" | "Hover" | "Press" | "Fade" | "Toast" | "Indicator"

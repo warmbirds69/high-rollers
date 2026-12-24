@@ -1,6 +1,8 @@
 --!nonstrict
 -- Square icon button with an optional count badge (top-right, gold).
--- Variants: "surface" (charcoal pill), "ghost" (no fill until hovered), "active" (purple, selected state).
+-- Variants: "surface" (chunky charcoal tile), "ghost" (no fill until hovered), "active"
+-- (purple, selected state), "danger" (red tile: close buttons).
+-- With `label` the icon moves up and a short outlined caption sits under it (HUD rail).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -11,11 +13,14 @@ local Style = require(script.Parent.Parent.Core.Style)
 local Motion = require(script.Parent.Parent.Core.Motion)
 local Interact = require(script.Parent.Parent.Core.Interact)
 local Icons = require(script.Parent.Parent.Core.Icons)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 
-export type Variant = "surface" | "ghost" | "active"
+export type Variant = "surface" | "ghost" | "active" | "danger"
 
 export type Props = {
 	icon: string,
+	art: string?, -- full-colour icon, instead of `icon`
+	label: string?,
 	variant: Variant?,
 	size: number?,
 	badge: number?,
@@ -38,10 +43,24 @@ function IconButton.new(props: Props): IconButton
 	local variant: Variant = props.variant or "surface"
 	local hovering = false
 
-	local icon = Style.icon(props.icon, math.floor(size * 0.5), Theme.Color.Text, {
+	local place = {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-	})
+		Position = UDim2.fromScale(0.5, if props.label then 0.38 else 0.5),
+	}
+	local icon = if props.art
+		then Style.art(props.art, math.floor(size * (if props.label then 0.66 else 0.72)), place)
+		else Style.icon(props.icon, math.floor(size * 0.6), Theme.Color.Text, place)
+	local caption: TextLabel? = nil
+	if props.label then
+		caption = Style.text("Button", props.label, {
+			Name = "Caption",
+			TextSize = 11,
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -3),
+			ZIndex = 2,
+		})
+		Chunky.ink(caption :: TextLabel)
+	end
 
 	local badgeLabel = Style.text("Label", "", {
 		Name = "Count",
@@ -63,14 +82,16 @@ function IconButton.new(props: Props): IconButton
 		Children = {
 			Style.corner(Theme.Radius.Pill),
 			Style.padding(0, 5),
-			Style.stroke(Theme.Color.Panel, 2),
+			Chunky.outline(2),
 			Create("UISizeConstraint", { MinSize = Vector2.new(18, 18) }),
 			badgeLabel,
 		},
 	})
 
-	local focusRing = Style.stroke(Theme.Color.Gold, Theme.Size.FocusStrokeWidth)
-	focusRing.Enabled = false
+	local outline = Chunky.outline()
+	local rim = Chunky.rim()
+	local bevel = Chunky.bevel()
+	local focused = false
 	local scale = Create("UIScale", {})
 
 	local root: ImageButton = Create("ImageButton", {
@@ -82,8 +103,11 @@ function IconButton.new(props: Props): IconButton
 		Children = {
 			Style.corner(Theme.Radius.Control),
 			scale,
-			focusRing,
+			outline,
+			rim,
+			bevel,
 			icon,
+			caption :: any,
 			badge,
 		},
 	})
@@ -91,15 +115,31 @@ function IconButton.new(props: Props): IconButton
 	local function refresh()
 		local fill, alpha, tint
 		if variant == "active" then
-			fill, alpha, tint = Theme.Color.Purple, 0, Color3.new(1, 1, 1)
+			fill, alpha, tint = Theme.Color.PurpleBright, 0, Color3.new(1, 1, 1)
+		elseif variant == "danger" then
+			fill, alpha, tint =
+				if hovering then Theme.Color.DangerSoft else Theme.Color.Danger, 0, Color3.new(1, 1, 1)
 		elseif variant == "ghost" then
 			fill, alpha, tint = Theme.Color.CardHover, if hovering then 0 else 1, Theme.Color.Text
 		else
 			fill, alpha, tint =
-				if hovering then Theme.Color.CardHover else Theme.Color.Card, 0, Theme.Color.Text
+				if hovering then Theme.Color.Rim:Lerp(Color3.new(1, 1, 1), 0.15) else Theme.Color.ButtonDark,
+				0,
+				Theme.Color.Text
 		end
 		Motion.play(root, "Hover", { BackgroundColor3 = fill, BackgroundTransparency = alpha })
-		icon.ImageColor3 = tint
+		if not props.art then
+			icon.ImageColor3 = tint
+		end
+		local solid = variant ~= "ghost"
+		outline.Enabled = solid
+		bevel.Enabled = solid
+		rim.Enabled = solid or focused
+		rim.Color = if focused
+			then Color3.new(1, 1, 1)
+			elseif variant == "active" then Theme.Color.PurpleSoft
+			elseif variant == "danger" then Theme.Color.DangerSoft
+			else Theme.Color.Gold
 	end
 
 	Interact.attach(root, {
@@ -111,7 +151,8 @@ function IconButton.new(props: Props): IconButton
 			Motion.play(scale, "Press", { Scale = if v then 0.94 else 1 })
 		end,
 		focus = function(v)
-			focusRing.Enabled = v
+			focused = v
+			refresh()
 		end,
 	})
 

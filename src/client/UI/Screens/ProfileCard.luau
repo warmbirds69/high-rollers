@@ -20,6 +20,7 @@ local ProfileSchema = require(ReplicatedStorage.Shared.Data.ProfileSchema)
 local EconomyRules = require(ReplicatedStorage.Shared.Economy.EconomyRules)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
 local Button = require(script.Parent.Parent.Components.Button)
@@ -161,7 +162,13 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 	catcher.Activated:Connect(ProfileCard.close)
 
 	---------------------------------------------------------------- header
-	local closeButton = IconButton.new({ icon = "x", accessibleName = "Close", variant = "ghost", size = 28 })
+	local closeButton = IconButton.new({
+		icon = "x",
+		art = "close",
+		accessibleName = "Close",
+		variant = "danger",
+		size = 28,
+	})
 	closeButton.Instance.AnchorPoint = Vector2.new(1, 0)
 	closeButton.Instance.Position = UDim2.new(1, 0, 0, 0)
 	closeButton.Activated:Connect(ProfileCard.close)
@@ -483,7 +490,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		local change = Button.new({
 			text = "Change seat",
 			variant = "secondary",
-			icon = "armchair",
+			art = "seat",
 			width = UDim.new(1, 0),
 		})
 		change.Activated:Connect(openPicker)
@@ -502,7 +509,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		local button = Button.new({
 			text = "Customize",
 			variant = "primary",
-			icon = "crown",
+			art = "crown",
 			width = UDim.new(1, 0),
 		})
 		button.Activated:Connect(function()
@@ -568,7 +575,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		local chat = Button.new({
 			text = "",
 			variant = "secondary",
-			icon = "message-circle",
+			art = "chat",
 			layoutOrder = 1,
 			width = half,
 		})
@@ -577,14 +584,14 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		local audience = Button.new({
 			text = "Change seat",
 			variant = "secondary",
-			icon = "armchair",
+			art = "seat",
 			layoutOrder = 3,
 			width = half,
 		})
 		local remove = Button.new({
 			text = "Remove",
 			variant = "danger",
-			icon = "door-open",
+			art = "leave",
 			layoutOrder = 4,
 			width = half,
 		})
@@ -664,7 +671,8 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		Active = true,
 		Children = {
 			Style.corner(Theme.Radius.Panel),
-			Style.stroke(Theme.Color.Line),
+			Chunky.outline(),
+			Chunky.rim(Theme.Color.Gold),
 			Style.padding(16, 16, 16, 16),
 			Style.list(Enum.FillDirection.Vertical, 12, Enum.HorizontalAlignment.Left),
 			header,

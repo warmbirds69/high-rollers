@@ -14,6 +14,7 @@ local Seating = require(ReplicatedStorage.Shared.Room.Seating)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Interact = require(script.Parent.Parent.Core.Interact)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Motion = require(script.Parent.Parent.Core.Motion)
 local Panel = require(script.Parent.Parent.Components.Panel)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
@@ -29,7 +30,8 @@ local PlayersPanel = {}
 local CARD_W, CARD_H = 104, 128
 
 function PlayersPanel.new(): Panel.Panel
-	local panel = Panel.new({ title = "Players", subtitle = "", width = 480, maxHeight = 640 })
+	local panel =
+		Panel.new({ title = "Players", subtitle = "", art = "players", width = 480, maxHeight = 640 })
 	SeatPicker.backTo = panel
 
 	local search = SearchField.new({ placeholder = "Search players", layoutOrder = 1 })
@@ -96,7 +98,8 @@ function PlayersPanel.new(): Panel.Panel
 			BackgroundColor3 = Theme.Color.Card,
 			Children = {
 				Style.corner(Theme.Radius.Card),
-				Style.stroke(Theme.Color.Line),
+				Chunky.outline(2),
+				Chunky.rim(if isHost then Theme.Color.Gold else nil),
 				Style.padding(10, 6, 8, 6),
 				Style.list(Enum.FillDirection.Vertical, 4, Enum.HorizontalAlignment.Center),
 				avatar.Instance,

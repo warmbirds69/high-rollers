@@ -1156,7 +1156,7 @@ function CalledBluffTable.start(roomMap: Model, context, rail)
 	end)
 
 	if rail then
-		local button = rail:add("CalledBluff", "star", "Play Called Bluff (or tag in)", 4)
+		local button = rail:add("CalledBluff", "cards", "Play", "Play Called Bluff (or tag in)", 4)
 		button.Activated:Connect(function()
 			local running = lastState and lastState.active
 			if running and lastState.you ~= nil then

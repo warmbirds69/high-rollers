@@ -159,7 +159,7 @@ function UIController.start()
 		-- The gallery is a development tool; it is never built in live servers.
 		local Gallery = require(script.Parent.Parent.UI.Gallery.Gallery)
 		local gallery = Gallery.new()
-		local galleryButton = rail:add("Gallery", "layout-grid", "UI Gallery (F8)", 100)
+		local galleryButton = rail:add("Gallery", "grid", "Gallery", "UI Gallery (F8)", 100)
 		galleryButton.Activated:Connect(function()
 			PanelHost.toggle(gallery)
 		end)

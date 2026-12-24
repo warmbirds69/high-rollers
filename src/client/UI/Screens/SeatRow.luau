@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
 local CosmeticStyle = require(script.Parent.Parent.Core.CosmeticStyle)
@@ -53,7 +54,7 @@ local function titleTag(userId: number): Frame
 			Style.corner(8),
 			Style.padding(0, 8),
 			Create("UISizeConstraint", { MaxSize = Vector2.new(AVATAR_SIZE + 28, 24) }),
-			if hasTitle then Style.stroke(Theme.Color.Line) else nil,
+			if hasTitle then Chunky.outline(2) else nil,
 			if hasTitle then text else nil,
 		},
 	})
@@ -128,14 +129,14 @@ function SeatRow.new(options: Options)
 						Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Center),
 						titleTag(userId),
 						avatar.Instance,
-						Style.text("BodyStrong", if player then player.DisplayName else "…", {
+						Style.text("Button", if player then player.DisplayName else "…", {
 							LayoutOrder = 3,
+							Children = { Chunky.ink(nil) },
 							AutomaticSize = Enum.AutomaticSize.Y,
 							Size = UDim2.fromOffset(AVATAR_SIZE + 28, 0),
 							TextXAlignment = Enum.TextXAlignment.Center,
 							TextTruncate = Enum.TextTruncate.AtEnd,
 							TextColor3 = if isHost then Theme.Color.Gold else Theme.Color.Text,
-							TextStrokeTransparency = 0.6,
 						}),
 					},
 					Parent = root,

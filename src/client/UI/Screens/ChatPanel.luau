@@ -26,6 +26,7 @@ local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
 local IconButton = require(script.Parent.Parent.Components.IconButton)
@@ -119,7 +120,7 @@ function ChatPanel.new(): ChatPanel
 	})
 
 	---------------------------------------------------------------- input + reply banner
-	local ring = Style.stroke(Theme.Color.Line)
+	local ring = Chunky.rim(Theme.Color.Gold)
 	local input: TextBox = Create("TextBox", {
 		Name = "Input",
 		BackgroundTransparency = 1,
@@ -136,9 +137,13 @@ function ChatPanel.new(): ChatPanel
 		Size = UDim2.new(1, -62, 1, 0),
 	})
 	local send =
-		IconButton.new({ icon = "chevron-right", accessibleName = "Send", variant = "ghost", size = 34 })
+		IconButton.new({ icon = "chevron-right", accessibleName = "Send", variant = "active", size = 32 })
 	send.Instance.AnchorPoint = Vector2.new(1, 0.5)
 	send.Instance.Position = UDim2.new(1, -6, 0.5, 0)
+	local arrow = send.Instance:FindFirstChild("Icon")
+	if arrow and arrow:IsA("ImageLabel") then
+		arrow.Size = UDim2.fromOffset(34, 34) -- the chevron fills only the middle of its cell
+	end
 
 	local inputBar: Frame = Create("Frame", {
 		Name = "InputBar",
@@ -146,8 +151,7 @@ function ChatPanel.new(): ChatPanel
 		Position = UDim2.fromScale(0, 1),
 		Size = UDim2.new(1, 0, 0, INPUT_H),
 		BackgroundColor3 = Theme.Color.Panel,
-		BackgroundTransparency = 0.12,
-		Children = { Style.corner(Theme.Radius.Pill), ring, input, send.Instance },
+		Children = { Style.corner(Theme.Radius.Card), Chunky.outline(), ring, input, send.Instance },
 	})
 
 	local bannerText = shadowed(Style.text("Meta", "", {
@@ -572,14 +576,14 @@ function ChatPanel.new(): ChatPanel
 		end
 	end)
 	input.FocusLost:Connect(function(enterPressed)
-		ring.Color = Theme.Color.Line
-		ring.Thickness = Theme.Size.StrokeWidth
+		ring.Color = Theme.Color.Gold
+		ring.Thickness = Theme.Size.RimWidth
 		if enterPressed then
 			submit()
 		end
 	end)
 	input.Focused:Connect(function()
-		ring.Color = Theme.Color.Gold
+		ring.Color = Theme.Color.Text
 		ring.Thickness = Theme.Size.FocusStrokeWidth
 	end)
 	send.Activated:Connect(submit)

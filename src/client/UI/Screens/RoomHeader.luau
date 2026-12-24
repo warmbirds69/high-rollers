@@ -13,6 +13,7 @@ local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Layers = require(script.Parent.Parent.Core.Layers)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Button = require(script.Parent.Parent.Components.Button)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
 local Tooltip = require(script.Parent.Parent.Components.Tooltip)
@@ -61,6 +62,7 @@ function RoomHeader.new(options: Options)
 		TextSize = 18,
 		TextColor3 = Theme.Color.Text,
 	})
+	Chunky.ink(title)
 	local meta = Style.text("Meta", "", {
 		Name = "Meta",
 		LayoutOrder = 2,
@@ -80,7 +82,7 @@ function RoomHeader.new(options: Options)
 				Enum.HorizontalAlignment.Left,
 				Enum.VerticalAlignment.Center
 			),
-			Style.icon("crown", 16, Theme.Color.Gold, { LayoutOrder = 1 }),
+			Style.art("crown", 24, { LayoutOrder = 1 }),
 			title,
 		},
 	})
@@ -111,54 +113,40 @@ function RoomHeader.new(options: Options)
 	})
 
 	local leaveTable =
-		Button.new({ text = "Leave table", variant = "secondary", icon = "users", layoutOrder = 5 })
+		Button.new({ text = "Leave table", variant = "secondary", art = "players", layoutOrder = 5 })
 	Tooltip.attach(leaveTable.Instance, "Move to the audience")
-	local joinTable =
-		Button.new({ text = "Join table", variant = "primary", icon = "armchair", layoutOrder = 5 })
+	local joinTable = Button.new({ text = "Join table", variant = "primary", art = "seat", layoutOrder = 5 })
 	Tooltip.attach(joinTable.Instance, "Take a free seat at the table")
 	local changeSeat =
-		Button.new({ text = "Change seat", variant = "secondary", icon = "armchair", layoutOrder = 6 })
+		Button.new({ text = "Change seat", variant = "secondary", art = "seat", layoutOrder = 6 })
 	Tooltip.attach(changeSeat.Instance, "Pick a table seat or watch from the audience")
-	local leave = Button.new({ text = "Leave", variant = "danger", icon = "door-open", layoutOrder = 7 })
+	local leave = Button.new({ text = "Leave", variant = "danger", art = "leave", layoutOrder = 7 })
 	Tooltip.attach(leave.Instance, "Back to the Lounge")
 
 	-- Your Table Chips: a gold chip and the balance. Opens the chip shop.
-	local chipText = Style.text("BodyStrong", "0", { LayoutOrder = 2, TextColor3 = Theme.Color.GoldSoft })
+	local chipText = Style.text("Button", "0", { LayoutOrder = 2, TextColor3 = Theme.Color.GoldSoft })
+	Chunky.ink(chipText)
 	local chipPill: TextButton = Create("TextButton", {
 		Name = "Chips",
 		Text = "",
 		AutoButtonColor = false,
-		BackgroundColor3 = Theme.Color.Card,
+		BackgroundColor3 = Theme.Color.ButtonDark,
 		Size = UDim2.fromOffset(0, Theme.Size.ControlHeight),
 		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = 4,
 		Children = {
-			Style.corner(Theme.Radius.Pill),
-			Style.stroke(Theme.Color.Gold, 1, 0.4),
-			Style.padding(0, 12, 0, 8),
+			Style.corner(Theme.Radius.Control),
+			Chunky.outline(),
+			Chunky.rim(Theme.Color.Gold),
+			Chunky.bevel(),
+			Style.padding(0, 12, 0, 6),
 			Style.list(
 				Enum.FillDirection.Horizontal,
 				6,
 				Enum.HorizontalAlignment.Left,
 				Enum.VerticalAlignment.Center
 			),
-			Create("Frame", {
-				Name = "Chip",
-				BackgroundColor3 = Theme.Color.Gold,
-				Size = UDim2.fromOffset(18, 18),
-				LayoutOrder = 1,
-				Children = {
-					Style.corner(Theme.Radius.Pill),
-					Style.stroke(Theme.Color.GoldSoft, 2, 0),
-					Create("Frame", {
-						BackgroundColor3 = Theme.Color.GoldPressed,
-						AnchorPoint = Vector2.new(0.5, 0.5),
-						Position = UDim2.fromScale(0.5, 0.5),
-						Size = UDim2.fromOffset(8, 8),
-						Children = { Style.corner(Theme.Radius.Pill) },
-					}),
-				},
-			}),
+			Style.art("chip", 30, { LayoutOrder = 1 }),
 			chipText,
 		},
 	})
@@ -182,8 +170,10 @@ function RoomHeader.new(options: Options)
 		AutomaticSize = Enum.AutomaticSize.X,
 		Children = {
 			Style.corner(Theme.Radius.Panel),
-			Style.stroke(Theme.Color.Line),
-			Style.padding(0, 8, 0, 8),
+			Chunky.outline(),
+			Chunky.rim(Theme.Color.Gold),
+			Chunky.grade(),
+			Style.padding(0, 10, 0, 10),
 			Style.list(
 				Enum.FillDirection.Horizontal,
 				12,

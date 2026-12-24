@@ -8,6 +8,7 @@ local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Motion = require(script.Parent.Parent.Core.Motion)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Interact = require(script.Parent.Parent.Core.Interact)
 
 export type Toggle = {
@@ -18,7 +19,7 @@ export type Toggle = {
 	setDisabled: (self: Toggle, disabled: boolean) -> (),
 }
 
-local WIDTH, HEIGHT, KNOB = 44, 24, 18
+local WIDTH, HEIGHT, KNOB = 52, 28, 20
 
 local Toggle = {}
 
@@ -32,7 +33,7 @@ function Toggle.new(initial: boolean, layoutOrder: number?): Toggle
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		AnchorPoint = Vector2.new(0, 0.5),
 		Size = UDim2.fromOffset(KNOB, KNOB),
-		Children = { Style.corner(Theme.Radius.Pill) },
+		Children = { Style.corner(6), Chunky.outline(2), Chunky.grade() },
 	})
 	local focusRing = Style.stroke(Theme.Color.Gold, Theme.Size.FocusStrokeWidth)
 	focusRing.Enabled = false
@@ -42,12 +43,13 @@ function Toggle.new(initial: boolean, layoutOrder: number?): Toggle
 		Text = "",
 		Size = UDim2.fromOffset(WIDTH, HEIGHT),
 		LayoutOrder = layoutOrder or 0,
-		Children = { Style.corner(Theme.Radius.Pill), focusRing, knob },
+		Children = { Style.corner(9), Chunky.outline(), Chunky.bevel(), focusRing, knob },
 	})
 
 	local function render(animate: boolean)
-		local goalsTrack = { BackgroundColor3 = if value then Theme.Color.Purple else Theme.Color.CardRaised }
-		local x = if value then WIDTH - KNOB - 3 else 3
+		local goalsTrack =
+			{ BackgroundColor3 = if value then Theme.Color.PurpleBright else Theme.Color.CardRaised }
+		local x = if value then WIDTH - KNOB - 4 else 4
 		local goalsKnob = { Position = UDim2.new(0, x, 0.5, 0) }
 		if animate then
 			Motion.play(root, "Indicator", goalsTrack)
