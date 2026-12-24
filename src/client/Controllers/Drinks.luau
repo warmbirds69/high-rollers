@@ -27,15 +27,12 @@ local DrinkModels = require(script.Parent.DrinkModels)
 local RoomCamera = require(script.Parent.RoomCamera)
 local RoomContext = require(script.Parent.RoomContext)
 local SettingsController = require(script.Parent.SettingsController)
+local Sfx = require(script.Parent.Sfx)
 
 local Drinks = {}
 
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
--- Pro Sound Effects, from the Creator Store.
-local THUD = "rbxassetid://9120967279" -- Wood Table 1
-local CLINK = "rbxassetid://9114076521" -- Dinner Plates 3
-local GULP = "rbxassetid://9114172114" -- Drinking Cu Gulping 7
 
 local CHUG_TIME, TOAST_TIME = 2.2, 1.9
 local GULPS = { 0.55, 1.05, 1.55 } -- in a chug
@@ -51,19 +48,6 @@ end
 -- 0 before `from`, 1 after `to`, eased between.
 local function over(t: number, from: number, to: number): number
 	return smooth((t - from) / (to - from))
-end
-
-local function playAt(part: BasePart, id: string, volume: number, speed: number)
-	local sound = Instance.new("Sound")
-	sound.SoundId = id
-	sound.Volume = volume
-	sound.PlaybackSpeed = speed
-	sound.RollOffMaxDistance = 120
-	sound.Parent = part
-	sound:Play()
-	task.delay(4, function()
-		sound:Destroy()
-	end)
 end
 
 local function popFace(head: BasePart, text: string)
@@ -294,7 +278,7 @@ end
 
 local function swallow(holder: Holder, drink, n: number)
 	splash(holder.head, holder.head.Position - Vector3.new(0, 0.3, 0), drink.spec.liquid, 6, 3)
-	playAt(holder.head, GULP, 0.35, 0.95 + n * 0.05)
+	Sfx.play("drinkGulp", { at = holder.head, speed = 0.95 + n * 0.05 })
 end
 
 -- Each pose returns the drink's place, how firmly the hand is on it (0..1) and how far the
@@ -354,7 +338,7 @@ local function roundPose(holder: Holder, drink, t: number): (CFrame, number, num
 				16,
 				7
 			)
-			playAt(drink.root, CLINK, 0.3, 0.9 + math.random() * 0.25)
+			Sfx.play("drinkClink", { at = drink.root })
 		end
 		-- A short rattle as it hits.
 		local shake = math.exp(-(t - T.slam) * 14) * 0.07
@@ -376,7 +360,7 @@ local function roundPose(holder: Holder, drink, t: number): (CFrame, number, num
 	end
 	local down = over(t, T.empty, T.down)
 	if t >= T.down and once(holder, "down") then
-		playAt(drink.root, CLINK, 0.18, 1.1)
+		Sfx.play("drinkClink", { at = drink.root, volume = 0.6, speed = 1.1 })
 		popFace(holder.head, "😋")
 	end
 	local from = atMouth(holder, drink, drinkingTilt(1) * (1 - down))
@@ -592,7 +576,7 @@ local function pourRound(buyerName: string, itemId: string, startAt: number)
 	-- The whole table hits at once: one big thud, bigger with more people.
 	task.delay(ROUND.slam - late, function()
 		if thudAt and thudAt.Parent then
-			playAt(thudAt, THUD, math.min(1.4, 0.6 + served * 0.1), 0.85)
+			Sfx.play("drinkThud", { at = thudAt, volume = math.min(1.4, 0.6 + served * 0.1) })
 		end
 		if not SettingsController.current().reducedMotion then
 			RoomCamera.kick(math.min(0.5, 0.15 + served * 0.04), 0.35)
