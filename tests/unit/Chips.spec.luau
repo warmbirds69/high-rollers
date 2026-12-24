@@ -73,6 +73,18 @@ return function()
 	end)
 
 	H.suite("SessionShop", function()
+		H.test("every retired item becomes one that is sold, in the same category", function()
+			for old, new in SessionShop.REPLACED do
+				local item = SessionShop.get(new) :: any
+				H.equal(SessionShop.get(old), nil, old)
+				H.expect(item ~= nil and string.find(old, item.category, 1, true) == 1, new)
+			end
+			local items = { owned = { "aura_golddust", "aura_fire" }, worn = { aura = "aura_golddust" } }
+			SessionShop.replaceRetired(items)
+			H.equal(table.concat(items.owned, ","), "aura_fire", "no doubles")
+			H.equal(items.worn.aura, "aura_fire", "still worn")
+		end)
+
 		local plate = SessionShop.get("nameplate_gold")
 		local confetti = SessionShop.get("reaction_confetti")
 

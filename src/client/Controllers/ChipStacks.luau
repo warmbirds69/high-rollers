@@ -44,7 +44,9 @@ type Look = {
 	face: Color3,
 	bars: number, -- gold bars through the chip; each one shows as two inserts on the rim
 	barWidth: number,
-	shimmer: boolean?, -- purple <-> violet colour drift + crown on top
+	insert: Color3?, -- the bars and the ring on the face (nil = gold)
+	shimmer: boolean?, -- colour drift + crown on top
+	tones: { Color3 }?, -- the two colours it drifts between (nil = purple and violet)
 }
 local GOLD = Color3.fromRGB(186, 134, 62)
 local PURPLE = Color3.fromRGB(92, 40, 178)
@@ -70,6 +72,28 @@ local STYLE: { [number]: Look } = {
 		barWidth = 0.22,
 	},
 }
+
+-- VIP: every chip solid gold, with paler inserts and a slow shine up the towers. Worn with
+-- the Player attribute HR_ChipStyle; the size of the pile still shows the real balance.
+local VIP_GOLD, VIP_GOLD_PALE = Color3.fromRGB(214, 146, 24), Color3.fromRGB(240, 180, 56)
+local CHIP_STYLE_ATTRIBUTE = "HR_ChipStyle"
+local WORN_STYLE: { [string]: Look } = {
+	chips_vipgold = {
+		body = VIP_GOLD,
+		face = Color3.fromRGB(190, 122, 18),
+		bars = 4,
+		barWidth = 0.13,
+		insert = Color3.fromRGB(255, 212, 104),
+		shimmer = true,
+		tones = { VIP_GOLD, VIP_GOLD_PALE },
+	},
+}
+
+local function wornLook(userId: number): Look?
+	local player = Players:GetPlayerByUserId(userId)
+	local id = player and player:GetAttribute(CHIP_STYLE_ATTRIBUTE)
+	return if type(id) == "string" then WORN_STYLE[id] else nil
+end
 
 type Tower = { value: number, pieces: { BasePart } }
 
@@ -118,17 +142,22 @@ local function detail(
 end
 
 -- The chip's face: a gold ring round an inlay, on both sides.
-local function addFace(body: BasePart, color: Color3)
+local function addFace(body: BasePart, look: Look)
 	local ring = PIECE_D * 0.7
 	local inlay = PIECE_D * 0.6
-	local rim =
-		detail(body, Vector3.new(BODY_H + 0.01, ring, ring), CFrame.identity, GOLD, Enum.PartType.Cylinder)
+	local rim = detail(
+		body,
+		Vector3.new(BODY_H + 0.01, ring, ring),
+		CFrame.identity,
+		look.insert or GOLD,
+		Enum.PartType.Cylinder
+	)
 	rim.Name = "Rim"
 	local face = detail(
 		body,
 		Vector3.new(BODY_H + 0.014, inlay, inlay),
 		CFrame.identity,
-		color,
+		look.face,
 		Enum.PartType.Cylinder
 	)
 	face.Name = "Inlay"
@@ -187,13 +216,13 @@ local function crown(piece: BasePart)
 end
 
 -- Only the top chip of a tower shows its face, so only that one gets it (and the crown).
-local function dressTop(tower: Tower)
-	local style = STYLE[tower.value] or STYLE[1]
+local function dressTop(tower: Tower, worn: Look?)
+	local style = worn or STYLE[tower.value] or STYLE[1]
 	for level, piece in tower.pieces do
 		local face = piece:FindFirstChild("Inlay")
 		if level == #tower.pieces then
 			if not face then
-				addFace(piece, style.face)
+				addFace(piece, style)
 				if style.shimmer then
 					crown(piece)
 				end
@@ -210,8 +239,8 @@ end
 
 -- One chip. Its CFrame is the chip's centre with the cylinder axis (X) pointing up. A `bare`
 -- chip has no face (chips inside a tower).
-local function newPiece(value: number, bare: boolean?): BasePart
-	local style = STYLE[value] or STYLE[1]
+local function newPiece(value: number, bare: boolean?, worn: Look?): BasePart
+	local style = worn or STYLE[value] or STYLE[1]
 	local body = Instance.new("Part")
 	body.Name = `Chip_{value}`
 	body.Shape = Enum.PartType.Cylinder
@@ -232,11 +261,11 @@ local function newPiece(value: number, bare: boolean?): BasePart
 			body,
 			Vector3.new(BODY_H + 0.006, PIECE_D + 0.03, style.barWidth),
 			CFrame.Angles(i * math.pi / style.bars, 0, 0),
-			GOLD
+			style.insert or GOLD
 		)
 	end
 	if not bare then
-		addFace(body, style.face)
+		addFace(body, style)
 	end
 	return body
 end
@@ -327,6 +356,7 @@ local function render(stack: Stack, animate: boolean)
 		table.remove(wanted)
 	end
 	local drops = 0
+	local worn = wornLook(stack.userId)
 	for t = 1, math.max(#wanted, #stack.towers) do
 		local want = wanted[t]
 		local have = stack.towers[t]
@@ -351,7 +381,7 @@ local function render(stack: Stack, animate: boolean)
 			-- Earned: chips drop on.
 			while #have.pieces < want.count do
 				local level = #have.pieces + 1
-				local piece = newPiece(want.value, true)
+				local piece = newPiece(want.value, true, worn)
 				local rest = slot(at, t, level)
 				if animate and drops < MAX_DROPS then
 					drops += 1
@@ -378,7 +408,7 @@ local function render(stack: Stack, animate: boolean)
 				end
 				table.insert(have.pieces, piece)
 			end
-			dressTop(have)
+			dressTop(have, worn)
 		end
 	end
 	-- Drop empty places at the end so the list stays dense.
@@ -406,6 +436,10 @@ local function track(player: Player)
 	player:GetAttributeChangedSignal("HR_Spot"):Connect(function()
 		task.defer(render, stack, false)
 	end)
+	player:GetAttributeChangedSignal(CHIP_STYLE_ATTRIBUTE):Connect(function()
+		clearStack(stack) -- the same chips in their new look
+		render(stack, false)
+	end)
 	render(stack, false)
 end
 
@@ -414,10 +448,16 @@ end
 local function shimmer(now: number, tower: Tower, t: number, userId: number)
 	local pieces = tower.pieces
 	local n = #pieces
+	local worn = wornLook(userId)
+	local tones = worn and worn.tones
+	local from, to = PURPLE, VIOLET
+	if tones then
+		from, to = tones[1], tones[2]
+	end
 	for level, piece in pieces do
 		if piece:GetAttribute("HR_Shimmer") then
 			local f = 0.5 + 0.5 * math.sin(now * 1.4 + level * 0.4 + t * 0.9 + userId % 5)
-			piece.Color = PURPLE:Lerp(VIOLET, f)
+			piece.Color = from:Lerp(to, f)
 		end
 	end
 	local top = pieces[n]

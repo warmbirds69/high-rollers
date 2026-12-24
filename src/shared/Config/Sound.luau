@@ -94,6 +94,25 @@ Sound.SOUNDS = {
 		volume = 0.45,
 		speed = NumberRange.new(0.95, 1.2),
 	},
+	-- Shop entrances: the lightning strike, its crackle, and the confetti cannons.
+	thunder = {
+		group = "games",
+		ids = { 9120016256, 9120016021 }, -- Thunder Cracks Big Rumbling Blasts Booming 3, 2
+		volume = 0.55,
+		speed = NumberRange.new(1, 1.12),
+	},
+	electricArc = {
+		group = "games",
+		ids = { 9114236661, 9114237705 }, -- Electric Arcing 4, 6
+		volume = 0.35,
+		speed = NumberRange.new(1, 1.15),
+	},
+	confettiPop = {
+		group = "games",
+		ids = { 9113263649, 9113263454, 9113263444 }, -- Balloon Pop 3, 1, 2
+		volume = 0.6,
+		speed = NumberRange.new(0.72, 0.8),
+	},
 } :: { [string]: Def }
 
 -- The level a sound in `group` plays at (MASTER included).

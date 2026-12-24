@@ -24,6 +24,7 @@ local StopTheBallTable = require(script.Parent.StopTheBallTable)
 local DealersRunTable = require(script.Parent.DealersRunTable)
 local DealerController = require(script.Parent.DealerController)
 local ChipStacks = require(script.Parent.ChipStacks)
+local SeatAuras = require(script.Parent.SeatAuras)
 local SeatStyles = require(script.Parent.SeatStyles)
 local Entrances = require(script.Parent.Entrances)
 local ReactionRail = require(script.Parent.ReactionRail)
@@ -134,7 +135,8 @@ function RoomController.start()
 		HeadBadges.start()
 		ChipStacks.start(map, RoomContext.get())
 		SeatStyles.start(RoomContext.get(), marker)
-		Entrances.start(RoomContext.get())
+		SeatAuras.start() -- after SeatStyles: auras fit themselves to the chair
+		Entrances.start()
 		-- Only the table talks: tell me when my mic is switched off in the audience.
 		local me = Players.LocalPlayer
 		local wasOff = false

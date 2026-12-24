@@ -161,24 +161,34 @@ local items: { Item } = {
 		colors = { GOLD, PURPLE },
 	},
 	{
-		id = "aura_golddust",
+		id = "aura_fart",
 		category = "aura",
-		name = "Gold Dust Aura",
-		description = "Gold dust drifts around you.",
+		name = "Fart Aura",
+		description = "Silent but green: a puff of smoke from your seat at random moments.",
+		tier = "Common",
+		price = 200,
+		kind = "keep",
+		colors = { "#8CCB3C" },
+	},
+	{
+		id = "aura_fire",
+		category = "aura",
+		name = "Fire Aura",
+		description = "Flames burn round the back of your chair.",
 		tier = "Rare",
 		price = 600,
 		kind = "keep",
-		colors = { GOLD_SOFT },
+		colors = { "#FF8A2A", "#E23410" },
 	},
 	{
-		id = "aura_starfield",
+		id = "aura_galaxy",
 		category = "aura",
-		name = "Starfield Aura",
-		description = "Tiny stars twinkle all around you.",
+		name = "Galaxy Aura",
+		description = "Comets, planets and stars orbit your seat.",
 		tier = "Exclusive",
 		price = 1500,
 		kind = "keep",
-		colors = { "#FFFFFF", GOLD_SOFT },
+		colors = { "#9660FF", "#5496FF" },
 	},
 	{
 		id = "entrance_spotlight",
@@ -191,14 +201,24 @@ local items: { Item } = {
 		colors = { GOLD_SOFT },
 	},
 	{
-		id = "entrance_redcarpet",
+		id = "entrance_confetti",
 		category = "entrance",
-		name = "Red Carpet Entrance",
-		description = "A red carpet rolls out to your table seat and a camera flash goes off.",
+		name = "Confetti Entrance",
+		description = "Two gold cannons fire confetti and ribbons as you take a table seat.",
+		tier = "Rare",
+		price = 600,
+		kind = "keep",
+		colors = { GOLD, PURPLE_SOFT },
+	},
+	{
+		id = "entrance_lightning",
+		category = "entrance",
+		name = "Lightning Strike Entrance",
+		description = "A storm gathers and lightning strikes behind you as you take a table seat.",
 		tier = "Exclusive",
 		price = 1500,
 		kind = "keep",
-		colors = { "#B3202E", GOLD },
+		colors = { "#F0F4FF", "#8074FF" },
 	},
 
 	-- Emotes: packs of 5 plays everyone sees, fired from the left rail.
@@ -381,7 +401,11 @@ SessionShop.TABS = table.freeze({
 })
 
 -- Items that left the shop -> the item their owners have instead (applied as profiles load).
-SessionShop.REPLACED = table.freeze({} :: { [string]: string })
+SessionShop.REPLACED = table.freeze({
+	aura_golddust = "aura_fire",
+	aura_starfield = "aura_galaxy",
+	entrance_redcarpet = "entrance_lightning",
+} :: { [string]: string })
 
 -- Player attribute holding the worn item of each worn category ("" = none).
 SessionShop.ATTRIBUTE = table.freeze({

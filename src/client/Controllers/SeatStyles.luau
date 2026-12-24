@@ -17,8 +17,12 @@ local RunService = game:GetService("RunService")
 local SessionShop = require(ReplicatedStorage.Shared.Config.SessionShop)
 local Seating = require(ReplicatedStorage.Shared.Room.Seating)
 local SightLines = require(ReplicatedStorage.Shared.Room.SightLines)
+local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 
 local SeatStyles = {}
+
+-- (player): the chair drawn for this player was swapped, or put back to the map's own.
+SeatStyles.Changed = Signal.new() :: Signal.Signal<Player>
 
 local GOLD = Color3.fromRGB(212, 175, 55)
 local GOLD_SOFT = Color3.fromRGB(241, 210, 122)
@@ -127,7 +131,7 @@ local function armrests(
 	end
 end
 
----------------------------------------------------------------- the four seats
+---------------------------------------------------------------- the seats
 
 local BUILDERS = {}
 
@@ -309,6 +313,79 @@ BUILDERS.seat_royal = function(model: Model, cf: CFrame, limit: number)
 	light.Parent = lamp
 end
 
+-- VIP: the room's own host armchair, every piece of it in gold. A copy of the map's chair, so
+-- it has the same shape and quality as the furniture round it, and never blocks the view.
+local GOLD_CHAIR = {
+	Shell = { Color3.fromRGB(214, 164, 62), Enum.Material.Metal },
+	Trim = { Color3.fromRGB(255, 218, 122), Enum.Material.Metal },
+	Leg = { Color3.fromRGB(232, 184, 80), Enum.Material.Metal },
+	Soft = { Color3.fromRGB(236, 190, 88), Enum.Material.SmoothPlastic }, -- pads and cushion
+}
+local GOLD_CROWN = Color3.fromRGB(255, 222, 130)
+
+BUILDERS.seat_vipgold = function(model: Model, cf: CFrame, _limit: number)
+	local host = context.tableSeats[context.hostSeat]
+	if not host then
+		return
+	end
+	for _, piece in host:GetChildren() do
+		if piece:IsA("BasePart") then
+			local look = GOLD_CHAIR.Soft
+			for key, value in GOLD_CHAIR do
+				if string.find(piece.Name, key, 1, true) then
+					look = value
+				end
+			end
+			local copy = piece:Clone()
+			copy:ClearAllChildren()
+			copy.Anchored = true
+			copy.CanCollide = false
+			copy.CanQuery = false
+			copy.CanTouch = false
+			copy.LocalTransparencyModifier = 0 -- the host's own chair may be hidden right now
+			copy.Transparency = 0
+			copy.Color = look[1]
+			copy.Material = look[2]
+			copy.Reflectance = if look == GOLD_CHAIR.Soft then 0.08 else 0.12
+			copy.CFrame = cf * host.CFrame:ToObjectSpace(piece.CFrame)
+			copy.Parent = model
+		end
+	end
+	-- A crown on the outside of the back, facing the room: a band and three points.
+	local crown = cf * CFrame.new(0, 2.1, 1.97)
+	local function gold(at: CFrame, size: Vector3, shape: Enum.PartType?)
+		part(model, crown * at, size, GOLD_CROWN, Enum.Material.Metal, shape)
+	end
+	gold(CFrame.new(0, 0, 0), Vector3.new(1.3, 0.14, 0.12))
+	gold(CFrame.new(0, 0.24, 0), Vector3.new(1.3, 0.22, 0.09))
+	for i = -1, 1 do
+		local tall = if i == 0 then 0.62 else 0.48
+		for _, side in { -1, 1 } do
+			-- Two wedges back to back make one point (a wedge slopes along its Z).
+			gold(
+				CFrame.new(i * 0.43 + side * 0.1075, 0.35 + tall / 2, 0)
+					* CFrame.Angles(0, side * math.pi / -2, 0),
+				Vector3.new(0.09, tall, 0.215),
+				Enum.PartType.Wedge
+			)
+		end
+		gold(CFrame.new(i * 0.43, 0.4 + tall, 0), Vector3.one * 0.17, Enum.PartType.Ball)
+	end
+	-- Its own soft light, or the back of the chair would be a dark brown in this room.
+	local lamp = Instance.new("PointLight")
+	lamp.Color = Color3.fromRGB(255, 214, 140)
+	lamp.Range = 7
+	lamp.Brightness = 0.9
+	lamp.Shadows = false
+	local at = Instance.new("Attachment")
+	at.Parent = model:FindFirstChildWhichIsA("BasePart") :: BasePart
+	at.WorldPosition = (cf * CFrame.new(0, 2.4, 4)).Position
+	lamp.Parent = at
+end
+
+-- Chairs that bring their own feet, so the map's are hidden too (table seats).
+local OWN_LEGS = { seat_vipgold = true }
+
 ---------------------------------------------------------------- showing
 
 local function setHidden(parts: { BasePart }, hidden: boolean)
@@ -336,7 +413,7 @@ local function seatOf(player: Player): BasePart?
 end
 
 -- How high above the seat a chair may reach there (math.huge when it can't be in the way).
-local function limitAt(seat: BasePart): number
+function SeatStyles.limitAt(seat: BasePart): number
 	local view = roomView
 	if not view then
 		return math.huge
@@ -376,16 +453,20 @@ local function crosses(frame: CFrame, half: Vector3, from: Vector3, to: Vector3)
 	return true
 end
 
--- Close-ups put the camera between the seats: a chair right in front of it fades away.
-local function fadeChairs(dt: number)
+-- Whether a box stands right in front of the camera, where it would fill the picture.
+function SeatStyles.inTheWay(frame: CFrame, half: Vector3): boolean
 	local camera = workspace.CurrentCamera
 	if not camera then
-		return
+		return false
 	end
 	local from = camera.CFrame.Position
-	local to = from + camera.CFrame.LookVector * FADE_REACH
+	return crosses(frame, half, from, from + camera.CFrame.LookVector * FADE_REACH)
+end
+
+-- Close-ups put the camera between the seats: a chair right in front of it fades away.
+local function fadeChairs(dt: number)
 	for _, entry in shown do
-		local goal = if crosses(entry.frame, entry.half, from, to) then 1 else 0
+		local goal = if SeatStyles.inTheWay(entry.frame, entry.half) then 1 else 0
 		if entry.fade ~= goal then
 			local fade = entry.fade + (goal - entry.fade) * (1 - math.exp(-dt * FADE_SPEED))
 			entry.fade = if math.abs(goal - fade) < 0.02 then goal else fade
@@ -407,6 +488,9 @@ local function refresh(player: Player)
 	end
 	clear(userId)
 	if not (build and seat) then
+		if entry then
+			SeatStyles.Changed:Fire(player)
+		end
 		return
 	end
 	-- Someone else's styled chair may still be drawn on this seat (moves are quick).
@@ -417,13 +501,15 @@ local function refresh(player: Player)
 	end
 	local hidden = { seat }
 	for _, p in seat:GetDescendants() do
-		if p:IsA("BasePart") and p.Name ~= "Leg" then
+		local leg = p.Name == "Leg"
+			and not (OWN_LEGS[item.id] and seat.Parent == context.tableSeats[1].Parent)
+		if p:IsA("BasePart") and not leg then
 			table.insert(hidden, p)
 		end
 	end
 	local model = Instance.new("Model")
 	model.Name = item.id
-	local limit = limitAt(seat)
+	local limit = SeatStyles.limitAt(seat)
 	build(model, seat.CFrame, limit)
 	model.Parent = root
 	setHidden(hidden, true)
@@ -444,6 +530,31 @@ local function refresh(player: Player)
 		half = Vector3.new(1.8, top / 2, 0.4) + FADE_MARGIN,
 		fade = 0,
 	}
+	SeatStyles.Changed:Fire(player)
+end
+
+-- The parts of the chair seen under a player: a shop chair, or the map's own.
+function SeatStyles.chairParts(player: Player, seat: BasePart): { BasePart }
+	local entry = shown[player.UserId]
+	if entry and entry.seat == seat then
+		return entry.parts
+	end
+	local parts = {}
+	for _, p in seat:GetDescendants() do
+		if p:IsA("BasePart") then
+			table.insert(parts, p)
+		end
+	end
+	return parts
+end
+
+-- How high that chair reaches above the seat.
+function SeatStyles.topOf(player: Player, seat: BasePart): number
+	local top = 1
+	for _, p in SeatStyles.chairParts(player, seat) do
+		top = math.max(top, p.Position.Y + p.Size.Y / 2 - seat.Position.Y)
+	end
+	return top
 end
 
 local function track(player: Player)
