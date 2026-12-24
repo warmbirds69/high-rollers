@@ -10,7 +10,6 @@ local Environments = require(ReplicatedStorage.Shared.Config.Environments)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
-local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Style = require(script.Parent.Parent.Core.Style)
 local Panel = require(script.Parent.Parent.Components.Panel)
 local Button = require(script.Parent.Parent.Components.Button)
@@ -19,17 +18,16 @@ local TextField = require(script.Parent.Parent.Components.TextField)
 
 local CreateRoomPanel = {}
 
-local PICTURE_H = 170
--- A phone is wide and short: the picture goes beside the fields there, so the Create button needs no scrolling.
-local PHONE_WIDTH = 680
-local PHONE_ROW_H = 150
+-- The picture sits beside the fields, so the Create button needs no scrolling on a phone's short screen.
+local WIDTH = 680
+local ROW_H = 150
 
 -- The room you are about to open: its picture with its name and size along the bottom.
-local function roomPicture(env: Environments.Environment, size: UDim2, order: number): Frame
+local function roomPicture(env: Environments.Environment, order: number): Frame
 	return Create("Frame", {
 		Name = "Room",
 		BackgroundColor3 = Theme.Color.PurpleDeep,
-		Size = size,
+		Size = UDim2.new(0.5, -Theme.Space.M / 2, 1, 0),
 		LayoutOrder = order,
 		Children = {
 			Style.corner(Theme.Radius.Card),
@@ -90,50 +88,42 @@ local function roomPicture(env: Environments.Environment, size: UDim2, order: nu
 end
 
 function CreateRoomPanel.new(): Panel.Panel
-	local phone = Viewport.isPhone()
 	local panel = Panel.new({
 		title = "Create a room",
 		art = "create",
 		subtitle = "You'll be the host, in the gold seat.",
-		width = if phone then PHONE_WIDTH else 460,
-		maxHeight = 560,
+		width = WIDTH,
 		keepOpen = true, -- a stray tap must not lose the name you typed
 	})
 
 	local env = Environments.byId[Environments.default]
 
-	-- Where the name and private switch go: the body itself, or the right half of a row beside the picture.
-	local fields: GuiObject = panel.Body
-	if phone then
-		fields = Create("Frame", {
-			Name = "Fields",
-			BackgroundTransparency = 1,
-			Size = UDim2.new(0.5, -Theme.Space.M / 2, 1, 0),
-			LayoutOrder = 2,
-			Children = {
-				Style.list(
-					Enum.FillDirection.Vertical,
-					Theme.Space.M,
-					Enum.HorizontalAlignment.Left,
-					Enum.VerticalAlignment.Center
-				),
-			},
-		})
-		Create("Frame", {
-			Name = "Row",
-			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, PHONE_ROW_H),
-			LayoutOrder = 1,
-			Children = {
-				Style.list(Enum.FillDirection.Horizontal, Theme.Space.M),
-				roomPicture(env, UDim2.new(0.5, -Theme.Space.M / 2, 1, 0), 1),
-				fields,
-			},
-			Parent = panel.Body,
-		})
-	else
-		roomPicture(env, UDim2.new(1, 0, 0, PICTURE_H), 3).Parent = panel.Body
-	end
+	local fields: Frame = Create("Frame", {
+		Name = "Fields",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(0.5, -Theme.Space.M / 2, 1, 0),
+		LayoutOrder = 2,
+		Children = {
+			Style.list(
+				Enum.FillDirection.Vertical,
+				Theme.Space.M,
+				Enum.HorizontalAlignment.Left,
+				Enum.VerticalAlignment.Center
+			),
+		},
+	})
+	Create("Frame", {
+		Name = "Row",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, ROW_H),
+		LayoutOrder = 1,
+		Children = {
+			Style.list(Enum.FillDirection.Horizontal, Theme.Space.M),
+			roomPicture(env, 1),
+			fields,
+		},
+		Parent = panel.Body,
+	})
 
 	Panel.section("Room name", 1).Parent = fields
 	local name = TextField.new({
