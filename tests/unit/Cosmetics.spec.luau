@@ -26,7 +26,7 @@ return function()
 				local item = Cosmetics.get(Cosmetics.DEFAULT[kind])
 				H.equal(item ~= nil, true, `default {kind} exists`)
 				H.equal(item.kind, kind, "kind")
-				H.equal(Cosmetics.isUnlocked(item, stats()), true, "unlocked")
+				H.equal(Cosmetics.isUnlocked(item, stats(), {}), true, "unlocked")
 			end
 		end)
 
@@ -45,9 +45,31 @@ return function()
 
 		H.test("stat unlocks need the full amount", function()
 			local gold = Cosmetics.get("border_gold")
-			H.equal(Cosmetics.isUnlocked(gold, stats({ roomsCreated = 2 })), false, "2 of 3")
-			H.equal(Cosmetics.isUnlocked(gold, stats({ roomsCreated = 3 })), true, "3 of 3")
+			H.equal(Cosmetics.isUnlocked(gold, stats({ roomsCreated = 2 }), {}), false, "2 of 3")
+			H.equal(Cosmetics.isUnlocked(gold, stats({ roomsCreated = 3 }), {}), true, "3 of 3")
 			H.equal(Cosmetics.progressText(gold, stats({ roomsCreated = 7 })), "3/3", "capped")
+		end)
+
+		H.test("Credits items: price, once, then unlocked by owning them", function()
+			local ice = Cosmetics.get("border_ice")
+			local _, poor = Cosmetics.checkBuy(ice, ice.credits - 1, {})
+			H.equal(poor, "TooPoor", "too few")
+			local ok, _, price = Cosmetics.checkBuy(ice, ice.credits, {})
+			H.equal(ok, true, "enough")
+			H.equal(price, ice.credits, "price")
+			local _, owned = Cosmetics.checkBuy(ice, 99999, { "border_ice" })
+			H.equal(owned, "Owned", "once")
+			local _, earned = Cosmetics.checkBuy(Cosmetics.get("border_gold"), 99999, {})
+			H.equal(earned, "Unknown", "earned items aren't for sale")
+			H.equal(Cosmetics.isUnlocked(ice, stats({ visits = 999 }), {}), false, "not bought")
+			H.equal(Cosmetics.isUnlocked(ice, stats(), { "border_ice" }), true, "bought")
+			for _, kind in Cosmetics.KINDS do
+				H.equal(#Cosmetics.forCredits(kind) > 0, true, `{kind}s for sale`)
+				for _, item in Cosmetics.forCredits(kind) do
+					H.equal(type(item.tier), "string", `{item.id} tier`)
+					H.equal(item.unlock, nil, `{item.id} is only bought`)
+				end
+			end
 		end)
 
 		H.test("hours show as hours", function()
@@ -58,8 +80,8 @@ return function()
 
 		H.test("founding member depends on the first visit", function()
 			local founding = Cosmetics.get("title_founding")
-			H.equal(Cosmetics.isUnlocked(founding, stats({ memberSince = 1_766_000_000 })), true, "early")
-			H.equal(Cosmetics.isUnlocked(founding, stats({ memberSince = 1_900_000_000 })), false, "late")
+			H.equal(Cosmetics.isUnlocked(founding, stats({ memberSince = 1_766_000_000 }), {}), true, "early")
+			H.equal(Cosmetics.isUnlocked(founding, stats({ memberSince = 1_900_000_000 }), {}), false, "late")
 		end)
 
 		H.test("unknown or wrong-kind ids fall back to the default", function()
@@ -78,16 +100,17 @@ return function()
 			H.equal(fresh.cosmetics.title, "", "new profile")
 		end)
 
-		H.test("keepsakes keep owned ids once; worn must be owned", function()
+		H.test("shop items: owned ids once, worn ids kept (pass items are never in owned)", function()
 			local p = ProfileSchema.migrate({
 				keepsakes = {
 					owned = { "aura_golddust", "aura_golddust", 7, "nameplate_gold" },
-					worn = { aura = "aura_golddust", nameplate = "nameplate_neon" },
+					worn = { aura = "aura_golddust", nameplate = "nameplate_vip", seat = 4 },
 				},
 			}, 100)
 			H.equal(#p.keepsakes.owned, 2, "deduped, bad type dropped")
 			H.equal(p.keepsakes.worn.aura, "aura_golddust", "owned worn kept")
-			H.equal(p.keepsakes.worn.nameplate, nil, "not owned, dropped")
+			H.equal(p.keepsakes.worn.nameplate, "nameplate_vip", "pass item kept")
+			H.equal(p.keepsakes.worn.seat, nil, "bad type dropped")
 		end)
 	end)
 end

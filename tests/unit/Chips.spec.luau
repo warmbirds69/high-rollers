@@ -1,6 +1,7 @@
 local H = require("./Harness")
 local ChipRules = require("../../src/shared/Room/ChipRules")
 local SessionShop = require("../../src/shared/Config/SessionShop")
+local Passes = require("../../src/shared/Config/Passes")
 
 return function()
 	H.suite("ChipRules", function()
@@ -55,6 +56,15 @@ return function()
 			H.equal(pieces, ChipRules.MAX_PIECES, "capped")
 		end)
 
+		H.test("solo House Prizes stop after three an hour", function()
+			local paid = {}
+			for i = 1, 3 do
+				H.equal(ChipRules.takeSoloPrize(paid, 1000 + i), true, `prize {i}`)
+			end
+			H.equal(ChipRules.takeSoloPrize(paid, 2000), false, "fourth")
+			H.equal(ChipRules.takeSoloPrize(paid, 1001 + 3600), true, "an hour after the first")
+		end)
+
 		H.test("format adds commas", function()
 			H.equal(ChipRules.format(1250), "1,250", "thousands")
 			H.equal(ChipRules.format(999), "999", "small")
@@ -63,34 +73,45 @@ return function()
 	end)
 
 	H.suite("SessionShop", function()
+		H.test("every retired item becomes one that is sold, in the same category", function()
+			for old, new in SessionShop.REPLACED do
+				local item = SessionShop.get(new) :: any
+				H.equal(SessionShop.get(old), nil, old)
+				H.expect(item ~= nil and string.find(old, item.category, 1, true) == 1, new)
+			end
+			local items = { owned = { "aura_golddust", "aura_fire" }, worn = { aura = "aura_golddust" } }
+			SessionShop.replaceRetired(items)
+			H.equal(table.concat(items.owned, ","), "aura_fire", "no doubles")
+			H.equal(items.worn.aura, "aura_fire", "still worn")
+		end)
+
 		local plate = SessionShop.get("nameplate_gold")
 		local confetti = SessionShop.get("reaction_confetti")
 
-		H.test("session items: buy once, need enough chips", function()
-			H.equal((SessionShop.check(plate, false, 299, false, false, nil, 0)), false, "too poor")
-			local ok, _, price = SessionShop.check(plate, false, 300, false, false, nil, 0)
+		H.test("wearables: bought once, need enough chips", function()
+			H.equal((SessionShop.check(plate, plate.price - 1, false)), false, "too poor")
+			local ok, _, price = SessionShop.check(plate, plate.price, false)
 			H.equal(ok, true, "enough")
-			H.equal(price, 300, "price")
-			local _, reason = SessionShop.check(plate, false, 999, true, false, nil, 0)
+			H.equal(price, plate.price, "price")
+			local _, reason = SessionShop.check(plate, 99999, true)
 			H.equal(reason, "Owned", "already owned")
-			local _, reason2 = SessionShop.check(plate, false, 999, false, true, nil, 0)
-			H.equal(reason2, "Owned", "keepsake covers the session")
 		end)
 
-		H.test("keepsakes use the keepsake price; reactions can't be kept", function()
-			local _, _, price = SessionShop.check(plate, true, 5000, false, false, nil, 0)
-			H.equal(price, plate.keepsakePrice, "keepsake price")
-			local _, owned = SessionShop.check(plate, true, 5000, true, false, nil, 0)
-			H.equal(owned, "Owned", "bought this session: can't buy it again as a keepsake")
-			local _, kept = SessionShop.check(plate, true, 5000, false, true, nil, 0)
-			H.equal(kept, "Owned", "already kept")
-			local _, reason = SessionShop.check(confetti, true, 5000, false, false, nil, 0)
-			H.equal(reason, "NotKeepsake", "reaction")
+		H.test("retired items become their replacement, once, owned and worn", function()
+			for old, new in SessionShop.REPLACED do
+				H.equal(SessionShop.get(old), nil, `{old} left the shop`)
+				local category = SessionShop.get(new).category
+				local items = { owned = { old, new }, worn = { [category] = old } }
+				SessionShop.replaceRetired(items)
+				H.equal(#items.owned, 1, "no duplicate")
+				H.equal(items.owned[1], new, "swapped")
+				H.equal(items.worn[category], new, "worn swapped")
+			end
 		end)
 
 		H.test("reactions are packs of plays with a cooldown", function()
 			H.equal(confetti.uses, 5, "five plays a pack")
-			H.equal((SessionShop.check(confetti, false, 500, true, false, nil, 0)), true, "buy more any time")
+			H.equal((SessionShop.check(confetti, 500, true)), true, "buy more any time")
 			local _, none = SessionShop.checkUse(confetti, 0, nil, 0)
 			H.equal(none, "NoUses", "out of plays")
 			local _, reason = SessionShop.checkUse(confetti, 3, 10, 12)
@@ -107,17 +128,11 @@ return function()
 			H.equal(back.reaction_hearts, 2, "hearts")
 		end)
 
-		H.test("one Royal Throne per room, and it can't be kept", function()
+		H.test("one Royal Throne per room", function()
 			local royal = SessionShop.get("seat_royal")
-			local _, taken = SessionShop.check(royal, false, 9999, false, false, nil, 0, { taken = true })
+			local _, taken = SessionShop.check(royal, 99999, false, { taken = true })
 			H.equal(taken, "Taken", "someone else has it")
-			H.equal(
-				(SessionShop.check(royal, false, 99999, false, false, nil, 0, { taken = false })),
-				true,
-				"free"
-			)
-			local _, keep = SessionShop.check(royal, true, 99999, false, false, nil, 0)
-			H.equal(keep, "NotKeepsake", "legendary is session only")
+			H.equal((SessionShop.check(royal, 99999, false, { taken = false })), true, "free")
 		end)
 
 		H.test("drinks: a number of chugs, again once finished; needs-a-drink rule", function()
@@ -131,14 +146,10 @@ return function()
 				true,
 				"the pricier drink has more"
 			)
-			local _, active = SessionShop.check(coupe, false, 999, true, false, nil, 0)
+			local _, active = SessionShop.check(coupe, 999, true)
 			H.equal(active, "Owned", "still drinking")
-			H.equal((SessionShop.check(coupe, false, 999, false, false, nil, 0)), true, "after it runs out")
-			H.equal(
-				(SessionShop.check(toast, false, 999, false, false, nil, 0)),
-				true,
-				"toasts can be bought any time"
-			)
+			H.equal((SessionShop.check(coupe, 999, false)), true, "after it runs out")
+			H.equal((SessionShop.check(toast, 999, false)), true, "toasts can be bought any time")
 			local _, needs = SessionShop.checkUse(toast, 5, nil, 0, { hasNeed = false })
 			H.equal(needs, "Needs", "no glass")
 			H.equal((SessionShop.checkUse(toast, 5, nil, 0, { hasNeed = true })), true, "glass")
@@ -166,12 +177,25 @@ return function()
 			H.equal(SessionShop.ROUND_COOLDOWN > SessionShop.ROUND_TIMES.over, true, "rounds never overlap")
 		end)
 
+		H.test("VIP has four things to wear and the wheel eight emotes", function()
+			H.equal(#SessionShop.ofPass("vip"), 4, "VIP")
+			local wheel = SessionShop.wheel()
+			H.equal(#wheel, 8, "wheel")
+			for _, item in wheel do
+				H.equal(type(item.symbol), "string", `{item.id} symbol`)
+			end
+			H.equal((SessionShop.checkUse(wheel[8], math.huge, nil, 0)), true, "no pack needed")
+		end)
+
 		H.test("catalogue is sane", function()
 			for _, item in SessionShop.items do
-				H.equal(item.price > 0, true, `{item.id} price`)
-				if item.keepsakePrice then
-					H.equal(item.keepsakePrice > item.price, true, `{item.id} keepsake costs more`)
+				if item.pass then
+					H.equal(Passes.get(item.pass) ~= nil, true, `{item.id} pass exists`)
+					local _, sold = SessionShop.check(item, 10 ^ 9, false)
+					H.equal(sold, "Unknown", `{item.id} can't be bought with chips`)
+					continue
 				end
+				H.equal(item.price > 0, true, `{item.id} price`)
 				local found = false
 				for _, c in SessionShop.CATEGORIES do
 					found = found or c.id == item.category
@@ -184,15 +208,11 @@ return function()
 				H.equal(inTab, true, `{item.id} is on a shop tab`)
 				if item.kind == "sips" then
 					H.equal((item.sips or 0) > 0, true, `{item.id} chugs`)
-					H.equal(item.keepsakePrice, nil, `{item.id} drinks are never kept`)
 					H.equal(
 						(item.roundPrice or 0) > item.price,
 						true,
 						`{item.id} a round costs more than one`
 					)
-				end
-				if item.unique then
-					H.equal(item.keepsakePrice, nil, `{item.id} one-per-room items are never kept`)
 				end
 			end
 		end)

@@ -1,7 +1,8 @@
 --!nonstrict
 -- "Customize" panel: pick your speaking border, profile frame and title
--- (Config/Cosmetics). Opened from your own profile card. Everything is earned from your
--- profile stats; locked items show what unlocks them and how far along you are.
+-- (Config/Cosmetics). Opened from your own profile card. Items are earned from your profile
+-- stats or bought in the Credits shop; locked ones show what unlocks them and how far along
+-- you are.
 -- Equipping is a server request (Cosmetics_Equip); the server checks the unlock again.
 
 local Players = game:GetService("Players")
@@ -17,6 +18,7 @@ local Panel = require(script.Parent.Parent.Components.Panel)
 local Tabs = require(script.Parent.Parent.Components.Tabs)
 local Button = require(script.Parent.Parent.Components.Button)
 local Skeleton = require(script.Parent.Parent.Components.Skeleton)
+local CosmeticPreview = require(script.Parent.Parent.Components.CosmeticPreview)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local PanelHost = require(script.Parent.PanelHost)
 
@@ -24,7 +26,6 @@ local CustomizePanel = {}
 
 local WIDTH = 500
 local ROW_H = 68
-local PREVIEW = 44
 
 local TAB_KIND: { [string]: Cosmetics.Kind } = {
 	borders = "border",
@@ -38,60 +39,6 @@ local list: Frame? = nil
 local stats: Cosmetics.Stats? = nil
 local busy = false
 local render: () -> ()
-
-local function headshot(): string
-	return `rbxthumb://type=AvatarHeadShot&id={Players.LocalPlayer.UserId}&w=150&h=150`
-end
-
--- A small picture of what the item looks like on you.
-local function preview(item: Cosmetics.Item): GuiObject
-	if item.kind == "title" then
-		local color = if item.colors[1] then Color3.fromHex(item.colors[1]) else Theme.Color.TextMuted
-		local holder = Create("Frame", {
-			BackgroundTransparency = 1,
-			Size = UDim2.fromOffset(PREVIEW, PREVIEW),
-			LayoutOrder = 1,
-			Children = {
-				Style.icon(if item.colors[1] then "star" else "x", 22, color, {
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.fromScale(0.5, 0.5),
-				}),
-			},
-		})
-		return holder
-	end
-	local image = Create("ImageLabel", {
-		BackgroundColor3 = Theme.Color.CardRaised,
-		Image = headshot(),
-		Size = UDim2.fromScale(1, 1),
-		ZIndex = 2,
-		Children = { Style.corner(Theme.Radius.Pill) },
-	})
-	local holder = Create("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(PREVIEW, PREVIEW),
-		LayoutOrder = 1,
-		Children = { image },
-	})
-	if item.kind == "border" then
-		-- The halo as it looks while you talk.
-		local glow = Create("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.new(1, 10, 1, 10),
-			BackgroundTransparency = 0.25,
-			ZIndex = 1,
-			Children = { Style.corner(Theme.Radius.Pill) },
-			Parent = holder,
-		})
-		CosmeticStyle.paint(glow, item)
-	else
-		local ring = Style.stroke(Theme.Color.Line, 3)
-		ring.Parent = image
-		CosmeticStyle.paint(ring, item)
-	end
-	return holder
-end
 
 local function equip(item: Cosmetics.Item)
 	if busy then
@@ -116,7 +63,8 @@ local function equip(item: Cosmetics.Item)
 end
 
 local function row(item: Cosmetics.Item, order: number, equipped: boolean): Frame
-	local unlocked = stats ~= nil and Cosmetics.isUnlocked(item, stats :: Cosmetics.Stats)
+	local unlocked = stats ~= nil
+		and Cosmetics.isUnlocked(item, stats :: Cosmetics.Stats, CosmeticStyle.bought())
 	local nameLabel = Style.text("BodyStrong", item.name, {
 		LayoutOrder = 1,
 		TextColor3 = if unlocked then Theme.Color.Text else Theme.Color.TextMuted,
@@ -124,7 +72,7 @@ local function row(item: Cosmetics.Item, order: number, equipped: boolean): Fram
 	if item.kind == "title" and unlocked and item.colors[1] then
 		CosmeticStyle.paint(nameLabel, item)
 	end
-	local detail = Cosmetics.requirement(item)
+	local detail = if item.credits and unlocked then "Bought with Credits" else Cosmetics.requirement(item)
 	if not unlocked and stats then
 		local progress = Cosmetics.progressText(item, stats :: Cosmetics.Stats)
 		if progress ~= "" then
@@ -179,10 +127,10 @@ local function row(item: Cosmetics.Item, order: number, equipped: boolean): Fram
 						Enum.HorizontalAlignment.Left,
 						Enum.VerticalAlignment.Center
 					),
-					preview(item),
+					CosmeticPreview.new(item, 1),
 					Create("Frame", {
 						BackgroundTransparency = 1,
-						Size = UDim2.new(1, -PREVIEW - 12, 0, 0),
+						Size = UDim2.new(1, -CosmeticPreview.SIZE - 12, 0, 0),
 						AutomaticSize = Enum.AutomaticSize.Y,
 						LayoutOrder = 2,
 						Children = {
@@ -254,7 +202,7 @@ local function getPanel(): Panel.Panel
 	local p = Panel.new({
 		title = "Customize",
 		art = "star",
-		subtitle = "Earned by playing. Everyone in the room sees your look.",
+		subtitle = "Earned by playing or bought with Credits. Everyone in the room sees your look.",
 		width = WIDTH,
 		maxHeight = 640,
 	})

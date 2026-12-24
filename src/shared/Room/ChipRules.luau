@@ -1,13 +1,14 @@
 --!strict
--- Table Chips (Milestone 9): a room-session currency. Pure rules, unit-tested.
+-- Table Chips (Milestone 9): earned in rooms, saved, and spent in the chip shop. Pure
+-- rules, unit-tested.
 --   * Chips are only ever EARNED from fixed rewards and SPENT in the chip shop.
 --     Nothing ever stakes chips on an outcome (that would be gambling), and they
 --     can't be bought, given away or turned into Credits.
---   * The balance lives in the room server's memory and ends when the player leaves.
+--   * The balance is saved in the player's profile and follows them to every server.
+--     Every player starts with ProfileSchema.START_CHIPS, once.
 
 local ChipRules = {}
 
-ChipRules.START = 100 -- on arrival, once per session
 ChipRules.STUDIO_START = 50000 -- Studio test sessions only (RunService:IsStudio), never live
 ChipRules.TICK_SECONDS = 120 -- time rewards are paid every 2 minutes
 ChipRules.TIME = 10 -- for being in the room
@@ -26,6 +27,8 @@ ChipRules.WINDOW = 3600
 ChipRules.DENOMINATIONS = table.freeze({ 1000, 500, 100, 25, 5, 1 })
 ChipRules.TOWER_HEIGHT = 10 -- low enough to see the table and the players over them
 ChipRules.MAX_PIECES = 120
+
+ChipRules.SOLO_PRIZES_PER_HOUR = 3 -- House Prizes for beating only AI players
 
 export type Earner = { windowStart: number, earned: number, hostEarned: number }
 
@@ -76,6 +79,21 @@ function ChipRules.towers(balance: number): { Tower }
 		end
 	end
 	return result
+end
+
+-- Whether a House Prize won against only AI players can still be paid this hour; counts it
+-- in `paid` (os.time() of each one).
+function ChipRules.takeSoloPrize(paid: { number }, now: number): boolean
+	for i = #paid, 1, -1 do
+		if now - paid[i] >= 3600 then
+			table.remove(paid, i)
+		end
+	end
+	if #paid >= ChipRules.SOLO_PRIZES_PER_HOUR then
+		return false
+	end
+	table.insert(paid, now)
+	return true
 end
 
 -- "1,250"

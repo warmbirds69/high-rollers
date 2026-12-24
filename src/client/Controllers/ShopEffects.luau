@@ -96,7 +96,7 @@ local function buildNameplate(player: Player, item): BillboardGui
 	glow.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 	glow.Parent = label
 
-	if #item.colors >= 2 then
+	if #item.colors >= 2 and item.id ~= "nameplate_vip" then -- the VIP name stays plain gold
 		label.TextColor3 = Color3.new(1, 1, 1)
 		local gradient = Instance.new("UIGradient")
 		gradient.Color = ColorSequence.new({
@@ -327,6 +327,9 @@ local function playReaction(userId: number, itemId: string)
 	elseif item.id == "reaction_sick" then
 		floaters(head, "🤮", Color3.new(1, 1, 1))
 		splash(head, hex(item))
+	elseif item.symbol then
+		floaters(head, item.symbol, Color3.new(1, 1, 1))
+		sparkBurst(head, hex(item))
 	end
 end
 
