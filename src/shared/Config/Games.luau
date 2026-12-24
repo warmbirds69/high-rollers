@@ -4,6 +4,7 @@
 
 local Assets = require(script.Parent.Assets)
 local CalledBluff = require(script.Parent.Parent.Games.CalledBluff)
+local DealersRun = require(script.Parent.Parent.Games.DealersRun)
 local StopTheBall = require(script.Parent.Parent.Games.StopTheBall)
 
 export type Game = {
@@ -18,6 +19,16 @@ export type Game = {
 }
 
 local list: { Game } = {
+	{
+		id = "DealersRun",
+		name = "Dealer's Run",
+		how = "The pile grows with every card. Leave with your share before a number repeats.",
+		picture = Assets.GameDealersRun,
+		art = "cards",
+		min = DealersRun.MIN_PLAYERS,
+		max = DealersRun.MAX_PLAYERS,
+		bots = 8,
+	},
 	{
 		id = "StopTheBall",
 		name = "Stop the Ball",

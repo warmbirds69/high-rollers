@@ -20,6 +20,7 @@ local Dealer = require(script.Parent.DealerController)
 local RoomCamera = require(script.Parent.RoomCamera)
 local Sfx = require(script.Parent.Sfx)
 local TableFx = require(script.Parent.TableFx)
+local TableLamps = require(script.Parent.TableLamps)
 local TableSpot = require(script.Parent.TableSpot)
 
 local StopTheBallTable = {}
@@ -41,7 +42,7 @@ local lastBump = 0
 local lastCount = 99
 local landed = false
 local roundAt = 0 -- server time braking opened in this round
-local ceiling = 60 -- the highest the camera may go, set by lookUp
+local lamps: TableLamps.Lamps? = nil -- what hangs over the table
 local sweep = 0 -- eases the camera in on the target at the end of a round
 
 local function now(): number
@@ -94,53 +95,15 @@ local function wheelView(focus: Vector3, zoom: number): (CFrame, number)
 		local _, _, half = reach(distance)
 		distance *= half / normal
 	end
-	distance = math.min(distance, (ceiling - home.Y) / math.sin(PITCH))
+	if lamps then
+		distance = math.min(distance, (lamps.ceiling - home.Y) / math.sin(PITCH))
+	end
 	local far, near, half = reach(distance)
 	local offset = side * math.cos(PITCH) + Vector3.new(0, math.sin(PITCH), 0)
 	-- Tip the camera so the wheel sits in the middle of the clear area, not of the screen.
 	local tip = math.atan((far - near) / 2) + math.atan(half * (top + bottom - 1))
 	return CFrame.lookAt(focus + offset * distance * zoom, focus) * CFrame.Angles(tip, 0, 0),
 		math.deg(math.atan(half)) * 2
-end
-
--- What hangs over the table. The camera stays under the ceiling; lamps would come between it
--- and the wheel, so they are hidden (on this screen only) while the camera is up there.
-local lamps: { BasePart } = {}
-
-local function lookUp(r: BallWheel.Rig)
-	local home = r.home.Position
-	local reach = W.outer * r.scale
-	ceiling = home.Y + 60
-	lamps = {}
-	for _, part in map:GetDescendants() do
-		if part:IsA("BasePart") and part.Transparency < 1 then
-			local at, size = part.CFrame, part.Size / 2
-			local function half(axis: Vector3): number
-				return math.abs(at.RightVector:Dot(axis)) * size.X
-					+ math.abs(at.UpVector:Dot(axis)) * size.Y
-					+ math.abs(at.LookVector:Dot(axis)) * size.Z
-			end
-			local low = at.Y - half(Vector3.yAxis)
-			local x, z = half(Vector3.xAxis), half(Vector3.zAxis)
-			if
-				low > home.Y + 5
-				and math.abs(at.X - home.X) < x + reach
-				and math.abs(at.Z - home.Z) < z + reach
-			then
-				if math.max(x, z) < reach * 1.5 then
-					table.insert(lamps, part)
-				else
-					ceiling = math.min(ceiling, low - 0.3)
-				end
-			end
-		end
-	end
-end
-
-local function showLamps(shown: boolean)
-	for _, part in lamps do
-		part.LocalTransparencyModifier = if shown then 0 else 1
-	end
 end
 
 -- A shot whose lens can change as it goes.
@@ -162,7 +125,9 @@ local function setWheelShot(ease: number, get: () -> (CFrame, number))
 end
 
 local function followWheel()
-	showLamps(false)
+	if lamps then
+		lamps.show(false)
+	end
 	setWheelShot(4.5, function()
 		local r = rig :: BallWheel.Rig
 		local focus = r.home.Position
@@ -187,7 +152,7 @@ local function makeRig(): BallWheel.Rig?
 	local r = BallWheel.new(folder, spot)
 	r:setLights(false, 0, 1)
 	rig = r
-	lookUp(r)
+	lamps = TableLamps.find(map, r.home.Position, W.outer * r.scale)
 	return r
 end
 
@@ -527,7 +492,9 @@ local function clear()
 		rig = nil
 		RoomCamera.setShot(nil)
 		ChipStacks.setAway(false)
-		showLamps(true)
+		if lamps then
+			lamps.show(true)
+		end
 	end
 	round = nil
 	folder:ClearAllChildren()

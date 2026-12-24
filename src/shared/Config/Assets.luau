@@ -13,6 +13,7 @@ Assets.IconAtlas = 118245399660284
 Assets.HudIcons = 103158222133298
 
 -- assets/icons/game-*.png: the pictures in the game picker (tools/game-pictures).
+Assets.GameDealersRun = 118270030809223
 Assets.GameStopTheBall = 100690567806431
 Assets.GameCalledBluff = 91405872862315
 

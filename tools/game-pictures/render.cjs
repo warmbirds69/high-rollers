@@ -1,6 +1,6 @@
-// Renders the game picker's pictures: assets/icons/game-stop-the-ball.png and
-// assets/icons/game-called-bluff.png. Needs three@0.128 and playwright:
-//     THREE_DIR=path/to/three node tools/game-pictures/render.cjs     (from the repo root)
+// Renders the game picker's pictures: assets/icons/game-stop-the-ball.png,
+// game-called-bluff.png and game-dealers-run.png. Needs three@0.128 and playwright:
+//     THREE_DIR=path/to/three node tools/game-pictures/render.cjs [picture ...]   (from the repo root)
 // Upload each as an Image and put its id in src/shared/Config/Assets.luau.
 
 const fs = require("fs");
@@ -157,12 +157,20 @@ async function draw({ picture, wheel, icons, width, height }) {
         }
       } else {
         g.fillStyle = "#f0c56c";
-        g.font = "bold 120px Georgia, serif";
         g.textAlign = "center";
-        g.fillText(rank, 88, 138);
-        if (suit) g.drawImage(sheet, SUIT[suit], 384, 128, 128, 50, 160, 78, 78);
-        if (rank in COURT) g.drawImage(sheet, COURT[rank], 512, 256, 332, 120, 200, 330, 428);
-        else g.drawImage(sheet, SUIT[suit], 384, 128, 128, 130, 270, 250, 250);
+        if (!suit && !(rank in COURT)) {
+          // Dealer's Run: just a big number.
+          g.font = "900 330px Montserrat, Arial, sans-serif";
+          g.fillText(rank, 250, 470);
+          g.font = "900 90px Montserrat, Arial, sans-serif";
+          g.fillText(rank, 85, 125);
+        } else {
+          g.font = "bold 120px Georgia, serif";
+          g.fillText(rank, 88, 138);
+          if (suit) g.drawImage(sheet, SUIT[suit], 384, 128, 128, 50, 160, 78, 78);
+          if (rank in COURT) g.drawImage(sheet, COURT[rank], 512, 256, 332, 120, 200, 330, 428);
+          else g.drawImage(sheet, SUIT[suit], 384, 128, 128, 130, 270, 250, 250);
+        }
       }
       const t = new T.CanvasTexture(c);
       t.encoding = T.sRGBEncoding;
@@ -175,6 +183,17 @@ async function draw({ picture, wheel, icons, width, height }) {
       const m = add(new T.BoxGeometry(2.5, 0.03, 3.5), [edge, edge, top, edge, edge, edge], x, y, z);
       m.rotation.set(tilt || 0, turn, 0, "YXZ");
     };
+    if (picture === "dealers-run") {
+      ["4", "9", "12"].forEach((n, i) => card(n, null, -4.05 + i * 2.62, 0.03, 0.9 + (i % 2) * 0.12, 0.05 - i * 0.05));
+      card("7", null, 3.95, 0.8, 0.8, -0.13, 0.3); // coming down
+      [6, 9, 11, 8, 5].forEach((n, t) => {
+        for (let i = 0; i < n; i++) chip(-2.9 + t * 1.55 + Math.sin(i * 5 + t) * 0.03, i * 0.215, -2.7 - (t % 2) * 0.25, t % 2 ? 0x6a34c4 : 0x18141d, i + t);
+      });
+      camera.position.set(0.1, 8.1, 10.9);
+      camera.lookAt(0, 0.3, -0.45);
+      renderer.render(scene, camera);
+      return renderer.domElement.toDataURL("image/png");
+    }
     card("K", "heart", -3.3, 0.04, 0.4, 0.38);
     card("K", "spade", -1.5, 0.08, -0.1, 0.13);
     card("Q", "diamond", 0.4, 0.12, -0.1, -0.1);
@@ -194,7 +213,8 @@ async function draw({ picture, wheel, icons, width, height }) {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
   await page.addScriptTag({ path: path.join(three, "build", "three.min.js") });
   await page.addScriptTag({ path: path.join(three, "examples", "js", "loaders", "GLTFLoader.js") });
-  for (const picture of ["stop-the-ball", "called-bluff"]) {
+  const wanted = process.argv.slice(2);
+  for (const picture of ["stop-the-ball", "called-bluff", "dealers-run"].filter((p) => !wanted.length || wanted.includes(p))) {
     const url = await page.evaluate(draw, {
       picture, width: WIDTH, height: HEIGHT,
       wheel: read("assets/models/ball-wheel.glb", "base64"),
