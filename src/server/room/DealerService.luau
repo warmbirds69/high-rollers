@@ -34,16 +34,17 @@ local FIELD: { [number]: string } = {
 	[30] = "LeftLeg",
 	[31] = "RightLeg",
 	[79] = "Head", -- dynamic head
+	[78] = "MoodAnimation",
 }
-local ACCESSORY: { [number]: string } = {
-	[8] = "HatAccessory",
-	[41] = "HairAccessory",
-	[42] = "FaceAccessory",
-	[43] = "NeckAccessory",
-	[44] = "ShouldersAccessory",
-	[45] = "FrontAccessory",
-	[46] = "BackAccessory",
-	[47] = "WaistAccessory",
+local ACCESSORY: { [number]: Enum.AccessoryType } = {
+	[8] = Enum.AccessoryType.Hat,
+	[41] = Enum.AccessoryType.Hair,
+	[42] = Enum.AccessoryType.Face,
+	[43] = Enum.AccessoryType.Neck,
+	[44] = Enum.AccessoryType.Shoulder,
+	[45] = Enum.AccessoryType.Front,
+	[46] = Enum.AccessoryType.Back,
+	[47] = Enum.AccessoryType.Waist,
 }
 local LAYERED: { [number]: Enum.AccessoryType } = {
 	[64] = Enum.AccessoryType.TShirt,
@@ -59,8 +60,22 @@ local LAYERED: { [number]: Enum.AccessoryType } = {
 
 -- Types we already know, so the outfit never depends on a lookup that can fail
 -- (GetProductInfo is rate limited, and the AI players' bundle looks up at the same time).
+-- (Checked on the Roblox catalog 2026-12-24.)
 local KNOWN_TYPE: { [number]: number } = {
-	[107282930892007] = 41, -- Brown Comma Hair Swoop: hair accessory
+	[107282930892007] = 41, -- Brown Comma Hair Swoop Men: hair
+	[12847660432] = 67, -- Pinstripe Suit 1.0: layered jacket
+	[102999848468145] = 79, -- Neoclassic Male - Dynamic Head
+	[14618207727] = 78, -- Default Mood
+	[54116290] = 27, -- Mr. Robot Torso
+	[54116338] = 28, -- Mr. Robot Right Arm
+	[54116373] = 29, -- Mr. Robot Left Arm
+	[54116394] = 30, -- Mr. Robot Left Leg
+	[54116432] = 31, -- Mr. Robot Right Leg
+}
+-- Bundle contents (same check), so the looks never depend on a lookup either.
+local KNOWN_BUNDLE: { [number]: { number } } = {
+	[238419272971162] = { 102999848468145, 14618207727 }, -- Neoclassic Male (a head bundle)
+	[279] = { 54116290, 54116338, 54116373, 54116394, 54116432 }, -- Mr. Robot
 }
 local typeCache: { [number]: number } = {}
 
@@ -87,7 +102,11 @@ end
 local function describe(outfit: { number }, bundleId: number?): HumanoidDescription
 	local desc = Instance.new("HumanoidDescription")
 	local ids = table.clone(outfit)
-	if bundleId then
+	if bundleId and KNOWN_BUNDLE[bundleId] then
+		for _, id in KNOWN_BUNDLE[bundleId] do
+			table.insert(ids, id)
+		end
+	elseif bundleId then
 		local ok, bundle = pcall(AssetService.GetBundleDetailsAsync, AssetService, bundleId)
 		if ok and type(bundle) == "table" and type(bundle.Items) == "table" then
 			for _, item in bundle.Items do
@@ -99,32 +118,31 @@ local function describe(outfit: { number }, bundleId: number?): HumanoidDescript
 			Log.warn("Dealer", `couldn't load bundle {bundleId}; using the default body`)
 		end
 	end
-	local layered = {}
-	local extra: { [string]: { string } } = {}
+	-- Every accessory goes in ONE SetAccessories list. (Before, the jacket was set with
+	-- includeRigid = true, which replaced the whole list and threw the hair away.)
+	local accessories = {}
 	for _, id in ids do
 		local kind = typeOf(id)
 		if kind and FIELD[kind] then
 			(desc :: any)[FIELD[kind]] = id
 		elseif kind and ACCESSORY[kind] then
-			local field = ACCESSORY[kind]
-			extra[field] = extra[field] or {}
-			table.insert(extra[field], tostring(id))
+			table.insert(accessories, { AccessoryType = ACCESSORY[kind], AssetId = id, IsLayered = false })
 		elseif kind and LAYERED[kind] then
-			table.insert(layered, {
+			table.insert(accessories, {
 				AccessoryType = LAYERED[kind],
 				AssetId = id,
 				IsLayered = true,
-				Order = #layered + 1,
+				Order = #accessories + 1,
 			})
 		end
 	end
-	for field, list in extra do
-		(desc :: any)[field] = table.concat(list, ",")
-	end
-	if #layered > 0 then
-		pcall(function()
-			desc:SetAccessories(layered, true)
+	if #accessories > 0 then
+		local ok, err = pcall(function()
+			desc:SetAccessories(accessories, true)
 		end)
+		if not ok then
+			Log.warn("Dealer", `couldn't set accessories: {err}`)
+		end
 	end
 	return desc
 end
@@ -194,7 +212,7 @@ local function build(map: Model)
 
 	local desc = describe(OUTFIT, BODY_BUNDLE)
 	-- A new description's body colours are black (his head showed up black): skin tone.
-	local skin = Color3.fromRGB(214, 164, 126)
+	local skin = Color3.fromRGB(190, 136, 100) -- reads as natural under his spotlight
 	desc.HeadColor = skin
 	desc.LeftArmColor = skin
 	desc.RightArmColor = skin
@@ -205,8 +223,20 @@ local function build(map: Model)
 	desc.HeightScale = math.max(desc.HeightScale, 1.08)
 	desc.WidthScale = math.max(desc.WidthScale, 1.04)
 	local built = DealerService.npc(desc, "Dealer")
-	if built and not built:FindFirstChildWhichIsA("Accessory") then
-		Log.warn("Dealer", `dealer has no hair (HairAccessory = "{desc.HairAccessory}")`)
+	if built then
+		local head = built:FindFirstChild("Head")
+		local hair = false
+		for _, a in built:GetChildren() do
+			if a:IsA("Accessory") and a.AccessoryType == Enum.AccessoryType.Hair then
+				hair = true
+			end
+		end
+		Log.info(
+			"Dealer",
+			`look: hair {if hair then "on" else "MISSING"}, head {if head and head:IsA("MeshPart")
+				then "dynamic"
+				else "plain"}`
+		)
 	end
 	if not built then
 		return
