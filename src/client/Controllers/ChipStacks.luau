@@ -45,7 +45,6 @@ type Look = {
 	bars: number, -- gold bars through the chip; each one shows as two inserts on the rim
 	barWidth: number,
 	insert: Color3?, -- the bars and the ring on the face (nil = gold)
-	material: Enum.Material?,
 	shimmer: boolean?, -- colour drift + crown on top
 	tones: { Color3 }?, -- the two colours it drifts between (nil = purple and violet)
 }
@@ -76,16 +75,15 @@ local STYLE: { [number]: Look } = {
 
 -- VIP: every chip solid gold, with paler inserts and a slow shine up the towers. Worn with
 -- the Player attribute HR_ChipStyle; the size of the pile still shows the real balance.
-local VIP_GOLD, VIP_GOLD_PALE = Color3.fromRGB(222, 164, 44), Color3.fromRGB(255, 214, 110)
+local VIP_GOLD, VIP_GOLD_PALE = Color3.fromRGB(214, 146, 24), Color3.fromRGB(240, 180, 56)
 local CHIP_STYLE_ATTRIBUTE = "HR_ChipStyle"
 local WORN_STYLE: { [string]: Look } = {
 	chips_vipgold = {
 		body = VIP_GOLD,
-		face = Color3.fromRGB(176, 118, 26),
+		face = Color3.fromRGB(190, 122, 18),
 		bars = 4,
 		barWidth = 0.13,
-		insert = Color3.fromRGB(255, 236, 178),
-		material = Enum.Material.Metal,
+		insert = Color3.fromRGB(255, 212, 104),
 		shimmer = true,
 		tones = { VIP_GOLD, VIP_GOLD_PALE },
 	},
@@ -248,7 +246,7 @@ local function newPiece(value: number, bare: boolean?, worn: Look?): BasePart
 	body.Shape = Enum.PartType.Cylinder
 	body.Size = Vector3.new(BODY_H, PIECE_D, PIECE_D)
 	body.Color = style.body
-	body.Material = style.material or Enum.Material.SmoothPlastic
+	body.Material = Enum.Material.SmoothPlastic
 	if style.shimmer then
 		body:SetAttribute("HR_Shimmer", true)
 	end

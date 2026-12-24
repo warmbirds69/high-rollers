@@ -351,19 +351,36 @@ BUILDERS.seat_vipgold = function(model: Model, cf: CFrame, _limit: number)
 			copy.Parent = model
 		end
 	end
-	-- A small crown on the outside of the back, facing the room.
-	local crown = cf * CFrame.new(0, 2.3, 1.98)
+	-- A crown on the outside of the back, facing the room: a band and three points.
+	local crown = cf * CFrame.new(0, 2.1, 1.97)
 	local function gold(at: CFrame, size: Vector3, shape: Enum.PartType?)
 		part(model, crown * at, size, GOLD_CROWN, Enum.Material.Metal, shape)
 	end
-	gold(CFrame.new(0, -0.3, 0), Vector3.new(1.1, 0.16, 0.1))
-	for i = -2, 2 do
-		local tall = if i % 2 == 0 then 0.55 else 0.35
-		gold(CFrame.new(i * 0.24, -0.2 + tall / 2, 0), Vector3.new(0.13, tall, 0.08))
-		if i % 2 == 0 then
-			gold(CFrame.new(i * 0.24, -0.16 + tall, 0), Vector3.one * 0.17, Enum.PartType.Ball)
+	gold(CFrame.new(0, 0, 0), Vector3.new(1.3, 0.14, 0.12))
+	gold(CFrame.new(0, 0.24, 0), Vector3.new(1.3, 0.22, 0.09))
+	for i = -1, 1 do
+		local tall = if i == 0 then 0.62 else 0.48
+		for _, side in { -1, 1 } do
+			-- Two wedges back to back make one point (a wedge slopes along its Z).
+			gold(
+				CFrame.new(i * 0.43 + side * 0.1075, 0.35 + tall / 2, 0)
+					* CFrame.Angles(0, side * math.pi / -2, 0),
+				Vector3.new(0.09, tall, 0.215),
+				Enum.PartType.Wedge
+			)
 		end
+		gold(CFrame.new(i * 0.43, 0.4 + tall, 0), Vector3.one * 0.17, Enum.PartType.Ball)
 	end
+	-- Its own soft light, or the back of the chair would be a dark brown in this room.
+	local lamp = Instance.new("PointLight")
+	lamp.Color = Color3.fromRGB(255, 214, 140)
+	lamp.Range = 7
+	lamp.Brightness = 0.9
+	lamp.Shadows = false
+	local at = Instance.new("Attachment")
+	at.Parent = model:FindFirstChildWhichIsA("BasePart") :: BasePart
+	at.WorldPosition = (cf * CFrame.new(0, 2.4, 4)).Position
+	lamp.Parent = at
 end
 
 -- Chairs that bring their own feet, so the map's are hidden too (table seats).

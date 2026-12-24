@@ -79,47 +79,48 @@ BUILDERS.aura_fire = function(site)
 
 	local function flame(at: Vector3, size: number, speed: number)
 		local spot = SeatFx.attachment(base, CFrame.new(at))
+		local wide = 1.8 * size
 		SeatFx.emitter(spot, {
 			Name = "Flame",
 			Texture = SeatFx.FIRE,
 			Color = FLAME,
 			LightEmission = 0.85,
-			Size = SeatFx.curve({ { 0, 0.55 * size }, { 0.25, 1.05 * size }, { 1, 0.1 } }),
-			Transparency = SeatFx.curve({ { 0, 0.75 }, { 0.15, 0.2 }, { 0.6, 0.4 }, { 1, 1 } }),
-			Lifetime = NumberRange.new(0.45, 0.8),
-			Speed = NumberRange.new(speed * 0.75, speed),
+			Size = SeatFx.curve({ { 0, wide * 0.8 }, { 0.25, wide }, { 1, wide * 0.12 } }),
+			Transparency = SeatFx.curve({ { 0, 0.7 }, { 0.15, 0.08 }, { 0.6, 0.25 }, { 1, 1 } }),
+			Lifetime = NumberRange.new(0.45, 0.85),
+			Speed = NumberRange.new(speed * 0.8, speed),
 			SpreadAngle = Vector2.new(9, 9),
 			Rotation = NumberRange.new(-14, 14),
 			RotSpeed = NumberRange.new(-50, 50),
-			Rate = 15 * site.rate,
+			Rate = 16 * site.rate,
 		})
 		SeatFx.emitter(spot, {
 			Name = "Core",
 			Texture = SeatFx.FIRE,
 			Color = FLAME_CORE,
-			LightEmission = 1,
+			LightEmission = 0.85,
 			ZOffset = 0.05,
-			Size = SeatFx.curve({ { 0, 0.4 * size }, { 0.3, 0.6 * size }, { 1, 0.05 } }),
-			Transparency = SeatFx.curve({ { 0, 0.6 }, { 0.2, 0.25 }, { 1, 1 } }),
-			Lifetime = NumberRange.new(0.25, 0.45),
-			Speed = NumberRange.new(speed * 0.7, speed * 0.9),
+			Size = SeatFx.curve({ { 0, wide * 0.45 }, { 0.25, wide * 0.58 }, { 1, 0.08 } }),
+			Transparency = SeatFx.curve({ { 0, 0.7 }, { 0.2, 0.2 }, { 1, 1 } }),
+			Lifetime = NumberRange.new(0.3, 0.5),
+			Speed = NumberRange.new(speed * 0.8, speed),
 			SpreadAngle = Vector2.new(6, 6),
 			Rotation = NumberRange.new(-10, 10),
-			Rate = 9 * site.rate,
+			Rate = 8 * site.rate,
 		})
 	end
 
 	-- A low ring on the floor round the back, tallest straight behind.
 	for i = -3, 3 do
-		local tall = 1 - math.abs(i) * 0.13
-		flame(behind(i * 25, site.floor + 0.25, 0.15), 1.25 * tall, 3.4 * tall)
+		local tall = 1 - math.abs(i) * 0.12
+		flame(behind(i * 25, site.floor + 0.3, 0.15), tall, 3.6 * tall)
 	end
 	-- Tongues over the edge of the backrest, so the fire frames the player from the front too.
 	-- Tall thrones keep the small fire at chair height.
-	local rim = math.min(site.top, 4.2, site.limit - 0.6) - 0.75
+	local rim = math.min(site.top, 4.2, site.limit - 0.6)
 	for i = -2, 2 do
-		local tall = 1 - math.abs(i) * 0.16
-		flame(behind(i * 24, rim - math.abs(i) * 0.3), 0.95 * tall, 2.5 * tall)
+		local tall = 1 - math.abs(i) * 0.13
+		flame(behind(i * 24, rim - 0.1 - math.abs(i) * 0.42), 0.95 * tall, 2.8 * tall)
 	end
 
 	local back = SeatFx.holder(
@@ -174,48 +175,69 @@ local function fixTo(body: BasePart, p: BasePart, offset: CFrame)
 end
 
 BUILDERS.aura_galaxy = function(site)
-	local width = if site.narrow then 2.3 else 2.85
-	-- The orbit is tilted: low past the knees, high behind the head.
+	local width = if site.narrow then 2.4 else 2.95
+	-- The orbit is tilted: low past the knees, up over the edge of the backrest behind the head.
+	local high = math.min(math.max(site.top, 2.7) + 0.55, 4.6, site.limit)
+	local low = -0.7
 	local function orbit(angle: number, grow: number): CFrame
 		local c = math.cos(angle)
-		return site.frame * CFrame.new(width * grow * math.sin(angle), 1.05 + 1.65 * c, 0.4 + 2.6 * grow * c)
+		return site.frame
+			* CFrame.new(
+				width * grow * math.sin(angle),
+				(high + low) / 2 + (high - low) / 2 * c,
+				0.4 + 2.5 * grow * c
+			)
 	end
 
-	-- Comets: a bright head with a long tail; stars stay behind where they passed.
+	-- Comets: each leaves a glowing cloud and stars behind, which together draw the ring.
 	local comets = {}
 	for i, color in { VIOLET, BLUE, PINK } do
 		local head = SeatFx.part(
 			site.folder,
-			Vector3.one * 0.15,
+			Vector3.one * 0.13,
 			orbit(0, 1),
 			STAR,
 			Enum.Material.Neon,
 			Enum.PartType.Ball
 		)
-		local a = SeatFx.attachment(head, CFrame.new(0, 0.17, 0))
-		local b = SeatFx.attachment(head, CFrame.new(0, -0.17, 0))
 		local tail = Instance.new("Trail")
-		tail.Attachment0, tail.Attachment1 = a, b
+		tail.Attachment0 = SeatFx.attachment(head, CFrame.new(0, 0.06, 0))
+		tail.Attachment1 = SeatFx.attachment(head, CFrame.new(0, -0.06, 0))
 		tail.Color = SeatFx.colors(STAR, color, color)
-		tail.Transparency = SeatFx.curve({ { 0, 0.15 }, { 0.3, 0.45 }, { 1, 1 } })
+		tail.Transparency = SeatFx.curve({ { 0, 0.1 }, { 0.4, 0.5 }, { 1, 1 } })
 		tail.WidthScale = SeatFx.curve({ { 0, 1 }, { 1, 0.1 } })
-		tail.Lifetime = 1.7
+		tail.Lifetime = 1.3
 		tail.LightEmission = 1
 		tail.LightInfluence = 0
 		tail.FaceCamera = true
 		tail.MinLength = 0.05
 		tail.Parent = head
 		SeatFx.emitter(head, {
+			Name = "Cloud",
+			Texture = SeatFx.SMOKE,
+			Color = SeatFx.colors(color:Lerp(STAR, 0.35), color, color:Lerp(Color3.new(0, 0, 0.2), 0.5)),
+			LightEmission = 0.6,
+			Size = SeatFx.curve({ { 0, 0.35 }, { 0.3, 0.75 }, { 1, 1.25 } }),
+			Transparency = SeatFx.curve({ { 0, 0.7 }, { 0.3, 0.64 }, { 1, 1 } }),
+			Lifetime = NumberRange.new(1.5, 2.1),
+			Speed = NumberRange.new(0.02, 0.12),
+			SpreadAngle = Vector2.new(180, 180),
+			Rotation = NumberRange.new(0, 360),
+			RotSpeed = NumberRange.new(-25, 25),
+			Rate = 14 * site.rate,
+		})
+		SeatFx.emitter(head, {
 			Name = "Stars",
 			Texture = SeatFx.SPARKLE,
 			Color = SeatFx.colors(STAR, color),
 			LightEmission = 1,
-			Size = SeatFx.curve({ { 0, 0 }, { 0.2, 0.24 }, { 0.5, 0.1 }, { 0.75, 0.22 }, { 1, 0 } }),
+			ZOffset = 0.3,
+			Size = SeatFx.curve({ { 0, 0 }, { 0.2, 0.32 }, { 0.5, 0.12 }, { 0.75, 0.28 }, { 1, 0 } }),
 			Lifetime = NumberRange.new(1.8, 3.4),
-			Speed = NumberRange.new(0.03, 0.22),
+			Speed = NumberRange.new(0.05, 0.3),
 			SpreadAngle = Vector2.new(180, 180),
 			RotSpeed = NumberRange.new(-60, 60),
-			Rate = 11 * site.rate,
+			Rate = 13 * site.rate,
 		})
 		table.insert(comets, { part = head, phase = i * math.pi * 2 / 3 })
 	end
@@ -225,15 +247,15 @@ BUILDERS.aura_galaxy = function(site)
 	for _, spec in
 		{
 			{
-				size = 0.44,
-				color = Color3.fromRGB(226, 170, 84),
+				size = 0.6,
+				color = Color3.fromRGB(236, 176, 88),
 				speed = 0.55,
 				phase = 0.4,
 				grow = 1.0,
 				ring = true,
 			},
-			{ size = 0.32, color = Color3.fromRGB(92, 140, 236), speed = 0.8, phase = 2.6, grow = 0.93 },
-			{ size = 0.24, color = Color3.fromRGB(214, 104, 176), speed = 1.05, phase = 4.5, grow = 1.05 },
+			{ size = 0.42, color = Color3.fromRGB(98, 150, 246), speed = 0.8, phase = 2.6, grow = 0.95 },
+			{ size = 0.32, color = Color3.fromRGB(228, 112, 188), speed = 1.0, phase = 4.5, grow = 1.05 },
 		} :: { any }
 	do
 		local ball = SeatFx.part(
@@ -247,52 +269,69 @@ BUILDERS.aura_galaxy = function(site)
 		if spec.ring then
 			local band = SeatFx.part(
 				ball,
-				Vector3.new(0.02, spec.size * 2, spec.size * 2),
+				Vector3.new(0.02, spec.size * 1.9, spec.size * 1.9),
 				ball.CFrame,
-				Color3.fromRGB(246, 214, 150),
-				Enum.Material.Neon,
+				Color3.fromRGB(214, 170, 110),
+				Enum.Material.SmoothPlastic,
 				Enum.PartType.Cylinder
 			)
-			band.Transparency = 0.45
+			band.Transparency = 0.2
 			fixTo(ball, band, CFrame.Angles(0, 0, math.rad(68)))
 		end
 		table.insert(planets, { part = ball, spec = spec })
 	end
 
-	-- Faint violet and blue haze behind the chair.
+	-- A piece of night sky behind the backrest: violet and blue haze with stars in it.
 	local base = SeatFx.holder(site.folder, site.frame)
 	for i = -2, 2 do
-		local spot = SeatFx.attachment(base, CFrame.new(behind(i * 32, 0.2 + math.abs(i) * -0.35, 0.35)))
+		local y = high - 0.7 - math.abs(i) * 0.85
+		local spot = SeatFx.attachment(base, CFrame.new(behind(i * 30, y, 0.3)))
 		SeatFx.emitter(spot, {
 			Name = "Nebula",
 			Texture = SeatFx.SMOKE,
 			Color = if i % 2 == 0
-				then SeatFx.colors(VIOLET, Color3.fromRGB(70, 40, 170))
-				else SeatFx.colors(BLUE, Color3.fromRGB(60, 40, 150)),
-			LightEmission = 0.7,
-			Size = SeatFx.curve({ { 0, 0.9 }, { 1, 2.1 } }),
-			Transparency = SeatFx.curve({ { 0, 1 }, { 0.35, 0.72 }, { 1, 1 } }),
+				then SeatFx.colors(VIOLET, Color3.fromRGB(96, 50, 220))
+				else SeatFx.colors(BLUE, Color3.fromRGB(84, 60, 220)),
+			LightEmission = 0.8,
+			Size = SeatFx.curve({ { 0, 1.3 }, { 1, 2.5 } }),
+			Transparency = SeatFx.curve({ { 0, 1 }, { 0.35, 0.55 }, { 1, 1 } }),
 			Lifetime = NumberRange.new(2.2, 3.4),
 			Speed = NumberRange.new(0.1, 0.35),
 			SpreadAngle = Vector2.new(60, 60),
 			Rotation = NumberRange.new(0, 360),
 			RotSpeed = NumberRange.new(-18, 18),
-			Rate = 2.4 * site.rate,
+			Rate = 3.2 * site.rate,
 		})
 	end
+	local sky = SeatFx.holder(
+		site.folder,
+		site.frame * CFrame.new(0, high - 0.5, 2.6),
+		Vector3.new(width * 1.7, 2, 0.6)
+	)
+	SeatFx.emitter(sky, {
+		Name = "Sky",
+		Texture = SeatFx.SPARKLE,
+		Color = SeatFx.colors(STAR, Color3.fromRGB(196, 180, 255)),
+		LightEmission = 1,
+		ZOffset = 0.4,
+		Size = SeatFx.curve({ { 0, 0 }, { 0.3, 0.3 }, { 0.5, 0.12 }, { 0.7, 0.3 }, { 1, 0 } }),
+		Lifetime = NumberRange.new(1.5, 3),
+		Speed = NumberRange.new(0, 0.08),
+		Rate = 12 * site.rate,
+	})
 
 	-- A spiral of stars turning on the floor round the chair.
 	local disc: Part? = nil
-	local floorAt = site.frame * CFrame.new(0, site.floor + 0.05, 0)
+	local floorAt = site.frame * CFrame.new(0, site.floor + 0.07, 0)
 	if not site.potato then
 		local hub = SeatFx.holder(site.folder, floorAt)
-		local reach = if site.narrow then 2.2 else 3.1
+		local reach = if site.narrow then 2.2 else 3.2
 		for arm = 0, 1 do
-			for i = 0, 11 do
-				local t = i / 11
-				local a = arm * math.pi + t * 3.6
+			for i = 0, 13 do
+				local t = i / 13
+				local a = arm * math.pi + t * 3.8
 				local r = 1.5 + (reach - 1.5) * t
-				local size = 0.24 - 0.13 * t
+				local size = 0.2 - 0.1 * t
 				local dot = SeatFx.part(
 					hub,
 					Vector3.new(0.03, size, size),
@@ -301,7 +340,7 @@ BUILDERS.aura_galaxy = function(site)
 					Enum.Material.Neon,
 					Enum.PartType.Cylinder
 				)
-				dot.Transparency = 0.1 + 0.5 * t
+				dot.Transparency = 0.05 + 0.45 * t
 				fixTo(
 					hub,
 					dot,
@@ -312,10 +351,10 @@ BUILDERS.aura_galaxy = function(site)
 		disc = hub
 		local light = Instance.new("PointLight")
 		light.Color = Color3.fromRGB(136, 104, 255)
-		light.Range = 8
-		light.Brightness = 0.9
+		light.Range = 9
+		light.Brightness = 1.2
 		light.Shadows = false
-		light.Parent = SeatFx.attachment(base, CFrame.new(0, 0.6, 2.7))
+		light.Parent = SeatFx.attachment(base, CFrame.new(0, 1.2, 2.9))
 	end
 
 	local offset = site.player.UserId % 60
@@ -572,17 +611,13 @@ local function refresh(player: Player)
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = `{item.id}_{userId}`
-	local ignore: { Instance } = { root }
-	if seat.Parent then
-		table.insert(ignore, seat.Parent) -- all the chairs
-	end
 	local top = SeatStyles.topOf(player, seat)
 	local site: Site = {
 		player = player,
 		folder = folder,
 		seat = seat,
 		frame = seat.CFrame,
-		floor = SeatFx.floorBelow(seat.Position, ignore) - seat.Position.Y,
+		floor = SeatFx.floorOf(seat) - seat.Position.Y,
 		top = top,
 		limit = SeatStyles.limitAt(seat),
 		narrow = seat.Parent ~= nil and seat.Parent.Name == "AudienceSpots",

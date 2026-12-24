@@ -3,7 +3,6 @@
 -- Seat frame: -Z faces the table, +Z is behind the chair, the cushion top is at +0.3.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Players = game:GetService("Players")
 
 local Seating = require(ReplicatedStorage.Shared.Room.Seating)
 local RoomContext = require(script.Parent.RoomContext)
@@ -98,19 +97,16 @@ function SeatFx.emitter(parent: Instance, props: { [string]: any }): ParticleEmi
 	return e
 end
 
--- Height of the floor under a point (the map only, not players or effects).
-function SeatFx.floorBelow(position: Vector3, ignore: { Instance }): number
-	local params = RaycastParams.new()
-	local list = table.clone(ignore)
-	for _, player in Players:GetPlayers() do
-		if player.Character then
-			table.insert(list, player.Character)
+-- Height of the floor a seat stands on: where the feet of the map's own chair or sofa end.
+-- (The map's rug and steps can't be found with a raycast.)
+function SeatFx.floorOf(seat: BasePart): number
+	local floor = math.huge
+	for _, p in seat:GetDescendants() do
+		if p:IsA("BasePart") then
+			floor = math.min(floor, p.Position.Y - p.Size.Y / 2)
 		end
 	end
-	params.FilterDescendantsInstances = list
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	local hit = workspace:Raycast(position, Vector3.new(0, -30, 0), params)
-	return if hit then hit.Position.Y else position.Y - 1.95
+	return if floor < math.huge then floor else seat.Position.Y - 1.8
 end
 
 return SeatFx

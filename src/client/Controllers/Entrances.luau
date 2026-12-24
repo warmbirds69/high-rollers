@@ -51,20 +51,6 @@ local function stage(name: string, seconds: number): Folder
 	return folder
 end
 
-local function floorUnder(seat: BasePart, at: Vector3): number
-	local ignore: { Instance } = { root }
-	for _, name in { "HR_SeatStyles", "HR_SeatAuras" } do
-		local other = Workspace:FindFirstChild(name)
-		if other then
-			table.insert(ignore, other)
-		end
-	end
-	if seat.Parent then
-		table.insert(ignore, seat.Parent)
-	end
-	return SeatFx.floorBelow(at, ignore)
-end
-
 ---------------------------------------------------------------- spotlight
 
 local function spotlight(player: Player, seat: BasePart)
@@ -157,7 +143,7 @@ local function draw(parent: Instance, points: { Vector3 }, from: number, to: num
 					BOLT_GLOW,
 					NEON
 				)
-				halo.Transparency = 0.72
+				halo.Transparency = 0.8
 			end
 		end
 	end
@@ -166,17 +152,19 @@ end
 local function fadeAll(folder: Instance, seconds: number)
 	for _, p in folder:GetChildren() do
 		if p:IsA("BasePart") then
-			tween(p, seconds, { Transparency = 1 })
+			-- Thinner as well as fainter: see-through joints would show as bright knots.
+			local thin = Vector3.new(0.01, 0.01, p.Size.Z)
+			tween(p, seconds, { Size = thin, Transparency = math.max(p.Transparency, 0.3) })
 		end
 	end
-	Debris:AddItem(folder, seconds + 0.05)
+	Debris:AddItem(folder, seconds)
 end
 
 -- One whole bolt with a few branches.
 local function bolt(folder: Folder, from: Vector3, to: Vector3, potato: boolean): Folder
 	local model = Instance.new("Folder")
-	local trunk = jagged(from, to, if potato then 3 else 4, 1.5)
-	draw(model, trunk, 0.3, 0.13, true)
+	local trunk = jagged(from, to, if potato then 3 else 4, 1.1)
+	draw(model, trunk, 0.24, 0.1, true)
 	for _ = 1, if potato then 1 else 4 do
 		local start = trunk[math.random(3, math.floor(#trunk * 0.7))]
 		local a = math.random() * math.pi * 2
@@ -192,8 +180,8 @@ local function lightning(_player: Player, seat: BasePart)
 	local potato = GraphicsController.isPotato()
 	local folder = stage("Lightning", 7)
 	local cf = seat.CFrame
-	local hit = (cf * CFrame.new(0, 0, 2.7)).Position
-	hit = Vector3.new(hit.X, floorUnder(seat, hit), hit.Z)
+	local hit = (cf * CFrame.new(0, 0, 3.3)).Position
+	hit = Vector3.new(hit.X, SeatFx.floorOf(seat), hit.Z)
 	local sky = hit + Vector3.new(0, 13, 0)
 
 	-- 1. The storm gathers.
@@ -240,7 +228,7 @@ local function lightning(_player: Player, seat: BasePart)
 
 	fadeAll(bolt(folder, sky, hit, potato), 0.32)
 	if not potato then
-		flash.Brightness = 7
+		flash.Brightness = 4.5
 		tween(flash, 0.35, { Brightness = 1.5 })
 	end
 
@@ -301,7 +289,7 @@ local function lightning(_player: Player, seat: BasePart)
 	task.wait(0.22)
 	fadeAll(bolt(folder, sky, hit, potato), 0.4)
 	if not potato then
-		flash.Brightness = 4
+		flash.Brightness = 3
 		tween(flash, 1.2, { Brightness = 0 })
 	end
 
@@ -397,7 +385,7 @@ local function confetti(_player: Player, seat: BasePart)
 	local potato = GraphicsController.isPotato()
 	local folder = stage("Confetti", LAND_AFTER + 1)
 	local cf = seat.CFrame
-	local floor = floorUnder(seat, (cf * CFrame.new(0, 0, 3)).Position)
+	local floor = SeatFx.floorOf(seat)
 	local down = floor - cf.Position.Y
 
 	-- 1. Two gold cannons pop up behind the chair, leaning outwards.
@@ -438,9 +426,22 @@ local function confetti(_player: Player, seat: BasePart)
 	end
 	task.wait(0.5)
 
-	-- 2. Bang, bang.
+	-- 2. Bang, bang. A warm light lets the paper glitter in the dark room.
+	if not potato then
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromRGB(255, 226, 190)
+		glow.Range = 16
+		glow.Brightness = 2.2
+		glow.Shadows = false
+		glow.Parent = SeatFx.holder(folder, cf * CFrame.new(0, 5.5, 3))
+		TweenService:Create(
+			glow,
+			TweenInfo.new(1.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 2),
+			{ Brightness = 0 }
+		):Play()
+	end
 	local bits: { Bit } = {}
-	local each = if potato then 22 else 64
+	local each = if potato then 22 else 80
 	for index, cannon in cannons do
 		local muzzle = (cannon.rest * CFrame.new(0, 0.95, 0)).Position
 		local aim = cannon.rest.UpVector
@@ -484,7 +485,7 @@ local function confetti(_player: Player, seat: BasePart)
 				if i % 5 == 0 then Vector3.new(0.24, 0.02, 0.24) else Vector3.new(0.14, 0.02, long),
 				CFrame.new(muzzle),
 				PAPER[i % #PAPER + 1],
-				if i % 3 == 0 then METAL else PLASTIC
+				PLASTIC
 			)
 			table.insert(bits, {
 				part = paper,
@@ -502,8 +503,8 @@ local function confetti(_player: Player, seat: BasePart)
 			local out = (aim + Vector3.new(math.random() - 0.5, 0.2, math.random() - 0.5) * 0.8).Unit
 			local head = SeatFx.holder(folder, CFrame.new(muzzle), Vector3.one * 0.05)
 			local tail = Instance.new("Trail")
-			tail.Attachment0 = SeatFx.attachment(head, CFrame.new(0, 0.07, 0))
-			tail.Attachment1 = SeatFx.attachment(head, CFrame.new(0, -0.07, 0))
+			tail.Attachment0 = SeatFx.attachment(head, CFrame.new(0, 0.1, 0))
+			tail.Attachment1 = SeatFx.attachment(head, CFrame.new(0, -0.1, 0))
 			tail.Color = ColorSequence.new(PAPER[(i + index) % #PAPER + 1])
 			tail.LightInfluence = 0.4
 			tail.Lifetime = 0.8
