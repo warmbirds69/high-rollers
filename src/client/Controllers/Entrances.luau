@@ -81,7 +81,7 @@ local function spotlight(player: Player, seat: BasePart)
 	local at = if head and head:IsA("BasePart") then head else seat
 	local sound = Instance.new("Sound")
 	sound.SoundId = CHIME
-	sound.Volume = 0.7 * Sound.level("ui")
+	sound.Volume = 0.4 * Sound.level("entrances")
 	sound.RollOffMaxDistance = 150
 	sound.Parent = lamp
 	sound:Play()
@@ -223,7 +223,7 @@ local function lightning(_player: Player, seat: BasePart)
 	flash.Shadows = false
 	flash.Brightness = 0
 	flash.Parent = spot
-	Sfx.play("thunder", { at = hit })
+	Sfx.play("boltWhoosh", { at = hit })
 	RoomCamera.kick(0.16, 0.35)
 
 	fadeAll(bolt(folder, sky, hit, potato), 0.32)
@@ -445,7 +445,7 @@ local function confetti(_player: Player, seat: BasePart)
 	for index, cannon in cannons do
 		local muzzle = (cannon.rest * CFrame.new(0, 0.95, 0)).Position
 		local aim = cannon.rest.UpVector
-		Sfx.play("confettiPop", { at = muzzle, speed = if index == 1 then 1 else 1.12 })
+		Sfx.play("confettiPuff", { at = muzzle, speed = if index == 1 then 1 else 1.12 })
 		tween(cannon.lift, 0.07, { Value = 0.8 })
 		task.delay(0.08, tween, cannon.lift, 0.3, { Value = 1 }, Enum.EasingStyle.Back)
 		local spot = SeatFx.holder(folder, CFrame.lookAt(muzzle, muzzle + aim))
