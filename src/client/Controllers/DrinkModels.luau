@@ -28,6 +28,7 @@ export type Spec = {
 	radius: number,
 	liquid: Color3,
 	surface: Color3,
+	clear: number?, -- how see-through the liquid is (only in a glass that isn't Glass material)
 	foam: number, -- thickness of the layer on top
 	bubbles: number, -- a second
 }
@@ -67,10 +68,11 @@ local SPECS: { [string]: Spec } = {
 		bottom = 0.19,
 		length = 0.5,
 		radius = 0.21,
-		liquid = Color3.fromRGB(240, 84, 170),
-		surface = Color3.fromRGB(255, 196, 228),
+		liquid = Color3.fromRGB(222, 238, 250),
+		surface = Color3.fromRGB(246, 251, 255),
+		clear = 0.6,
 		foam = 0.04,
-		bubbles = 14,
+		bubbles = 22,
 	},
 }
 
@@ -94,7 +96,7 @@ local function cylinder(name: string, color: Color3, parent: Instance): BasePart
 	p.Name = name
 	p.Shape = Enum.PartType.Cylinder
 	p.Color = color
-	-- Opaque: Roblox doesn't draw see-through parts behind glass.
+	-- Opaque unless the spec says clear: Roblox doesn't draw see-through parts behind glass.
 	p.Material = Enum.Material.SmoothPlastic
 	p.Reflectance = 0.04
 	p.Anchored = true
@@ -194,8 +196,9 @@ function DrinkModels.pour(drink: Drink, dt: number)
 		drink.foam.Transparency = if headOn then 0 else 1
 	end
 	local empty = length < 0.03
-	drink.liquid.Transparency = if empty then 1 else 0
-	drink.surface.Transparency = if empty then 1 else 0
+	local clear = spec.clear or 0
+	drink.liquid.Transparency = if empty then 1 else clear
+	drink.surface.Transparency = if empty then 1 else clear * 0.6
 	drink.bubbles.Enabled = not empty and tilt < 40
 	if empty then
 		-- Kept with the glass, so nothing is left behind.
