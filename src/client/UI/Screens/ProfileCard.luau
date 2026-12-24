@@ -592,10 +592,18 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			text = "Remove",
 			variant = "danger",
 			art = "leave",
+			layoutOrder = 5,
+			width = half,
+		})
+		-- Mods can pick the table's game, like the host.
+		local mod = Button.new({
+			text = "",
+			variant = "secondary",
+			art = "star",
 			layoutOrder = 4,
 			width = half,
 		})
-		for _, b in { chat, voice, audience, remove } do
+		for _, b in { chat, voice, audience, mod, remove } do
 			b.Instance.Parent = grid
 		end
 
@@ -605,10 +613,11 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			voice:setText(
 				if target:GetAttribute("HR_VoiceMuted") == true then "Unmute voice" else "Mute voice"
 			)
+			mod:setText(if target:GetAttribute("HR_Mod") == true then "Remove mod" else "Make mod")
 			remove:setText(if confirming then "Tap to confirm" else "Remove")
 		end
 		refresh()
-		for _, name in { "HR_ChatMuted", "HR_VoiceMuted", "HR_Spot" } do
+		for _, name in { "HR_ChatMuted", "HR_VoiceMuted", "HR_Mod", "HR_Spot" } do
 			local conn = target:GetAttributeChangedSignal(name):Connect(refresh)
 			holder.Destroying:Connect(function()
 				conn:Disconnect()
@@ -620,6 +629,9 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		end)
 		voice.Activated:Connect(function()
 			run(if target:GetAttribute("HR_VoiceMuted") == true then "voiceUnmute" else "voiceMute")
+		end)
+		mod.Activated:Connect(function()
+			run(if target:GetAttribute("HR_Mod") == true then "modRemove" else "modAdd")
 		end)
 		audience.Activated:Connect(function()
 			openPicker()

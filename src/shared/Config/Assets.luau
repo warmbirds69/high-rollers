@@ -12,4 +12,8 @@ Assets.IconAtlas = 118245399660284
 -- the HUD falls back to the white icons above and the cards to plain suit symbols.
 Assets.HudIcons = 103158222133298
 
+-- assets/icons/game-*.png: the pictures in the game picker (tools/game-pictures).
+Assets.GameStopTheBall = 100690567806431
+Assets.GameCalledBluff = 91405872862315
+
 return table.freeze(Assets)

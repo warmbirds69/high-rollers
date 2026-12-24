@@ -17,8 +17,10 @@ local RoomAmbience = require(script.Parent.RoomAmbience)
 local RoomCamera = require(script.Parent.RoomCamera)
 local RoomContext = require(script.Parent.RoomContext)
 local HeadBadges = require(script.Parent.Parent.UI.Screens.HeadBadges)
+local GamePicker = require(script.Parent.Parent.UI.Screens.GamePicker)
 local ShopPanel = require(script.Parent.Parent.UI.Screens.ShopPanel)
 local CalledBluffTable = require(script.Parent.CalledBluffTable)
+local StopTheBallTable = require(script.Parent.StopTheBallTable)
 local DealerController = require(script.Parent.DealerController)
 local ChipStacks = require(script.Parent.ChipStacks)
 local SeatStyles = require(script.Parent.SeatStyles)
@@ -122,7 +124,8 @@ function RoomController.start()
 			shopButton.Activated:Connect(ShopPanel.toggle)
 			ReactionRail.start(rail) -- emote plays, click to chug, Q to toast
 		end
-		CalledBluffTable.start(map, RoomContext.get(), rail) -- the table game
+		CalledBluffTable.start(map, RoomContext.get()) -- the table games
+		StopTheBallTable.start(map)
 		DealerController.start() -- the dealer's idle moves
 		task.spawn(RoomAmbience.start, map) -- decoration only: never holds up the room
 		RoomHeader.new({
@@ -137,6 +140,7 @@ function RoomController.start()
 			tableSeats = tableSeats,
 			hostSeat = env.hostSeat,
 		})
+		GamePicker.start(folder)
 	end)
 end
 

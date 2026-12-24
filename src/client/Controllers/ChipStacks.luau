@@ -20,6 +20,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local ChipRules = require(ReplicatedStorage.Shared.Room.ChipRules)
+local TableFx = require(script.Parent.TableFx)
 local Seating = require(ReplicatedStorage.Shared.Room.Seating)
 
 local ChipStacks = {}
@@ -451,6 +452,17 @@ local function wobble(now: number)
 							+ (base.RightVector * lean * h * h * 3 + base.LookVector * lean * 0.5 * h * h * 3)
 					end
 				end
+			end
+		end
+	end
+end
+
+-- Something heavy landed on the table: every tower hops, higher chips a little higher.
+function ChipStacks.jolt()
+	for _, stack in stacks do
+		for _, tower in stack.towers do
+			for level, piece in tower.pieces do
+				TableFx.hop(piece, 0.7 + level * 0.12)
 			end
 		end
 	end

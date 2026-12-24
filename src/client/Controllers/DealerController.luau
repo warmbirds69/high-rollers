@@ -516,6 +516,49 @@ DealerController.register("push", function(t)
 	return track(PUSH, t)
 end)
 
+-- Slamming a game down on the table (SLAM_KEYS tells the table when): he ducks for it,
+-- heaves it over his head, holds it there and brings it down with his whole body.
+DealerController.SLAM_KEYS = { grab = 0.45, up = 1.05, throw = 1.55, impact = 1.77, done = 3.2 }
+local SLAM_DUCK: Pose = {
+	RightShoulder = v(10, 0, -6),
+	RightElbow = v(-20),
+	LeftShoulder = v(10, 0, 6),
+	LeftElbow = v(-20),
+	Waist = v(-42),
+	Neck = v(-12),
+	RightHip = v(18),
+	LeftHip = v(18),
+}
+local SLAM_UP: Pose = {
+	RightShoulder = v(146, 0, 10),
+	RightElbow = v(-24),
+	LeftShoulder = v(146, 0, -10),
+	LeftElbow = v(-24),
+	Waist = v(12),
+	Neck = v(22),
+}
+local SLAM_DOWN: Pose = {
+	RightShoulder = v(48, 0, 2),
+	RightElbow = v(-30),
+	LeftShoulder = v(48, 0, -2),
+	LeftElbow = v(-30),
+	Waist = v(-38),
+	Neck = v(26),
+	RightHip = v(20),
+	LeftHip = v(20),
+}
+local SLAM: { { number | Pose } } = {
+	{ 0.45, SLAM_DUCK },
+	{ 1.05, SLAM_UP },
+	{ 1.55, SLAM_UP },
+	{ 1.75, SLAM_DOWN },
+	{ 2.5, SLAM_DOWN },
+	{ 3.2, {} },
+}
+DealerController.register("slam", function(t)
+	return track(SLAM, t)
+end)
+
 -- Points at a player (the one who lost the call). data = { yaw }.
 DealerController.register("point", function(t, data)
 	local yaw = data.yaw or 0
