@@ -18,7 +18,9 @@ export type Spot = {
 	radius: number, -- free space around it
 }
 
-local MARGIN = 1.1 -- studs left clear in front of everyone's cards and chips
+-- Studs left clear in front of everyone's cards. Small, so a game covers any ring drawn on
+-- the felt inside the cards: next to a ring even a centred wheel looks off at an angle.
+local MARGIN = 0.28
 
 function TableSpot.find(map: Instance): Spot?
 	local markers = map:FindFirstChild("Markers")

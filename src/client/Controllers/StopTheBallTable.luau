@@ -28,6 +28,7 @@ local W = StopTheBall.WHEEL
 local TICK = StopTheBall.TICK
 local PRIZE_CHIPS = 9
 local FOV = 46
+local PITCH = math.rad(68) -- how steeply the camera looks down on the wheel
 
 local map: Instance
 local folder: Folder
@@ -40,7 +41,7 @@ local lastBump = 0
 local lastCount = 99
 local landed = false
 local roundAt = 0 -- server time braking opened in this round
-local ceiling = 60 -- the highest the camera may go, set by findCeiling
+local ceiling = 60 -- the highest the camera may go, set by lookUp
 local sweep = 0 -- eases the camera in on the target at the end of a round
 
 local function now(): number
@@ -77,29 +78,40 @@ local function wheelView(focus: Vector3, zoom: number): (CFrame, number)
 	local side = if from then (from.Position - home) * Vector3.new(1, 0, 1) else Vector3.new(0, 0, -1)
 	side = if side.Magnitude > 0.1 then side.Unit else Vector3.new(0, 0, -1)
 	local size = camera.ViewportSize
-	local half = math.tan(math.rad(FOV / 2))
-	local radius = W.outer * r.scale
+	local radius = W.outer * r.scale * 1.04 -- a little room round the raised rim
 	local top, bottom = BallHud.clearArea(size.Y)
-	local pitch = math.rad(58)
-	-- 1.12: the near half of the wheel looks bigger than the far half.
-	local tall = radius * math.sin(pitch) * 1.12 / (bottom - top)
-	local wide = radius * 1.08 / (size.X / math.max(size.Y, 1))
-	local need = math.max(tall, wide) -- half the height of the view, at the wheel
-	local distance = math.min(need / half, (ceiling - home.Y) / math.sin(pitch))
-	half = need / distance
-	local offset = side * math.cos(pitch) + Vector3.new(0, math.sin(pitch), 0)
+	local across, down = math.cos(PITCH) * radius, math.sin(PITCH) * radius
+	-- How far the wheel reaches above and below the middle of the view from `distance`: the
+	-- near half looks bigger. Returns that and half the height of the lens needed to fit it.
+	local function reach(distance: number): (number, number, number)
+		local far, near = down / (distance + across), down / (distance - across)
+		local wide = radius * 1.05 / distance / (size.X / math.max(size.Y, 1))
+		return far, near, math.max((far + near) / 2 / (bottom - top), wide)
+	end
+	local normal = math.tan(math.rad(FOV / 2))
+	local distance = radius * 3
+	for _ = 1, 8 do
+		local _, _, half = reach(distance)
+		distance *= half / normal
+	end
+	distance = math.min(distance, (ceiling - home.Y) / math.sin(PITCH))
+	local far, near, half = reach(distance)
+	local offset = side * math.cos(PITCH) + Vector3.new(0, math.sin(PITCH), 0)
 	-- Tip the camera so the wheel sits in the middle of the clear area, not of the screen.
-	local tip = math.atan(half * (top + bottom - 1))
+	local tip = math.atan((far - near) / 2) + math.atan(half * (top + bottom - 1))
 	return CFrame.lookAt(focus + offset * distance * zoom, focus) * CFrame.Angles(tip, 0, 0),
 		math.deg(math.atan(half)) * 2
 end
 
--- How high the camera may go in this room: a little under the lowest thing hanging over the
--- table (a lamp, the ceiling), so nothing comes between it and the wheel.
-local function findCeiling(r: BallWheel.Rig)
+-- What hangs over the table. The camera stays under the ceiling; lamps would come between it
+-- and the wheel, so they are hidden (on this screen only) while the camera is up there.
+local lamps: { BasePart } = {}
+
+local function lookUp(r: BallWheel.Rig)
 	local home = r.home.Position
 	local reach = W.outer * r.scale
 	ceiling = home.Y + 60
+	lamps = {}
 	for _, part in map:GetDescendants() do
 		if part:IsA("BasePart") and part.Transparency < 1 then
 			local at, size = part.CFrame, part.Size / 2
@@ -109,14 +121,25 @@ local function findCeiling(r: BallWheel.Rig)
 					+ math.abs(at.LookVector:Dot(axis)) * size.Z
 			end
 			local low = at.Y - half(Vector3.yAxis)
+			local x, z = half(Vector3.xAxis), half(Vector3.zAxis)
 			if
 				low > home.Y + 5
-				and math.abs(at.X - home.X) < half(Vector3.xAxis) + reach
-				and math.abs(at.Z - home.Z) < half(Vector3.zAxis) + reach
+				and math.abs(at.X - home.X) < x + reach
+				and math.abs(at.Z - home.Z) < z + reach
 			then
-				ceiling = math.min(ceiling, low - 0.3)
+				if math.max(x, z) < reach * 1.5 then
+					table.insert(lamps, part)
+				else
+					ceiling = math.min(ceiling, low - 0.3)
+				end
 			end
 		end
+	end
+end
+
+local function showLamps(shown: boolean)
+	for _, part in lamps do
+		part.LocalTransparencyModifier = if shown then 0 else 1
 	end
 end
 
@@ -139,6 +162,7 @@ local function setWheelShot(ease: number, get: () -> (CFrame, number))
 end
 
 local function followWheel()
+	showLamps(false)
 	setWheelShot(4.5, function()
 		local r = rig :: BallWheel.Rig
 		local focus = r.home.Position
@@ -163,7 +187,7 @@ local function makeRig(): BallWheel.Rig?
 	local r = BallWheel.new(folder, spot)
 	r:setLights(false, 0, 1)
 	rig = r
-	findCeiling(r)
+	lookUp(r)
 	return r
 end
 
@@ -503,6 +527,7 @@ local function clear()
 		rig = nil
 		RoomCamera.setShot(nil)
 		ChipStacks.setAway(false)
+		showLamps(true)
 	end
 	round = nil
 	folder:ClearAllChildren()
