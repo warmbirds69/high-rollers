@@ -10,9 +10,7 @@
 --     client plays it from Shop_RoundPoured. Chugs and toasts wait until it's over.
 --   * Unique items (Royal Throne): one on show per room; the wearer's name is published on
 --     ReplicatedStorage.HR_Room as attribute "Taken_<itemId>".
---   * "uses" items (emotes) are packs of plays; Shop_Use spends one and
---     plays it for everyone with Shop_Effect. Plays left are saved
---     (profile.emotePlays) and shown in attribute HR_ShopUses.
+--   * Emotes are free: Shop_Use plays one for everyone with Shop_Effect.
 --   * Entrances play (Shop_Effect) each time the player takes a table seat.
 -- Worn items are Player attributes (SessionShop.ATTRIBUTE), drawn by every client.
 
@@ -21,11 +19,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local SessionShop = require(ReplicatedStorage.Shared.Config.SessionShop)
-local Passes = require(ReplicatedStorage.Shared.Config.Passes)
 local ChipRules = require(ReplicatedStorage.Shared.Room.ChipRules)
 local Seating = require(ReplicatedStorage.Shared.Room.Seating)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
-local ProfileSchema = require(ReplicatedStorage.Shared.Data.ProfileSchema)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local ProfileService = require(script.Parent.Parent.Common.ProfileService)
 local CosmeticsService = require(script.Parent.Parent.Common.CosmeticsService)
@@ -38,20 +34,7 @@ type Result = { ok: boolean, message: string? }
 
 local STILL_LOADING = "Your chips are still loading. Try again in a moment."
 
-local WHEEL_KEY = "wheel" -- in lastUsed: the last emote of any kind
-local lastUsed: { [Player]: { [string]: number } } = {}
-
-local function publishUses(player: Player, profile: ProfileSchema.Profile)
-	player:SetAttribute(SessionShop.USES_ATTRIBUTE, SessionShop.encodeUses(profile.emotePlays))
-end
-
-local function hasNeed(player: Player, item: SessionShop.Item): boolean
-	if not item.needs then
-		return true
-	end
-	local attribute = SessionShop.ATTRIBUTE[item.needs]
-	return attribute ~= nil and player:GetAttribute(attribute) ~= nil
-end
+local lastEmote: { [Player]: number } = {} -- os.clock() of each player's last emote
 
 local function roomFolder(): Instance?
 	return ReplicatedStorage:FindFirstChild("HR_Room")
@@ -142,8 +125,7 @@ end
 
 local function buy(player: Player, request: { itemId: string }): Result
 	local item = SessionShop.get(request.itemId)
-	local profile = ProfileService.get(player)
-	if not profile then
+	if not ProfileService.get(player) then
 		return { ok = false, message = STILL_LOADING }
 	end
 	local taken = item and takenMessage(item, player)
@@ -164,12 +146,6 @@ local function buy(player: Player, request: { itemId: string }): Result
 	end
 	Log.info("Shop", `{player.Name} bought {item.id} for {price}`)
 
-	if item.kind == "uses" then
-		profile.emotePlays[item.id] = (profile.emotePlays[item.id] or 0) + (item.uses or 1)
-		publishUses(player, profile)
-		NetServer.fireAll("Shop_Announce", `{player.DisplayName} picked up {item.uses or 1} {item.name}`)
-		return { ok = true }
-	end
 	if item.kind == "sips" then
 		-- One drink at a time: the new one replaces the old one.
 		finishDrink(player)
@@ -242,41 +218,18 @@ local function drinking(player: Player, now: number): boolean
 	return roundOn(now) and spot ~= nil and spot.kind == "table"
 end
 
--- One play of an emote; not in the middle of a drink.
+-- One emote; not in the middle of a drink.
 local function use(player: Player, request: { itemId: string }): Result
 	local item = SessionShop.get(request.itemId)
-	local profile = ProfileService.get(player)
-	local uses = lastUsed[player]
-	if not item or not profile or not uses then
-		return { ok = false, message = SessionShop.REFUSAL_TEXT.Unknown }
-	end
-	local left = profile.emotePlays
 	local now = os.clock()
 	if drinking(player, now) then
 		return { ok = false, message = "Finish your drink first." }
 	end
-	-- The Emote Wheel plays every emote without using up packs.
-	-- One at a time across the whole wheel, so nobody fills the room with them.
-	local wheel = Passes.owns(player, "emotes")
-	local count = if wheel then math.huge else (left[item.id] or 0)
-	local last = if wheel then uses[WHEEL_KEY] else uses[item.id]
-	local ok, reason = SessionShop.checkUse(item, count, last, now, {
-		hasNeed = hasNeed(player, item),
-	})
-	if not ok then
+	local ok, reason = SessionShop.checkUse(item, lastEmote[player], now)
+	if not ok or not item then
 		return { ok = false, message = SessionShop.REFUSAL_TEXT[reason or "Unknown"] }
 	end
-	if not wheel then
-		local remaining = (left[item.id] or 0) - 1
-		if remaining > 0 then
-			left[item.id] = remaining
-		else
-			left[item.id] = nil
-		end
-		publishUses(player, profile)
-	end
-	uses[item.id] = now
-	uses[WHEEL_KEY] = now
+	lastEmote[player] = now
 	NetServer.fireAll("Shop_Effect", player.UserId, item.id)
 	return { ok = true }
 end
@@ -330,7 +283,6 @@ local function watchSeat(player: Player)
 end
 
 function SessionShopService.init()
-	ProfileService.Loaded:Connect(publishUses)
 	NetServer.handle("Shop_Buy", buy)
 	NetServer.handle("Shop_Equip", equip)
 	NetServer.handle("Shop_Use", use)
@@ -382,7 +334,6 @@ function SessionShopService.init()
 		drinks[player] = nil
 	end)
 	local function onJoin(player: Player)
-		lastUsed[player] = {}
 		watchSeat(player)
 		player:GetAttributeChangedSignal(SessionShop.ATTRIBUTE.seat):Connect(function()
 			publishUnique()
@@ -396,7 +347,7 @@ end
 
 function SessionShopService.start()
 	Players.PlayerRemoving:Connect(function(player)
-		lastUsed[player] = nil
+		lastEmote[player] = nil
 		publishUnique(player) -- frees a one-per-room item
 	end)
 end

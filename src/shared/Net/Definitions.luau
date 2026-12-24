@@ -105,7 +105,7 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 8, refillPerSecond = 2 },
 	},
 
-	-- Play one of your emote plays (left rail). { ok, message? }
+	-- Play an emote from the Emote Wheel. { ok, message? }
 	Shop_Use = {
 		kind = "Function",
 		from = "Client",

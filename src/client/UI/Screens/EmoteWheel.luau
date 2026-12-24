@@ -1,5 +1,5 @@
 --!nonstrict
--- The Emote Wheel (Robux shop pass): one round wheel cut into slices, an emote in each,
+-- The Emote Wheel, free for everyone: one round wheel cut into slices, an emote in each,
 -- opened with G or the Emotes button on the left rail. Pointing at a slice lights it up and
 -- turns the pointer on the hub; clicking or tapping it plays the emote for the whole room and
 -- closes the wheel. The hub, or anywhere outside, closes it. Nothing here is random.

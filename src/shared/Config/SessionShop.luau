@@ -3,15 +3,13 @@
 --   keep     yours for good: saved to your profile and worn in every server
 --   sips     a drink with `sips` gulps in it; it's gone when you finish it or leave, then
 --            can be bought again
---   uses     a pack of `uses` plays (emotes), fired from the left rail;
---            `cooldown` seconds between plays. Unused plays are saved.
+--   emote    not sold: free for everyone on the Emote Wheel, `cooldown` seconds apart
 -- Prices are set against what a room pays (Room/ChipRules): up to 300 chips an hour for being
 -- there, plus House Prizes of 100 and up. So a Common item takes about half an hour, a Rare
 -- one to two hours, an Exclusive three to five and the Legendary throne an evening or two.
 -- Everything is cosmetic; nothing is random.
 -- unique: only one on show per room server (Legendary); while someone there wears it, nobody
 -- else in that room can buy or wear it.
--- needs: a worn category the player must have first (for example "drink").
 -- Drinks are soda and grape juice, in name, look and text: Roblox allows alcohol, and acting
 -- drunk, only in 18+ experiences. So no beer, champagne or "shots" in here.
 -- roundPrice: what a round of that drink costs. Everyone at the table gets one and drinks it
@@ -19,7 +17,7 @@
 -- Colours are hex strings so this file loads in unit tests.
 
 export type Category = string -- "seat" | "drink" | "nameplate" | "aura" | "entrance" | "reaction"
-export type Kind = string -- "keep" | "sips" | "uses"
+export type Kind = string -- "keep" | "sips" | "emote"
 
 export type Item = {
 	id: string,
@@ -32,10 +30,7 @@ export type Item = {
 	sips: number?,
 	roundPrice: number?,
 	cooldown: number?,
-	uses: number?,
-	icon: string?, -- rail icon for "uses" items
 	unique: boolean?,
-	needs: string?,
 	symbol: string?, -- the emoji of an emote
 	pass: string?, -- only for owners of this Config/Passes pass, and not sold for chips
 	colors: { string },
@@ -221,17 +216,15 @@ local items: { Item } = {
 		colors = { "#F0F4FF", "#8074FF" },
 	},
 
-	-- Emotes: packs of 5 plays everyone sees, fired from the left rail.
+	-- Emotes: free for everyone, on the Emote Wheel.
 	{
 		id = "reaction_confetti",
 		category = "reaction",
 		name = "Confetti",
-		description = "5 bursts of confetti above you.",
+		description = "A burst of confetti above you.",
 		tier = "Common",
-		price = 40,
-		kind = "uses",
-		uses = 5,
-		icon = "star",
+		price = 0,
+		kind = "emote",
 		cooldown = 5,
 		symbol = "🎉",
 		colors = { GOLD, PURPLE_SOFT, "#FFFFFF" },
@@ -240,12 +233,10 @@ local items: { Item } = {
 		id = "reaction_applause",
 		category = "reaction",
 		name = "Applause",
-		description = "5 rounds of clapping hands and gold sparks.",
+		description = "Clapping hands and gold sparks.",
 		tier = "Common",
-		price = 40,
-		kind = "uses",
-		uses = 5,
-		icon = "hand",
+		price = 0,
+		kind = "emote",
 		cooldown = 5,
 		symbol = "👏",
 		colors = { GOLD_SOFT },
@@ -254,12 +245,10 @@ local items: { Item } = {
 		id = "reaction_hearts",
 		category = "reaction",
 		name = "Hearts",
-		description = "5 bunches of hearts floating up above you.",
+		description = "Hearts floating up above you.",
 		tier = "Common",
-		price = 40,
-		kind = "uses",
-		uses = 5,
-		icon = "smile",
+		price = 0,
+		kind = "emote",
 		cooldown = 5,
 		symbol = "❤",
 		colors = { "#E87896" },
@@ -268,29 +257,24 @@ local items: { Item } = {
 		id = "reaction_sick",
 		category = "reaction",
 		name = "Throw Up",
-		description = "5 times feeling sick: a green face and a splash. Use when someone says something gross.",
+		description = "A green face and a splash. Use when someone says something gross.",
 		tier = "Common",
-		price = 40,
-		kind = "uses",
-		uses = 5,
-		icon = "triangle-alert",
+		price = 0,
+		kind = "emote",
 		cooldown = 5,
 		symbol = "🤮",
 		colors = { "#7CC242" },
 	},
-
-	-- Emotes only on the Emote Wheel (Robux pass).
 	{
 		id = "reaction_laugh",
 		category = "reaction",
 		name = "Laugh",
 		description = "Crying with laughter.",
-		tier = "Exclusive",
+		tier = "Common",
 		price = 0,
-		kind = "uses",
+		kind = "emote",
 		cooldown = 5,
 		symbol = "😂",
-		pass = "emotes",
 		colors = { "#FFD23D" },
 	},
 	{
@@ -298,12 +282,11 @@ local items: { Item } = {
 		category = "reaction",
 		name = "Shock",
 		description = "You did not see that coming.",
-		tier = "Exclusive",
+		tier = "Common",
 		price = 0,
-		kind = "uses",
+		kind = "emote",
 		cooldown = 5,
 		symbol = "😱",
-		pass = "emotes",
 		colors = { "#4FA8FF" },
 	},
 	{
@@ -311,12 +294,11 @@ local items: { Item } = {
 		category = "reaction",
 		name = "Fire",
 		description = "That was hot.",
-		tier = "Exclusive",
+		tier = "Common",
 		price = 0,
-		kind = "uses",
+		kind = "emote",
 		cooldown = 5,
 		symbol = "🔥",
-		pass = "emotes",
 		colors = { "#FF6A3D" },
 	},
 	{
@@ -324,12 +306,11 @@ local items: { Item } = {
 		category = "reaction",
 		name = "Crown",
 		description = "Bow down.",
-		tier = "Exclusive",
+		tier = "Common",
 		price = 0,
-		kind = "uses",
+		kind = "emote",
 		cooldown = 5,
 		symbol = "👑",
-		pass = "emotes",
 		colors = { GOLD_SOFT },
 	},
 
@@ -389,7 +370,6 @@ SessionShop.CATEGORIES = table.freeze({
 	{ id = "nameplate", label = "Nameplates", worn = true },
 	{ id = "aura", label = "Auras", worn = true },
 	{ id = "entrance", label = "Entrances", worn = true },
-	{ id = "reaction", label = "Emotes", worn = false },
 })
 
 -- Shop tabs, each showing one or more categories in order.
@@ -397,7 +377,6 @@ SessionShop.TABS = table.freeze({
 	{ id = "seats", label = "Seats", categories = { "seat" } },
 	{ id = "drinks", label = "Drinks", categories = { "drink" } },
 	{ id = "flair", label = "Flair", categories = { "nameplate", "aura", "entrance" } },
-	{ id = "emotes", label = "Emotes", categories = { "reaction" } },
 })
 
 -- Items that left the shop -> the item their owners have instead (applied as profiles load).
@@ -499,20 +478,10 @@ SessionShop.ROUND_TIMES = table.freeze({
 })
 SessionShop.ROUND_COOLDOWN = 12 -- between rounds in one room
 
-export type Refusal =
-	"Unknown"
-	| "Owned"
-	| "TooPoor"
-	| "Cooldown"
-	| "Taken"
-	| "Needs"
-	| "NoUses"
-	| "NoTable"
-	| "RoundSoon"
+export type Refusal = "Unknown" | "Owned" | "TooPoor" | "Cooldown" | "Taken" | "NoTable" | "RoundSoon"
 
--- What the room knows about a purchase: `taken` = another player here wears this unique item;
--- `hasNeed` = the player has the item's `needs` category (for example a drink).
-export type RoomState = { taken: boolean?, hasNeed: boolean? }
+-- What the room knows about a purchase: `taken` = another player here wears this unique item.
+export type RoomState = { taken: boolean? }
 
 -- Whether a purchase may go ahead. owned: the player has this item (for a drink: it's still
 -- in their hand).
@@ -522,14 +491,14 @@ function SessionShop.check(
 	owned: boolean,
 	room: RoomState?
 ): (boolean, Refusal?, number?)
-	if not item or item.pass then
-		return false, "Unknown", nil -- pass items aren't sold for chips
+	if not item or item.pass or item.kind == "emote" then
+		return false, "Unknown", nil -- these aren't sold for chips
 	end
 	if item.unique and room and room.taken then
 		return false, "Taken", nil
 	end
-	-- Wearables once, a drink again only after you finish it, packs of plays any time.
-	if item.kind ~= "uses" and owned then
+	-- Wearables once, a drink again only after you finish it.
+	if owned then
 		return false, "Owned", nil
 	end
 	if balance < item.price then
@@ -562,54 +531,17 @@ function SessionShop.checkRound(
 	return true, nil, item.roundPrice
 end
 
--- Whether a "uses" item can be played now: plays left (math.huge for Emote Wheel owners),
--- the cooldown, and its `needs`.
-function SessionShop.checkUse(
-	item: Item?,
-	left: number,
-	lastUsed: number?,
-	now: number,
-	room: RoomState?
-): (boolean, Refusal?)
-	if not item or item.kind ~= "uses" then
+-- Whether an emote can be played now. lastUsed: os.clock() of the player's last emote, of any
+-- kind, so nobody fills the room with them.
+function SessionShop.checkUse(item: Item?, lastUsed: number?, now: number): (boolean, Refusal?)
+	if not item or item.kind ~= "emote" then
 		return false, "Unknown"
-	end
-	if left <= 0 then
-		return false, "NoUses"
 	end
 	if lastUsed and now - lastUsed < (item.cooldown or 0) then
 		return false, "Cooldown"
 	end
-	if item.needs and not (room and room.hasNeed) then
-		return false, "Needs"
-	end
 	return true, nil
 end
-
--- "reaction_confetti=3,drink_toast=5" <-> { reaction_confetti = 3, drink_toast = 5 }
-function SessionShop.encodeUses(uses: { [string]: number }): string
-	local parts = {}
-	for id, count in uses do
-		if count > 0 then
-			table.insert(parts, `{id}={count}`)
-		end
-	end
-	table.sort(parts)
-	return table.concat(parts, ",")
-end
-
-function SessionShop.decodeUses(text: any): { [string]: number }
-	local result: { [string]: number } = {}
-	if type(text) == "string" then
-		for id, count in string.gmatch(text, "([%w_]+)=(%d+)") do
-			result[id] = tonumber(count) :: number
-		end
-	end
-	return result
-end
-
--- Player attribute with the plays left of every "uses" item.
-SessionShop.USES_ATTRIBUTE = "HR_ShopUses"
 
 SessionShop.REFUSAL_TEXT = table.freeze({
 	Unknown = "That item isn't in the shop.",
@@ -617,10 +549,8 @@ SessionShop.REFUSAL_TEXT = table.freeze({
 	TooPoor = "You don't have enough chips yet.",
 	Cooldown = "Give it a few seconds.",
 	Taken = "Someone in this room already has that. Only one per room.",
-	Needs = "You need a drink in your hand first.",
 	NoTable = "Nobody is sitting at the table yet.",
 	RoundSoon = "A round was just poured. Give it a few seconds.",
-	NoUses = "You're out of those. Get more in the Chip shop.",
 } :: { [string]: string })
 
 return table.freeze(SessionShop)

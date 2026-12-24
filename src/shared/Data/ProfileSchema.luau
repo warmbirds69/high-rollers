@@ -73,7 +73,6 @@ export type Profile = {
 	chips: number, -- Table Chips to spend
 	chipsEarned: number, -- Table Chips earned in all rooms, ever (never spent down)
 	chipPay: ChipPay,
-	emotePlays: { [string]: number }, -- emote plays left, by Config/SessionShop id
 	clubItems: { string }, -- Config/Cosmetics ids bought with Credits
 	economy: Economy,
 	settings: Settings,
@@ -116,7 +115,6 @@ function ProfileSchema.new(now: number): Profile
 		chips = ProfileSchema.START_CHIPS,
 		chipsEarned = 0,
 		chipPay = newChipPay(),
-		emotePlays = {},
 		clubItems = {},
 		economy = ProfileSchema.newEconomy(),
 		settings = ProfileSchema.defaultSettings(),
@@ -228,16 +226,18 @@ local function chipPay(value: any): ChipPay
 	return result
 end
 
-local function emotePlays(value: any): { [string]: number }
-	local result: { [string]: number } = {}
+-- Emotes used to be sold in packs of 5 plays for 40 chips. They're free now, so plays that
+-- were bought and never used come back as chips, once: the save no longer keeps them.
+local CHIPS_PER_PLAY = 8
+
+local function unusedPlays(value: any): number
+	local total = 0
 	if type(value) == "table" then
-		for id, left in value do
-			if type(id) == "string" and #id <= 40 and count(left) > 0 then
-				result[id] = count(left)
-			end
+		for _, left in value do
+			total += count(left)
 		end
 	end
-	return result
+	return total * CHIPS_PER_PLAY
 end
 
 local function keepsakes(value: any): Keepsakes
@@ -294,10 +294,10 @@ function ProfileSchema.migrate(raw: any, now: number): (Profile?, string?)
 		playSeconds = count(data.playSeconds),
 		roomsCreated = count(data.roomsCreated),
 		roomsVisited = count(data.roomsVisited),
-		chips = if data.chips == nil then ProfileSchema.START_CHIPS else count(data.chips),
+		chips = (if data.chips == nil then ProfileSchema.START_CHIPS else count(data.chips))
+			+ unusedPlays(data.emotePlays),
 		chipsEarned = count(data.chipsEarned),
 		chipPay = chipPay(data.chipPay),
-		emotePlays = emotePlays(data.emotePlays),
 		clubItems = ids(data.clubItems),
 		economy = economy(data.economy),
 		settings = settings(data.settings),
@@ -312,8 +312,7 @@ end
 -- tried. None of that may reach the real save, so the fields it can touch are copied when
 -- the profile loads (wallet) and put back into every Studio save (withWallet). Play time,
 -- settings and visits still save.
-local WALLET_FIELDS =
-	{ "chips", "chipsEarned", "chipPay", "emotePlays", "clubItems", "keepsakes", "cosmetics", "economy" }
+local WALLET_FIELDS = { "chips", "chipsEarned", "chipPay", "clubItems", "keepsakes", "cosmetics", "economy" }
 
 local function deepCopy(value: any): any
 	if type(value) ~= "table" then

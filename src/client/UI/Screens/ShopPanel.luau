@@ -1,12 +1,12 @@
 --!nonstrict
 -- The shop, opened from the room's left rail, the chip pill in the room header or the Club
 -- panel. Three shops in one panel, picked at the top:
---   Chip shop     Config/SessionShop, paid with Table Chips: seats, drinks, flair, emotes
+--   Chip shop     Config/SessionShop, paid with Table Chips: seats, drinks, flair
 --   Credits shop  Config/Cosmetics, paid with Credits: speaking borders, frames, titles
---   Robux shop    Config/Passes, game passes: VIP and the Emote Wheel (Roblox's own prompt)
+--   Robux shop    Config/Passes, game passes: VIP (Roblox's own prompt)
 -- Each item shows its tier, price and state:
 --   Buy (asks to confirm: yours for good) · Wear / Worn · Round (drinks: one for everyone at
---   the table) · Buy 5 (emote packs, played from the left rail: ReactionRail)
+--   the table)
 -- Every purchase is a server request (Shop_Buy, Cosmetics_Buy); the server checks it.
 
 local Players = game:GetService("Players")
@@ -302,70 +302,45 @@ local function chipRow(item, order: number, owned: boolean, worn: boolean): Fram
 	local have = balance("HR_Chips")
 	local price = ChipRules.format(item.price)
 
-	if item.kind == "uses" then
-		-- Packs of plays; you fire them from the buttons on the left of the screen.
-		local left =
-			SessionShop.decodeUses(Players.LocalPlayer:GetAttribute(SessionShop.USES_ATTRIBUTE))[item.id]
-		if left and left > 0 then
-			Chip.new({ text = `{left} left`, tone = "purple", layoutOrder = 1 }).Instance.Parent = actions
+	if owned then
+		if isWorn then
+			if worn then
+				actionButton("Worn", "secondary", 2, function()
+					request("Shop_Equip", { category = item.category, itemId = "" })
+				end).Parent =
+					actions
+			else
+				actionButton("Wear", "primary", 2, function()
+					request("Shop_Equip", { category = item.category, itemId = item.id })
+				end).Parent =
+					actions
+			end
 		end
+	elseif takenBy(item) then
+		Chip.new({ text = `Taken by {takenBy(item)}`, tone = "neutral", layoutOrder = 2 }).Instance.Parent =
+			actions
+	elseif item.kind == "keep" then
+		buyButton(item.id, item.price, have, 2, function()
+			request("Shop_Buy", { itemId = item.id })
+		end).Parent =
+			actions
+	else
+		actionButton(`Buy · {price}`, if have >= item.price then "primary" else "secondary", 2, function()
+			request("Shop_Buy", { itemId = item.id })
+		end).Parent =
+			actions
+	end
+	if item.roundPrice then
+		-- One each for everyone at the table.
 		actionButton(
-			`Buy {item.uses or 1} · {price}`,
-			if have >= item.price then "primary" else "secondary",
-			2,
+			`Round · {ChipRules.format(item.roundPrice)}`,
+			if have >= item.roundPrice then "primary" else "secondary",
+			3,
 			function()
-				request("Shop_Buy", { itemId = item.id }, function()
-					Toast.show(`{item.name} added to the buttons on the left`, "success", 3)
-				end)
+				request("Shop_Round", { itemId = item.id }, PanelHost.hide) -- out of the way to watch
 			end
 		).Parent =
 			actions
-	else
-		if owned then
-			if isWorn then
-				if worn then
-					actionButton("Worn", "secondary", 2, function()
-						request("Shop_Equip", { category = item.category, itemId = "" })
-					end).Parent =
-						actions
-				else
-					actionButton("Wear", "primary", 2, function()
-						request("Shop_Equip", { category = item.category, itemId = item.id })
-					end).Parent =
-						actions
-				end
-			end
-		elseif takenBy(item) then
-			Chip.new({ text = `Taken by {takenBy(item)}`, tone = "neutral", layoutOrder = 2 }).Instance.Parent =
-				actions
-		elseif item.kind == "keep" then
-			buyButton(item.id, item.price, have, 2, function()
-				request("Shop_Buy", { itemId = item.id })
-			end).Parent =
-				actions
-		else
-			actionButton(
-				`Buy · {price}`,
-				if have >= item.price then "primary" else "secondary",
-				2,
-				function()
-					request("Shop_Buy", { itemId = item.id })
-				end
-			).Parent =
-				actions
-		end
-		if item.roundPrice then
-			-- One each for everyone at the table.
-			actionButton(
-				`Round · {ChipRules.format(item.roundPrice)}`,
-				if have >= item.roundPrice then "primary" else "secondary",
-				3,
-				function()
-					request("Shop_Round", { itemId = item.id }, PanelHost.hide) -- out of the way to watch
-				end
-			).Parent =
-				actions
-		end
 	end
 
 	local tags = newTags(Style.text("BodyStrong", item.name, { LayoutOrder = 1 }), item.tier)
@@ -576,7 +551,7 @@ render = function()
 		end
 	end
 	if shop == "robux" then
-		p:setTitle("Shop", "Bought once with Robux, yours in every room. Looks and emotes only.")
+		p:setTitle("Shop", "Bought once with Robux, yours in every room. Looks only.")
 		renderRobux(holder)
 	elseif shop == "credits" then
 		p:setTitle(
@@ -642,7 +617,6 @@ local function getPanel(): Panel.Panel
 		Cosmetics.BOUGHT_ATTRIBUTE,
 		SessionShop.DRINK_ATTRIBUTE,
 		SessionShop.SIPS_ATTRIBUTE,
-		SessionShop.USES_ATTRIBUTE,
 	}
 	for _, attribute in Cosmetics.ATTRIBUTE do
 		table.insert(watched, attribute)
