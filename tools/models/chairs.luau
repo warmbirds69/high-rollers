@@ -25,8 +25,8 @@ local BLACK = { rgb(30, 27, 34), LEATHER, 0 }
 local JEWEL = { rgb(140, 92, 255), Enum.Material.Neon, 0 }
 local PEARL = { rgb(250, 244, 232), PLASTIC, 0.15 }
 local GLOW = { rgb(240, 172, 130), Enum.Material.Neon, 0 } -- reads as warm gold in this room
-local GOLD_LEATHER = { rgb(236, 190, 88), PLASTIC, 0.08 }
-local DIAMOND = { rgb(236, 242, 255), PLASTIC, 0.35 }
+local GOLD_LEATHER = { rgb(230, 184, 84), PLASTIC, 0.08 }
+local DIAMOND = { rgb(205, 212, 235), Enum.Material.Neon, 0 }
 
 local function throne(tag)
 	return {
