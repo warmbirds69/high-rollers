@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Motion = require(script.Parent.Parent.Core.Motion)
 local Layers = require(script.Parent.Parent.Core.Layers)
 
@@ -77,8 +78,9 @@ function Toast.show(text: string, kind: Kind?, duration: number?)
 		GroupTransparency = 1,
 		LayoutOrder = order,
 		Children = {
-			Style.corner(Theme.Radius.Pill),
-			Style.stroke(Theme.Color.Line),
+			Style.corner(Theme.Radius.Card),
+			Chunky.outline(),
+			Chunky.rim(spec.color),
 			Style.padding(0, Theme.Space.L),
 			Style.list(
 				Enum.FillDirection.Horizontal,
@@ -87,7 +89,7 @@ function Toast.show(text: string, kind: Kind?, duration: number?)
 				Enum.VerticalAlignment.Center
 			),
 			Style.icon(spec.icon, 18, spec.color, { LayoutOrder = 1 }),
-			Style.text("BodyStrong", text, { LayoutOrder = 2 }),
+			Style.text("BodyStrong", text, { LayoutOrder = 2, FontFace = Theme.Font.Label }),
 		},
 		Parent = container,
 	})

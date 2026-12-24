@@ -48,6 +48,7 @@ local function getPanel(): Panel.Panel
 	end
 	local p = Panel.new({
 		title = "Change seat",
+		art = "seat",
 		subtitle = "Pick a seat",
 		width = WIDTH,
 		maxHeight = 620,

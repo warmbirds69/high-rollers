@@ -17,6 +17,13 @@ local GuiService = game:GetService("GuiService")
 
 local ReactionRail = {}
 
+-- Rail art and caption per emote pack.
+local LOOK: { [string]: { art: string, label: string } } = {
+	reaction_confetti = { art = "star", label = "Confetti" },
+	reaction_applause = { art = "hand", label = "Clap" },
+	reaction_hearts = { art = "smile", label = "Hearts" },
+	reaction_sick = { art = "sick", label = "Sick" },
+}
 local ORDER_FROM = 20 -- after the room's own rail buttons
 
 function ReactionRail.start(rail)
@@ -50,7 +57,8 @@ function ReactionRail.start(rail)
 				local count = left[item.id] or 0
 				local button = buttons[item.id]
 				if count > 0 and not button then
-					button = rail:add(`Use_{item.id}`, item.icon or "star", item.name, ORDER_FROM + i)
+					local look = LOOK[item.id] or { art = "star", label = item.name }
+					button = rail:add(`Use_{item.id}`, look.art, look.label, item.name, ORDER_FROM + i)
 					button.Activated:Connect(function()
 						play(item)
 					end)

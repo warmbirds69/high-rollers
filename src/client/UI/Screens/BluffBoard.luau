@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
 local VoiceController = require(script.Parent.Parent.Parent.Controllers.VoiceController)
@@ -118,28 +119,29 @@ local function newRow(p)
 		Name = "Cards",
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, 2, 1, 2),
-		Size = UDim2.fromOffset(18, 22),
+		Size = UDim2.fromOffset(20, 24),
 		BackgroundColor3 = Color3.fromRGB(250, 247, 240),
 		Text = "5",
-		TextSize = 12,
-		FontFace = Theme.Font.BodyStrong,
+		TextSize = 14,
+		FontFace = Theme.Font.Button,
 		TextColor3 = Color3.fromRGB(22, 20, 26),
 		ZIndex = 5,
-		Children = { Style.corner(4), Style.stroke(Theme.Color.Gold, 1.5, 0) },
+		Children = { Style.corner(5), Chunky.outline(2) },
 		Parent = holder,
 	})
-	local name = Style.text("BodyStrong", "", {
+	local name = Style.text("Button", "", {
 		LayoutOrder = 1,
 		AutomaticSize = Enum.AutomaticSize.None,
 		Size = UDim2.new(1, 0, 0, 16),
 		TextTruncate = Enum.TextTruncate.AtEnd,
-		TextStrokeTransparency = 0.5,
 	})
-	local chips = Style.text(
-		"Meta",
-		"",
-		{ LayoutOrder = 2, TextColor3 = Theme.Color.GoldSoft, TextStrokeTransparency = 0.6 }
-	)
+	Chunky.ink(name)
+	local chips = Style.text("Label", "", {
+		LayoutOrder = 2,
+		TextSize = Theme.TextSize.Meta,
+		TextColor3 = Theme.Color.GoldSoft,
+	})
+	Chunky.ink(chips)
 	local frame = Create("Frame", {
 		BackgroundTransparency = 1,
 		Size = UDim2.fromOffset(ROW_W, SIZE + 8),
@@ -211,7 +213,7 @@ function BluffBoard.render(state)
 			row.name.Text = if state.you == i then "You" else p.name
 			row.name.TextColor3 = if out then Theme.Color.TextMuted else Theme.Color.Text
 			row.chips.Text = if out then "Out" else `{p.lives * (state.chipValue or 1)} chips`
-			row.chips.TextColor3 = if out then Theme.Color.TextMuted else Color3.fromRGB(236, 84, 96)
+			row.chips.TextColor3 = if out then Theme.Color.TextMuted else Theme.Color.GoldSoft
 			row.cards.Text = tostring(p.cards)
 			row.cards.Visible = not out
 			row.ring.Visible = state.turn == i and state.phase == "claim" and not out

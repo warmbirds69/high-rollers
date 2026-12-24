@@ -253,6 +253,7 @@ local function getPanel(): Panel.Panel
 	end
 	local p = Panel.new({
 		title = "Customize",
+		art = "star",
 		subtitle = "Earned by playing. Everyone in the room sees your look.",
 		width = WIDTH,
 		maxHeight = 640,

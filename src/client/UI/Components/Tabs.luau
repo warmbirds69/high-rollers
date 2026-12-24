@@ -1,5 +1,5 @@
 --!nonstrict
--- Segmented tabs with a sliding gold underline (replaces the blue tab in the references).
+-- Segmented tabs with a sliding purple tile behind the selected one (replaces the blue tab in the references).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -8,6 +8,7 @@ local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Motion = require(script.Parent.Parent.Core.Motion)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Interact = require(script.Parent.Parent.Core.Interact)
 
 export type TabSpec = { id: string, label: string }
@@ -29,21 +30,19 @@ function Tabs.new(specs: { TabSpec }, selected: string?, layoutOrder: number?): 
 
 	local indicator: Frame = Create("Frame", {
 		Name = "Indicator",
-		BackgroundColor3 = Theme.Color.Gold,
-		AnchorPoint = Vector2.new(0, 1),
-		Size = UDim2.new(1 / count, -16, 0, 3),
-		Position = UDim2.new(0, 8, 1, 0),
-		ZIndex = 2,
-		Children = { Style.corner(2) },
+		BackgroundColor3 = Theme.Color.PurpleBright,
+		Size = UDim2.new(1 / count, -10, 1, -10),
+		Position = UDim2.fromOffset(5, 5),
+		Children = { Style.corner(Theme.Radius.Control - 2) },
 	})
+	Chunky.dress(indicator, Theme.Color.PurpleSoft)
 
 	local root: Frame = Create("Frame", {
 		Name = "Tabs",
-		BackgroundColor3 = Theme.Color.Card,
-		Size = UDim2.new(1, 0, 0, Theme.Size.ControlHeight),
+		BackgroundColor3 = Theme.Color.Base,
+		Size = UDim2.new(1, 0, 0, Theme.Size.ControlHeight + 6),
 		LayoutOrder = layoutOrder or 0,
-		ClipsDescendants = true,
-		Children = { Style.corner(Theme.Radius.Control), Style.stroke(), indicator },
+		Children = { Style.corner(Theme.Radius.Control), Chunky.outline(), Chunky.rim(), indicator },
 	})
 
 	local labels: { [string]: TextLabel } = {}
@@ -56,6 +55,7 @@ function Tabs.new(specs: { TabSpec }, selected: string?, layoutOrder: number?): 
 			Size = UDim2.fromScale(1, 1),
 			TextXAlignment = Enum.TextXAlignment.Center,
 		})
+		Chunky.ink(label)
 		labels[spec.id] = label
 		local focusRing = Style.stroke(Theme.Color.Gold, Theme.Size.FocusStrokeWidth)
 		focusRing.Enabled = false
@@ -65,6 +65,7 @@ function Tabs.new(specs: { TabSpec }, selected: string?, layoutOrder: number?): 
 			BackgroundTransparency = 1,
 			Size = UDim2.new(1 / count, 0, 1, 0),
 			Position = UDim2.fromScale((i - 1) / count, 0),
+			ZIndex = 2,
 			Children = { Style.corner(Theme.Radius.Control), focusRing, label },
 			Parent = root,
 		})
@@ -87,7 +88,7 @@ function Tabs.new(specs: { TabSpec }, selected: string?, layoutOrder: number?): 
 			label.TextColor3 = if id == current then Theme.Color.Text else Theme.Color.TextMuted
 		end
 		local index = indexOf[current]
-		local goal = { Position = UDim2.new((index - 1) / count, 8, 1, 0) }
+		local goal = { Position = UDim2.new((index - 1) / count, 5, 0, 5) }
 		if animate then
 			Motion.play(indicator, "Indicator", goal)
 		else

@@ -1,77 +1,98 @@
 --!nonstrict
 -- A real-looking playing card drawn in UI (the hand, and the 3D cards' SurfaceGuis).
 -- Called Bluff cards: rank + 10 * suit (suits ♠ ♥ ♦ ♣), 0 = Joker (wild).
--- Black-and-gold deck with a reflective Sheen band (see PlayingCard.face below).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Theme = require(ReplicatedStorage.Shared.Theme)
 local CalledBluff = require(ReplicatedStorage.Shared.Games.CalledBluff)
 local Create = require(script.Parent.Parent.Core.Create)
+local Icons = require(script.Parent.Parent.Core.Icons)
 
 local PlayingCard = {}
 
 local SUITS = { "♠", "♥", "♦", "♣" }
-local SERIF = Font.fromName("Merriweather", Enum.FontWeight.Bold)
+local SUIT_ART = { "spade", "heart", "diamond", "club" }
+local COURT = { [1] = "jack", [2] = "queen", [3] = "king" }
+local LETTER_FONT = Theme.Font.Title
+
+-- The look: a black card with a gold rim and thick dark outline, a big gold letter in two
+-- corners with its suit under it (spades and clubs gold, hearts and diamonds purple). Aces
+-- carry one big pip; Jacks, Queens, Kings and Jokers a portrait. Backs are purple with a
+-- gold crown. Every card has a Sheen layer: a soft light band whose offset the caller
+-- moves (PlayingCard.setSheen) so the card looks reflective.
+-- Strokes are sized relative to the card, so the 3D cards on the table match the hand.
+local CARD_BLACK = Color3.fromRGB(30, 28, 36)
+local GOLD_TEXT = ColorSequence.new(Theme.Color.GoldSoft, Theme.Color.Gold)
 
 local function label(props)
 	return Create("TextLabel", {
 		BackgroundTransparency = 1,
 		TextScaled = true,
-		FontFace = SERIF,
-		Children = props.Children,
-		Name = props.Name,
+		FontFace = LETTER_FONT,
 		Text = props.Text,
-		TextColor3 = props.TextColor3,
+		TextColor3 = props.TextColor3 or Color3.new(1, 1, 1),
 		AnchorPoint = props.AnchorPoint,
 		Position = props.Position,
 		Size = props.Size,
-		Rotation = props.Rotation or 0,
-		ZIndex = props.ZIndex or 2,
+		ZIndex = props.ZIndex or 3,
 	})
 end
 
--- The look (ayds 2026-12-24, black-and-gold deck): matte black card, gold serif index
--- top-left and bottom-right, gold pips. Aces carry one big pip; Jacks, Queens and Kings
--- a gold-framed court panel with a crown piece; Jokers a gold star. Backs are black
--- with a dark geometric pattern. Every card has a Sheen layer: a soft light band whose
--- offset the caller moves (PlayingCard.setSheen) so the card looks reflective.
-local CARD_BLACK = Color3.fromRGB(18, 18, 21)
-local GOLD_TEXT = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 226, 140)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(226, 172, 58)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(176, 122, 30)),
-})
-local COURT = { [1] = "♞", [2] = "♛", [3] = "♚" } -- Jack, Queen, King
-
 local function gold(props)
 	local l = label(props)
-	l.TextColor3 = Color3.new(1, 1, 1)
 	Create("UIGradient", { Color = GOLD_TEXT, Rotation = 90, Parent = l })
 	return l
 end
 
-local function base(holder: GuiObject)
-	holder.BackgroundColor3 = CARD_BLACK
+local function scaledStroke(
+	name: string,
+	color: Color3,
+	thickness: number,
+	position: Enum.BorderStrokePosition
+)
+	return Create("UIStroke", {
+		Name = name,
+		Color = color,
+		StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize,
+		Thickness = thickness,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		BorderStrokePosition = position,
+	})
+end
+
+local function base(holder: GuiObject, fill: Color3?)
+	holder.BackgroundColor3 = fill or CARD_BLACK
 	holder.BackgroundTransparency = 0
 	holder.ClipsDescendants = true
-	if not holder:FindFirstChildOfClass("UICorner") then
-		Create("UICorner", { CornerRadius = UDim.new(0.07, 0), Parent = holder })
+	if holder:FindFirstChild("Edge") then
+		return
 	end
-	if not holder:FindFirstChildOfClass("UIStroke") then
-		Create("UIStroke", {
-			Color = Color3.fromRGB(70, 60, 40),
-			Thickness = 1,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			Parent = holder,
-		})
-	end
-	-- A faint top-to-bottom grade so the black isn't flat.
+	Create("UICorner", { CornerRadius = UDim.new(0.09, 0), Parent = holder })
+	scaledStroke("Edge", Theme.Color.Outline, 0.035, Enum.BorderStrokePosition.Outer).Parent = holder
+	scaledStroke("Rim", Theme.Color.Gold, 0.028, Enum.BorderStrokePosition.Inner).Parent = holder
+	-- A top-to-bottom grade so the fill isn't flat.
 	Create("UIGradient", {
 		Name = "Grade",
-		Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 190, 196)),
+		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.62, 0.62, 0.66)),
 		Rotation = 90,
 		Parent = holder,
 	})
+end
+
+-- The suit symbol: art once it's uploaded, otherwise a text symbol.
+local function pip(suitIndex: number, props)
+	if Icons.hasArt() then
+		local image = Create("ImageLabel", { BackgroundTransparency = 1, ZIndex = 3 })
+		Icons.applyArt(image, SUIT_ART[suitIndex + 1])
+		for key, value in props do
+			image[key] = value
+		end
+		return image
+	end
+	props.Text = SUITS[suitIndex + 1]
+	props.TextColor3 = if suitIndex == 1 or suitIndex == 2 then Theme.Color.PurpleSoft else Theme.Color.Gold
+	return label(props)
 end
 
 -- The reflective band. PlayingCard.setSheen(holder, x) moves it (-1 .. 1).
@@ -83,7 +104,7 @@ function PlayingCard.sheen(holder: GuiObject)
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 9,
 		Children = {
-			Create("UICorner", { CornerRadius = UDim.new(0.07, 0) }),
+			Create("UICorner", { CornerRadius = UDim.new(0.09, 0) }),
 			Create("UIGradient", {
 				Name = "Band",
 				Rotation = 25,
@@ -112,23 +133,42 @@ function PlayingCard.setSheen(holder: Instance, x: number)
 	end
 end
 
+-- A portrait standing on the card's bottom rim; without art, a big letter.
+local function portrait(holder: GuiObject, name: string, fallback: string)
+	if Icons.hasArt() then
+		local image = Create("ImageLabel", {
+			Name = "Portrait",
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.54, 0.55),
+			Size = UDim2.fromScale(0.72, 0.68),
+			ZIndex = 2,
+			Parent = holder,
+		})
+		Icons.applyArt(image, name)
+	else
+		gold({
+			Text = fallback,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.52),
+			Size = UDim2.fromScale(0.6, 0.42),
+			ZIndex = 2,
+		}).Parent =
+			holder
+	end
+end
+
 -- Fills `holder` (any size, card aspect 5:7 looks best) with the card's face.
 function PlayingCard.face(holder: GuiObject, card: number)
 	local rank = CalledBluff.rankOf(card)
-	base(holder)
 	if rank == CalledBluff.WILD then
-		gold({
-			Text = "★",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.44),
-			Size = UDim2.fromScale(0.66, 0.44),
-		}).Parent =
-			holder
+		base(holder)
+		portrait(holder, "joker", "★")
 		gold({
 			Text = "JOKER",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.8),
-			Size = UDim2.fromScale(0.74, 0.14),
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.5, 0.06),
+			Size = UDim2.fromScale(0.78, 0.15),
 		}).Parent =
 			holder
 		PlayingCard.sheen(holder)
@@ -138,76 +178,38 @@ function PlayingCard.face(holder: GuiObject, card: number)
 	PlayingCard.sheen(holder)
 end
 
--- A black-and-gold face: `letter` (A, K, Q, J...) and suit 0-3 (♠ ♥ ♦ ♣). `court` is the
--- crown piece for J/Q/K (nil = a big pip, like an Ace).
+-- `letter` (A, K, Q, J...) and suit 0-3 (♠ ♥ ♦ ♣). `court` is the portrait for J/Q/K
+-- (nil = a big pip, like an Ace).
 function PlayingCard.drawFace(holder: GuiObject, letter: string, suitIndex: number, court: string?)
 	base(holder)
-	local suit = SUITS[suitIndex + 1]
 	local function index(corner: boolean)
-		local frame = Create("Frame", {
+		Create("Frame", {
+			Name = "Index",
 			BackgroundTransparency = 1,
 			AnchorPoint = if corner then Vector2.new(1, 1) else Vector2.zero,
-			Position = if corner then UDim2.fromScale(0.96, 0.97) else UDim2.fromScale(0.04, 0.03),
-			Size = UDim2.fromScale(0.24, 0.3),
+			Position = if corner then UDim2.fromScale(0.94, 0.96) else UDim2.fromScale(0.06, 0.04),
+			Size = UDim2.fromScale(0.28, 0.36),
 			Rotation = if corner then 180 else 0,
 			ZIndex = 3,
-			Parent = holder,
-		})
-		gold({ Text = letter, Size = UDim2.fromScale(1, 0.58), ZIndex = 3 }).Parent = frame
-		gold({
-			Text = suit,
-			Position = UDim2.fromScale(0.1, 0.56),
-			Size = UDim2.fromScale(0.8, 0.4),
-			ZIndex = 3,
-		}).Parent =
-			frame
-	end
-	index(false)
-	index(true)
-	if court then
-		-- The court panel: a gold frame with the crown piece and two pips.
-		local panel = Create("Frame", {
-			BackgroundColor3 = Color3.fromRGB(28, 26, 22),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(0.56, 0.66),
-			ZIndex = 2,
 			Children = {
-				Create("UIStroke", { Color = Color3.fromRGB(214, 164, 56), Thickness = 1.5 }),
+				gold({ Text = letter, Size = UDim2.fromScale(1, 0.62) }),
+				pip(suitIndex, {
+					Position = UDim2.fromScale(0.18, 0.62),
+					Size = UDim2.fromScale(0.64, 0.36),
+				}),
 			},
 			Parent = holder,
 		})
-		gold({
-			Text = court,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(0.86, 0.56),
-			ZIndex = 3,
-		}).Parent =
-			panel
-		gold({
-			Text = suit,
-			Position = UDim2.fromScale(0.06, 0.03),
-			Size = UDim2.fromScale(0.3, 0.2),
-			ZIndex = 3,
-		}).Parent =
-			panel
-		gold({
-			Text = suit,
-			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.fromScale(0.94, 0.97),
-			Size = UDim2.fromScale(0.3, 0.2),
-			Rotation = 180,
-			ZIndex = 3,
-		}).Parent =
-			panel
+	end
+	index(false)
+	if court then
+		portrait(holder, court, letter)
 	else
-		gold({
-			Text = suit,
+		index(true)
+		pip(suitIndex, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(0.42, 0.3),
-			ZIndex = 3,
+			Size = UDim2.fromScale(0.52, 0.38),
 		}).Parent =
 			holder
 	end
@@ -217,41 +219,54 @@ end
 function PlayingCard.standard(holder: GuiObject, card: number)
 	local rank = card % 20
 	local letters = { [11] = "J", [12] = "Q", [13] = "K", [14] = "A" }
-	local courts = { [11] = "♞", [12] = "♛", [13] = "♚" }
+	local courts = { [11] = "jack", [12] = "queen", [13] = "king" }
 	PlayingCard.drawFace(holder, letters[rank] or tostring(rank), card // 20, courts[rank])
 	PlayingCard.sheen(holder)
 end
 
 function PlayingCard.back(holder: GuiObject)
-	base(holder)
-	-- A dark geometric pattern, as one block of glyphs (cheap on 3D cards too).
-	local rows = {}
-	for r = 1, 9 do
-		rows[r] = if r % 2 == 0 then "⬡⬢⬡⬢⬡⬢" else "⬢⬡⬢⬡⬢⬡"
-	end
-	label({
-		Text = table.concat(rows, "\n"),
-		TextColor3 = Color3.fromRGB(52, 52, 58),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(1.08, 1.06),
-		Rotation = 0,
-		ZIndex = 2,
-	}).Parent =
-		holder
-	-- A thin dark-gold frame.
+	base(holder, Theme.Color.Purple)
+	-- An inner gold frame and a turned square behind the crown.
 	Create("Frame", {
+		Name = "Frame",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.88, 0.91),
-		ZIndex = 3,
+		Size = UDim2.fromScale(0.78, 0.84),
+		ZIndex = 2,
 		Children = {
-			Create("UICorner", { CornerRadius = UDim.new(0.05, 0) }),
-			Create("UIStroke", { Color = Color3.fromRGB(150, 112, 40), Thickness = 1, Transparency = 0.35 }),
+			Create("UICorner", { CornerRadius = UDim.new(0.07, 0) }),
+			scaledStroke("Trim", Theme.Color.Gold, 0.02, Enum.BorderStrokePosition.Inner),
 		},
 		Parent = holder,
 	})
+	Create("Frame", {
+		Name = "Diamond",
+		BackgroundColor3 = Theme.Color.PurpleDeep,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.46, 0.46),
+		SizeConstraint = Enum.SizeConstraint.RelativeXX,
+		Rotation = 45,
+		ZIndex = 2,
+		Children = {
+			Create("UICorner", { CornerRadius = UDim.new(0.12, 0) }),
+			scaledStroke("Trim", Theme.Color.Gold, 0.05, Enum.BorderStrokePosition.Inner),
+		},
+		Parent = holder,
+	})
+	if Icons.hasArt() then
+		local crown = Create("ImageLabel", {
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.42, 0.42),
+			SizeConstraint = Enum.SizeConstraint.RelativeXX,
+			ZIndex = 3,
+			Parent = holder,
+		})
+		Icons.applyArt(crown, "crown")
+	end
 	PlayingCard.sheen(holder)
 end
 

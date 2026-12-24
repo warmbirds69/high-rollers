@@ -8,6 +8,7 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Interact = require(script.Parent.Parent.Core.Interact)
 
 export type Props = {
@@ -72,6 +73,8 @@ function ListRow.new(props: Props): ListRow
 		LayoutOrder = props.layoutOrder or 0,
 		Children = {
 			Style.corner(Theme.Radius.Card),
+			Chunky.outline(2),
+			Chunky.rim(),
 			focusRing,
 			Create("Frame", {
 				Name = "IconTile",

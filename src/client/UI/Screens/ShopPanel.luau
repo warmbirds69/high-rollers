@@ -14,6 +14,7 @@ local ChipRules = require(ReplicatedStorage.Shared.Room.ChipRules)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Panel = require(script.Parent.Parent.Components.Panel)
 local Tabs = require(script.Parent.Parent.Components.Tabs)
 local Button = require(script.Parent.Parent.Components.Button)
@@ -266,7 +267,8 @@ local function row(item, order: number, owned, kept, worn): Frame
 		LayoutOrder = order,
 		Children = {
 			Style.corner(Theme.Radius.Card),
-			Style.stroke(if worn then Theme.Color.Gold else Theme.Color.Line),
+			Chunky.outline(2),
+			Chunky.rim(if worn then Theme.Color.Gold else nil),
 			Create("Frame", {
 				BackgroundTransparency = 1,
 				Position = UDim2.fromOffset(14, 0),
@@ -350,7 +352,7 @@ local function getPanel(): Panel.Panel
 	if panel then
 		return panel
 	end
-	local p = Panel.new({ title = "Chip shop", subtitle = "", width = WIDTH, maxHeight = 660 })
+	local p = Panel.new({ title = "Chip shop", subtitle = "", art = "shop", width = WIDTH, maxHeight = 660 })
 	local specs = {}
 	for _, tab in SessionShop.TABS do
 		table.insert(specs, { id = tab.id, label = tab.label })

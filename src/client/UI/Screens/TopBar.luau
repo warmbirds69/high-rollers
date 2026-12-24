@@ -13,6 +13,7 @@ local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Layers = require(script.Parent.Parent.Core.Layers)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Motion = require(script.Parent.Parent.Core.Motion)
 local Interact = require(script.Parent.Parent.Core.Interact)
 local IconButton = require(script.Parent.Parent.Components.IconButton)
@@ -39,13 +40,14 @@ local PILL_HEIGHT = 44
 local function pill(name: string, children: { Instance }, props: { [string]: any }?): Frame
 	local frame = Create("Frame", {
 		Name = name,
-		BackgroundColor3 = Theme.Color.Panel,
-		BackgroundTransparency = Theme.Transparency.Panel,
+		BackgroundColor3 = Theme.Color.ButtonDark,
 		Size = UDim2.fromOffset(0, PILL_HEIGHT),
 		AutomaticSize = Enum.AutomaticSize.X,
 		Children = {
-			Style.corner(Theme.Radius.Pill),
-			Style.stroke(Theme.Color.Line),
+			Style.corner(Theme.Radius.Card),
+			Chunky.outline(),
+			Chunky.rim(Theme.Color.Gold),
+			Chunky.bevel(),
 			Style.padding(0, 2),
 			Style.list(
 				Enum.FillDirection.Horizontal,
@@ -64,27 +66,24 @@ local function pill(name: string, children: { Instance }, props: { [string]: any
 	return frame
 end
 
-local function roundIcon(icon: string, name: string, tooltip: string)
-	local button = IconButton.new({ icon = icon, accessibleName = name, variant = "ghost" })
+local function tileIcon(icon: string, art: string, name: string, tooltip: string)
+	local button = IconButton.new({ icon = icon, art = art, accessibleName = name, variant = "ghost" })
 	button.Instance.Size = UDim2.fromOffset(PILL_HEIGHT - 4, PILL_HEIGHT - 4)
 	local glyph = button.Instance:FindFirstChildOfClass("ImageLabel")
 	if glyph then
-		glyph.Size = UDim2.fromOffset(22, 22) -- same visual weight as Roblox's top bar icons
-	end
-	local corner = button.Instance:FindFirstChildOfClass("UICorner")
-	if corner then
-		corner.CornerRadius = UDim.new(1, 0)
+		glyph.Size = UDim2.fromOffset(32, 32)
 	end
 	Tooltip.attach(button.Instance, tooltip)
 	return button
 end
 
 -- A text pill button: [icon  Label], highlighted while its screen is open.
-local function textButton(icon: string, label: string)
+local function textButton(art: string, label: string)
 	local activated = Signal.new() :: Signal.Signal<>
 	local scale = Create("UIScale", {})
-	local glyph = Style.icon(icon, 20, Theme.Color.Text, { LayoutOrder = 1 })
-	local text = Style.text("BodyStrong", label, { LayoutOrder = 2 })
+	local glyph = Style.art(art, 30, { LayoutOrder = 1 })
+	local text = Style.text("Button", label, { LayoutOrder = 2 })
+	Chunky.ink(text)
 	local button: TextButton = Create("TextButton", {
 		Name = label,
 		Text = "",
@@ -94,11 +93,11 @@ local function textButton(icon: string, label: string)
 		Size = UDim2.fromOffset(0, PILL_HEIGHT - 4),
 		AutomaticSize = Enum.AutomaticSize.X,
 		Children = {
-			Style.corner(Theme.Radius.Pill),
-			Style.padding(0, 14, 0, 12),
+			Style.corner(Theme.Radius.Control),
+			Style.padding(0, 12, 0, 8),
 			Style.list(
 				Enum.FillDirection.Horizontal,
-				8,
+				6,
 				Enum.HorizontalAlignment.Left,
 				Enum.VerticalAlignment.Center
 			),
@@ -132,12 +131,13 @@ local function textButton(icon: string, label: string)
 end
 
 function TopBar.new(): TopBar
-	local servers, serversActivated, setServersOpen = textButton("server", "Servers")
+	local servers, serversActivated, setServersOpen = textButton("servers", "Servers")
 	Tooltip.attach(servers, "Browse games and rooms")
 
-	local chat = roundIcon("message-circle", "Chat", "Show or hide chat")
+	local chat = tileIcon("message-circle", "chat", "Chat", "Show or hide chat")
 
-	local countLabel = Style.text("BodyStrong", "0", { Name = "Count", LayoutOrder = 2 })
+	local countLabel = Style.text("Button", "0", { Name = "Count", LayoutOrder = 2 })
+	Chunky.ink(countLabel)
 	local players: TextButton = Create("TextButton", {
 		Name = "Players",
 		Text = "",
@@ -153,11 +153,11 @@ function TopBar.new(): TopBar
 				Enum.HorizontalAlignment.Left,
 				Enum.VerticalAlignment.Center
 			),
-			Style.spacer(10, 1, 0),
-			Style.icon("users", 20, Theme.Color.Text, { LayoutOrder = 1 }),
+			Style.spacer(2, 1, 0),
+			Style.art("players", 30, { LayoutOrder = 1 }),
 			countLabel,
-			Style.spacer(12, 1, 3),
-			Style.corner(Theme.Radius.Pill),
+			Style.spacer(6, 1, 3),
+			Style.corner(Theme.Radius.Control),
 		},
 	})
 	Tooltip.attach(players, "Players and seats")
@@ -175,12 +175,14 @@ function TopBar.new(): TopBar
 	end)
 	updateCount()
 
-	local settings = roundIcon("settings", "Settings", "Settings")
+	local settings = tileIcon("settings", "settings", "Settings", "Settings")
 
 	-- Club pill: [Lv n]  [◆ Credits]  (gold dot while today's Daily Vault is unopened).
 	local me = Players.LocalPlayer
-	local levelText = Style.text("Meta", "Lv 1", { LayoutOrder = 1, TextColor3 = Theme.Color.PurpleSoft })
-	local creditText = Style.text("BodyStrong", "0", { LayoutOrder = 3, TextColor3 = Theme.Color.GoldSoft })
+	local levelText = Style.text("Button", "Lv 1", { LayoutOrder = 2, TextColor3 = Theme.Color.PurpleSoft })
+	local creditText = Style.text("Button", "0", { LayoutOrder = 4, TextColor3 = Theme.Color.GoldSoft })
+	Chunky.ink(levelText)
+	Chunky.ink(creditText)
 	local readyDot: Frame = Create("Frame", {
 		Name = "VaultReady",
 		BackgroundColor3 = Theme.Color.Gold,
@@ -200,23 +202,17 @@ function TopBar.new(): TopBar
 		Size = UDim2.fromOffset(0, PILL_HEIGHT - 4),
 		AutomaticSize = Enum.AutomaticSize.X,
 		Children = {
-			Style.corner(Theme.Radius.Pill),
-			Style.padding(0, 14, 0, 12),
+			Style.corner(Theme.Radius.Control),
+			Style.padding(0, 12, 0, 6),
 			Style.list(
 				Enum.FillDirection.Horizontal,
-				8,
+				6,
 				Enum.HorizontalAlignment.Left,
 				Enum.VerticalAlignment.Center
 			),
+			Style.art("crown", 30, { LayoutOrder = 1 }),
 			levelText,
-			Create("Frame", {
-				Name = "Coin",
-				BackgroundColor3 = Theme.Color.Gold,
-				Size = UDim2.fromOffset(12, 12),
-				Rotation = 45,
-				LayoutOrder = 2,
-				Children = { Style.corner(3), Style.stroke(Theme.Color.GoldSoft, 1, 0) },
-			}),
+			Style.art("credits", 28, { LayoutOrder = 3 }),
 			creditText,
 			readyDot,
 		},

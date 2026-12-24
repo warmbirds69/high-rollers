@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
 
 local Tooltip = {}
@@ -44,7 +45,8 @@ function Tooltip.attach(target: GuiObject, text: string): Handle
 			ZIndex = 10,
 			Children = {
 				Style.corner(8),
-				Style.stroke(Theme.Color.Line),
+				Chunky.outline(2),
+				Chunky.rim(Theme.Color.Gold, 0.3, 1),
 				Style.padding(0, 10),
 				Style.text("Meta", current, {
 					TextColor3 = Theme.Color.Text,

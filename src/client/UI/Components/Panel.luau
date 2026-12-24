@@ -1,6 +1,6 @@
 --!nonstrict
 -- Centred panel shell used by every screen (browser, create room, settings, host actions).
--- Header: optional back arrow, title, one-line subtitle, close button.
+-- Header: a purple title bar with an optional art icon, back arrow, title, one-line subtitle, close button.
 -- Body: a scrolling column; add content to `Body`.
 -- Height fits the content, up to maxHeight and 82% of the screen; beyond that the body scrolls.
 -- open()/close() fade and rise using CanvasGroup transparency (instant with Reduce Motion).
@@ -12,12 +12,14 @@ local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Motion = require(script.Parent.Parent.Core.Motion)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Viewport = require(script.Parent.Parent.Core.Viewport)
 local IconButton = require(script.Parent.IconButton)
 
 export type Props = {
 	title: string,
 	subtitle: string?,
+	art: string?, -- full-colour icon beside the title
 	width: number?,
 	maxHeight: number?,
 	showBack: boolean?,
@@ -35,7 +37,7 @@ export type Panel = {
 	setTitle: (self: Panel, title: string, subtitle: string?) -> (),
 }
 
-local HEADER_HEIGHT = 72
+local HEADER_HEIGHT = 76
 
 local Panel = {}
 
@@ -46,19 +48,35 @@ function Panel.new(props: Props): Panel
 	local closeRequested = Signal.new() :: Signal.Signal<>
 	local opened = false
 
-	local titleLabel = Style.text("Heading", props.title, { Name = "Title", LayoutOrder = 1 })
+	local titleLabel = Style.text("Title", props.title, { Name = "Title", LayoutOrder = 1, TextSize = 24 })
+	Chunky.ink(titleLabel, 2.5)
 	local subtitleLabel = Style.text("Meta", props.subtitle or "", {
 		Name = "Subtitle",
 		LayoutOrder = 2,
+		TextColor3 = Theme.Color.Text,
 		Visible = props.subtitle ~= nil,
 	})
 
 	local header: Frame = Create("Frame", {
 		Name = "Header",
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, HEADER_HEIGHT),
+		BackgroundColor3 = Theme.Color.Purple,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, HEADER_HEIGHT - Theme.Space.S),
 		Children = {
-			Style.padding(Theme.Space.L, Theme.Space.L, Theme.Space.S, Theme.Space.L),
+			Create("UIGradient", {
+				Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.42, 0.36, 0.5)),
+				Rotation = 90,
+			}),
+			Style.padding(0, Theme.Space.L, 0, Theme.Space.L),
+			-- Gold trim along the bottom of the title bar.
+			Create("Frame", {
+				Name = "Trim",
+				BackgroundColor3 = Theme.Color.Gold,
+				BorderSizePixel = 0,
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.new(0, -Theme.Space.L, 1, 0),
+				Size = UDim2.new(1, Theme.Space.L * 2, 0, 3),
+			}),
 		},
 	})
 
@@ -72,6 +90,15 @@ function Panel.new(props: Props): Panel
 			back:Fire()
 		end)
 		textLeft = 52
+	end
+	if props.art then
+		Style.art(props.art, 46, {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, textLeft, 0.5, -1),
+			Rotation = -6,
+			Parent = header,
+		})
+		textLeft += 56
 	end
 
 	Create("Frame", {
@@ -93,9 +120,15 @@ function Panel.new(props: Props): Panel
 	})
 
 	if props.showClose ~= false then
-		local closeButton = IconButton.new({ icon = "x", accessibleName = "Close", variant = "ghost" })
+		local closeButton = IconButton.new({
+			icon = "x",
+			art = "close",
+			accessibleName = "Close",
+			variant = "danger",
+			size = 36,
+		})
 		closeButton.Instance.AnchorPoint = Vector2.new(1, 0)
-		closeButton.Instance.Position = UDim2.new(1, 0, 0.5, -20)
+		closeButton.Instance.Position = UDim2.new(1, 0, 0.5, -19)
 		closeButton.Instance.Parent = header
 		closeButton.Activated:Connect(function()
 			closeRequested:Fire()
@@ -133,7 +166,14 @@ function Panel.new(props: Props): Panel
 		Visible = false,
 		Children = {
 			Style.corner(Theme.Radius.Panel),
-			Style.stroke(Theme.Color.Line),
+			Style.stroke(Theme.Color.Gold, 2),
+			Create("UIStroke", {
+				Name = "Outline",
+				Color = Theme.Color.Outline,
+				Thickness = Theme.Size.OutlineWidth,
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				BorderOffset = UDim.new(0, 2),
+			}),
 			header,
 			body,
 		},
@@ -218,10 +258,10 @@ end
 
 -- Small bold section label inside a panel body ("Display", "Voice"...).
 function Panel.section(text: string, layoutOrder: number): TextLabel
-	return Style.text("BodyStrong", text, {
+	return Style.text("Button", text, {
 		Name = `Section_{text}`,
 		LayoutOrder = layoutOrder,
-		TextColor3 = Theme.Color.Text,
+		TextColor3 = Theme.Color.GoldSoft,
 	})
 end
 
@@ -234,6 +274,7 @@ function Panel.field(label: string, hint: string?, control: GuiObject, layoutOrd
 		LayoutOrder = layoutOrder,
 		Children = {
 			Style.corner(Theme.Radius.Card),
+			Chunky.rim(),
 			Style.padding(0, Theme.Space.L),
 			Create("Frame", {
 				Name = "Text",

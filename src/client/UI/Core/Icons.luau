@@ -47,6 +47,61 @@ local RECTS: { [string]: Vector2 } = {
 
 export type IconName = string
 
+-- Full-colour art in Assets.HudIcons. `glyph` is the white icon shown until that image
+-- is uploaded; card art has none, PlayingCard draws its own fallback.
+type Art = { offset: Vector2, size: Vector2, glyph: string? }
+local ART: { [string]: Art } = {
+	["servers"] = { offset = Vector2.new(0, 0), size = Vector2.new(128, 128), glyph = "server" },
+	["chat"] = { offset = Vector2.new(128, 0), size = Vector2.new(128, 128), glyph = "message-circle" },
+	["players"] = { offset = Vector2.new(256, 0), size = Vector2.new(128, 128), glyph = "users" },
+	["settings"] = { offset = Vector2.new(384, 0), size = Vector2.new(128, 128), glyph = "settings" },
+	["shop"] = { offset = Vector2.new(512, 0), size = Vector2.new(128, 128), glyph = "star" },
+	["create"] = { offset = Vector2.new(640, 0), size = Vector2.new(128, 128), glyph = "plus" },
+	["key"] = { offset = Vector2.new(768, 0), size = Vector2.new(128, 128), glyph = "lock" },
+	["cards"] = { offset = Vector2.new(896, 0), size = Vector2.new(128, 128), glyph = "star" },
+	["crown"] = { offset = Vector2.new(0, 128), size = Vector2.new(128, 128), glyph = "crown" },
+	["chip"] = { offset = Vector2.new(128, 128), size = Vector2.new(128, 128), glyph = "star" },
+	["credits"] = { offset = Vector2.new(256, 128), size = Vector2.new(128, 128), glyph = "star" },
+	["leave"] = { offset = Vector2.new(384, 128), size = Vector2.new(128, 128), glyph = "door-open" },
+	["seat"] = { offset = Vector2.new(512, 128), size = Vector2.new(128, 128), glyph = "armchair" },
+	["smile"] = { offset = Vector2.new(640, 128), size = Vector2.new(128, 128), glyph = "smile" },
+	["hand"] = { offset = Vector2.new(768, 128), size = Vector2.new(128, 128), glyph = "hand" },
+	["star"] = { offset = Vector2.new(896, 128), size = Vector2.new(128, 128), glyph = "star" },
+	["sick"] = { offset = Vector2.new(0, 256), size = Vector2.new(128, 128), glyph = "triangle-alert" },
+	["vault"] = { offset = Vector2.new(128, 256), size = Vector2.new(128, 128), glyph = "sparkles" },
+	["close"] = { offset = Vector2.new(256, 256), size = Vector2.new(128, 128), glyph = "x" },
+	["grid"] = { offset = Vector2.new(384, 256), size = Vector2.new(128, 128), glyph = "layout-grid" },
+	["spade"] = { offset = Vector2.new(0, 384), size = Vector2.new(128, 128) },
+	["heart"] = { offset = Vector2.new(128, 384), size = Vector2.new(128, 128) },
+	["diamond"] = { offset = Vector2.new(256, 384), size = Vector2.new(128, 128) },
+	["club"] = { offset = Vector2.new(384, 384), size = Vector2.new(128, 128) },
+	["jack"] = { offset = Vector2.new(0, 512), size = Vector2.new(256, 332) },
+	["queen"] = { offset = Vector2.new(256, 512), size = Vector2.new(256, 332) },
+	["king"] = { offset = Vector2.new(512, 512), size = Vector2.new(256, 332) },
+	["joker"] = { offset = Vector2.new(768, 512), size = Vector2.new(256, 332) },
+}
+
+function Icons.hasArt(): boolean
+	return Assets.HudIcons ~= 0
+end
+
+-- Applies full-colour art, or its white glyph while the art isn't uploaded.
+function Icons.applyArt(image: ImageLabel | ImageButton, name: string)
+	local art = ART[name]
+	assert(art, `unknown art {name}`)
+	if Assets.HudIcons == 0 then
+		assert(art.glyph, `art {name} needs Assets.HudIcons`)
+		Icons.apply(image, art.glyph)
+		return
+	end
+	local target = image :: any
+	target.Image = `rbxassetid://{Assets.HudIcons}`
+	target.ImageRectOffset = art.offset
+	target.ImageRectSize = art.size
+	target.ImageColor3 = Color3.new(1, 1, 1)
+	target.ScaleType = Enum.ScaleType.Fit
+end
+
 function Icons.isAtlasUploaded(): boolean
 	return Assets.IconAtlas ~= 0
 end

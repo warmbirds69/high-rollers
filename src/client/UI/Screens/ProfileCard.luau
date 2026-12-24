@@ -20,6 +20,7 @@ local ProfileSchema = require(ReplicatedStorage.Shared.Data.ProfileSchema)
 local EconomyRules = require(ReplicatedStorage.Shared.Economy.EconomyRules)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
 local Button = require(script.Parent.Parent.Components.Button)
@@ -161,7 +162,13 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 	catcher.Activated:Connect(ProfileCard.close)
 
 	---------------------------------------------------------------- header
-	local closeButton = IconButton.new({ icon = "x", accessibleName = "Close", variant = "ghost", size = 28 })
+	local closeButton = IconButton.new({
+		icon = "x",
+		art = "close",
+		accessibleName = "Close",
+		variant = "danger",
+		size = 28,
+	})
 	closeButton.Instance.AnchorPoint = Vector2.new(1, 0)
 	closeButton.Instance.Position = UDim2.new(1, 0, 0, 0)
 	closeButton.Activated:Connect(ProfileCard.close)
@@ -664,7 +671,8 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		Active = true,
 		Children = {
 			Style.corner(Theme.Radius.Panel),
-			Style.stroke(Theme.Color.Line),
+			Chunky.outline(),
+			Chunky.rim(Theme.Color.Gold),
 			Style.padding(16, 16, 16, 16),
 			Style.list(Enum.FillDirection.Vertical, 12, Enum.HorizontalAlignment.Left),
 			header,

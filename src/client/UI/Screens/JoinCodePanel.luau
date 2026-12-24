@@ -16,6 +16,7 @@ local JoinCodePanel = {}
 function JoinCodePanel.new(): Panel.Panel
 	local panel = Panel.new({
 		title = "Join with a code",
+		art = "key",
 		subtitle = "Ask the host for the room code shown at the top of their screen.",
 		width = 420,
 		maxHeight = 360,
