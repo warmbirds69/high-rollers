@@ -6,9 +6,12 @@
 -- owner through Player attributes:
 --   HR_Credits, HR_XP, HR_Prestige        (everyone can see level and rank)
 --   HR_VaultStreak, HR_VaultDay           (the vault panel)
--- Credits only come from the fixed rewards here; nothing here spends them yet.
+-- Credits only come from the fixed rewards here and are only spent in the Credits shop
+-- (CosmeticsService). Studio tests start with EconomyRules.STUDIO_CREDITS, never saved
+-- (ProfileService puts the real wallet back into every Studio save).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local EconomyRules = require(ReplicatedStorage.Shared.Economy.EconomyRules)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
@@ -44,6 +47,26 @@ end
 
 local function credit(profile: ProfileSchema.Profile, amount: number)
 	profile.economy.credits += math.max(0, math.floor(amount))
+end
+
+-- Takes Credits for a purchase. false (and nothing taken) if the balance is short.
+function EconomyService.spendCredits(player: Player, amount: number): boolean
+	local profile = ProfileService.get(player)
+	if not profile or amount < 0 or profile.economy.credits < amount then
+		return false
+	end
+	profile.economy.credits -= amount
+	publish(player, profile)
+	return true
+end
+
+-- Gives Credits back when what they paid for didn't go through.
+function EconomyService.refundCredits(player: Player, amount: number)
+	local profile = ProfileService.get(player)
+	if profile then
+		credit(profile, amount)
+		publish(player, profile)
+	end
 end
 
 -- Adds XP; announces level-ups, new ranks and Prestige milestones.
@@ -169,6 +192,9 @@ end
 
 function EconomyService.start()
 	ProfileService.Loaded:Connect(function(player, profile)
+		if RunService:IsStudio() then
+			profile.economy.credits = EconomyRules.STUDIO_CREDITS
+		end
 		applyAllowance(player, profile)
 		publish(player, profile)
 		if EconomyRules.canClaimVault(profile.economy.vault, os.time()) then

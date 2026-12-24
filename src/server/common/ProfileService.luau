@@ -15,6 +15,9 @@
 --              is written, so no saved progress can be damaged
 --   "Lost"     another server took this profile over; this server stops writing
 --
+-- In Studio the wallet (chips, Credits and what they buy) is a test copy: the real one is
+-- saved back unchanged (ProfileSchema.withWallet).
+--
 -- Other services read and change data only through get / whenLoaded / update.
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -42,6 +45,7 @@ type Session = {
 	saving: boolean,
 	released: boolean,
 	clockMark: number, -- os.clock() when play time was last added
+	realWallet: ProfileSchema.Wallet?, -- Studio only: what to save instead of the test wallet
 }
 
 local STORE_NAME = "HR_Profiles_v1"
@@ -183,6 +187,10 @@ local function save(session: Session, release: boolean)
 	end
 	addPlayTime(session)
 	session.profile.lastSeenAt = os.time()
+	local wallet = session.realWallet
+	local function toSave(): Profile
+		return if wallet then ProfileSchema.withWallet(session.profile, wallet) else session.profile
+	end
 
 	local lost = false
 	local errors = 0
@@ -195,7 +203,7 @@ local function save(session: Session, release: boolean)
 					return nil
 				end
 				local lock = if release then nil else SessionLock.make(JOB_ID, game.PlaceId, os.time())
-				return { profile = session.profile, lock = lock }, { session.userId }
+				return { profile = toSave(), lock = lock }, { session.userId }
 			end)
 		end)
 		if ok then
@@ -209,7 +217,7 @@ local function save(session: Session, release: boolean)
 	end
 	session.saving = false
 	if errors < MAX_ERRORS and not lost then
-		ProfileService.Saved:Fire(session.userId, session.profile)
+		ProfileService.Saved:Fire(session.userId, toSave())
 	end
 	if lost then
 		Log.warn("Data", `profile {session.userId} is owned by another server; this server stops saving it`)
@@ -266,6 +274,23 @@ end
 
 ---------------------------------------------------------------- lifecycle
 
+-- Someone who leaves and comes straight back to this same server: their last save has to
+-- finish before their profile is read again, or it would be read without it.
+local function waitForLastSave(player: Player)
+	local function stillSaving(): boolean
+		for other, session in sessions do
+			if other ~= player and session.userId == player.UserId then
+				return true
+			end
+		end
+		return false
+	end
+	local started = os.clock()
+	while stillSaving() and os.clock() - started < SHUTDOWN_LIMIT do
+		task.wait(0.1)
+	end
+end
+
 local function onPlayerAdded(player: Player)
 	local session: Session = {
 		player = player,
@@ -280,6 +305,7 @@ local function onPlayerAdded(player: Player)
 	sessions[player] = session
 	setStatus(session, "Loading")
 
+	waitForLastSave(player)
 	local result = loadFromStore(player.UserId, function()
 		return player.Parent ~= nil
 	end)
@@ -290,6 +316,9 @@ local function onPlayerAdded(player: Player)
 		session.status = "Offline"
 	end
 	session.clockMark = os.clock()
+	if RunService:IsStudio() then
+		session.realWallet = ProfileSchema.wallet(session.profile)
+	end
 	ProfileSchema.onJoin(session.profile, os.time())
 
 	if not player.Parent then

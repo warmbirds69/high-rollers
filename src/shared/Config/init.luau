@@ -8,5 +8,6 @@ return table.freeze({
 	Leaderboards = require(script.Leaderboards),
 	Cosmetics = require(script.Cosmetics),
 	SessionShop = require(script.SessionShop),
+	Passes = require(script.Passes),
 	Sound = require(script.Sound),
 })

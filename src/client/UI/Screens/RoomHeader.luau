@@ -152,8 +152,10 @@ function RoomHeader.new(options: Options)
 			chipText,
 		},
 	})
-	Tooltip.attach(chipPill, "Your Table Chips. Open the chip shop")
-	chipPill.Activated:Connect(ShopPanel.open)
+	Tooltip.attach(chipPill, "Your chips. Open the shop")
+	chipPill.Activated:Connect(function()
+		ShopPanel.open("chips")
+	end)
 	local function showChips()
 		local value = player:GetAttribute("HR_Chips")
 		chipText.Text = ChipRules.format(if type(value) == "number" then value else 0)

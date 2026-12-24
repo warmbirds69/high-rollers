@@ -59,6 +59,28 @@ return function()
 			H.equal(profile.economy.vault.lastDay, 0, "vault default")
 		end)
 
+		H.test("saves from before chips were kept start with the welcome chips, once", function()
+			local old = ProfileSchema.migrate({ version = 1, chipsEarned = 900 }, 100)
+			H.equal(old.chips, ProfileSchema.START_CHIPS, "welcome chips")
+			H.equal(ProfileSchema.migrate(nil, 100).chips, ProfileSchema.START_CHIPS, "new player")
+			H.equal(ProfileSchema.migrate({ version = 1, chips = 0 }, 100).chips, 0, "spent stays spent")
+		end)
+
+		H.test("chip limits, emote plays and Credits items are kept and cleaned", function()
+			local p = ProfileSchema.migrate({
+				chipPay = { windowStart = 50, earned = 300, hostEarned = -4, soloPrizes = { 9, "x", 12 } },
+				emotePlays = { reaction_hearts = 3, reaction_sick = 0, bad = "2" },
+				clubItems = { "border_ice", "border_ice", 4 },
+			}, 100)
+			H.equal(p.chipPay.earned, 300, "earned")
+			H.equal(p.chipPay.hostEarned, 0, "bad number reset")
+			H.equal(#p.chipPay.soloPrizes, 2, "prizes")
+			H.equal(p.emotePlays.reaction_hearts, 3, "plays")
+			H.equal(p.emotePlays.reaction_sick, nil, "none left")
+			H.equal(p.emotePlays.bad, nil, "bad type")
+			H.equal(#p.clubItems, 1, "deduped")
+		end)
+
 		H.test("formatCount adds thousands commas", function()
 			H.equal(ProfileSchema.formatCount(0), "0", "0")
 			H.equal(ProfileSchema.formatCount(950), "950", "950")
