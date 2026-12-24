@@ -8,6 +8,9 @@
 --     first free audience spot, then to the first free table seat if the audience is full.
 --   * The host seat is only ever given to the host. With no host, it stays empty.
 --   * A spot holds one player; a player holds one spot.
+--   * A table seat an AI player sits in is HELD: nobody is given it (join, Change seat,
+--     host moves) until the AI player leaves it. Only a table game can put a player there,
+--     when they take over that AI player's spot (tag in).
 
 export type Kind = "table" | "audience"
 export type Spot = { kind: Kind, index: number }
@@ -19,6 +22,7 @@ export type State = {
 	table: { [number]: number }, -- seat index -> userId
 	audience: { [number]: number }, -- spot index -> userId
 	byUser: { [number]: Spot },
+	held: { [number]: boolean }, -- table seats an AI player is sitting in
 }
 
 export type Reason = "Invalid" | "Taken" | "HostOnly" | "Full" | "SameSpot"
@@ -34,6 +38,7 @@ function Seating.new(tableCount: number, audienceCount: number, hostSeat: number
 		table = {},
 		audience = {},
 		byUser = {},
+		held = {},
 	}
 end
 
@@ -71,10 +76,22 @@ local function place(state: State, userId: number, spot: Spot)
 	state.byUser[userId] = { kind = spot.kind, index = spot.index }
 end
 
+-- The table seats AI players sit in (all others free up).
+function Seating.setHeld(state: State, seats: { number })
+	table.clear(state.held)
+	for _, index in seats do
+		state.held[index] = true
+	end
+end
+
+function Seating.isHeld(state: State, index: number): boolean
+	return state.held[index] == true
+end
+
 local function firstFree(state: State, kind: Kind, skip: number?): number?
 	local map, count = slots(state, kind)
 	for i = 1, count do
-		if map[i] == nil and i ~= skip then
+		if map[i] == nil and i ~= skip and not (kind == "table" and state.held[i]) then
 			return i
 		end
 	end
@@ -98,7 +115,7 @@ function Seating.assignOnJoin(state: State, userId: number, isHost: boolean): Sp
 	if existing then
 		return existing
 	end
-	if isHost and state.table[state.hostSeat] == nil then
+	if isHost and state.table[state.hostSeat] == nil and not state.held[state.hostSeat] then
 		place(state, userId, { kind = "table", index = state.hostSeat })
 		return state.byUser[userId]
 	end
@@ -122,7 +139,8 @@ function Seating.request(
 	userId: number,
 	kind: Kind,
 	index: number?,
-	isHost: boolean
+	isHost: boolean,
+	takeHeld: boolean? -- a table game moving a player into an AI player's seat
 ): (Spot?, Reason?)
 	local _, count = slots(state, kind)
 	local current = state.byUser[userId]
@@ -131,7 +149,12 @@ function Seating.request(
 		if current and current.kind == kind then
 			return nil, "SameSpot"
 		end
-		if kind == "table" and isHost and state.table[state.hostSeat] == nil then
+		if
+			kind == "table"
+			and isHost
+			and state.table[state.hostSeat] == nil
+			and not state.held[state.hostSeat]
+		then
 			index = state.hostSeat
 		else
 			index = firstFree(state, kind, if kind == "table" then state.hostSeat else nil)
@@ -153,6 +176,9 @@ function Seating.request(
 	end
 	local map = slots(state, kind)
 	if map[index] ~= nil then
+		return nil, "Taken"
+	end
+	if kind == "table" and state.held[index] and not takeHeld then
 		return nil, "Taken"
 	end
 	place(state, userId, { kind = kind, index = index })
