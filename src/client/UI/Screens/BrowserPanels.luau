@@ -265,8 +265,9 @@ export type Browser = {
 	CreateRequested: Signal.Signal<>,
 }
 
--- canCreate: whether this place can create rooms (the Lounge); rooms hide that button.
-function BrowserPanels.new(host, canCreate: boolean): Browser
+local CREATE = { text = "Create", art = "create" } -- beside the close button
+
+function BrowserPanels.new(host): Browser
 	local createRequested = Signal.new()
 
 	-------------------------------------------- Games
@@ -274,6 +275,7 @@ function BrowserPanels.new(host, canCreate: boolean): Browser
 		title = "Games",
 		art = "servers",
 		subtitle = "Pick a game, then a room to join.",
+		action = CREATE,
 		width = 560,
 		maxHeight = 560,
 	})
@@ -321,7 +323,13 @@ function BrowserPanels.new(host, canCreate: boolean): Browser
 		width = 600,
 		maxHeight = 620,
 		showBack = true,
+		action = CREATE,
 	})
+	for _, panel in { games, rooms } do
+		panel.ActionActivated:Connect(function()
+			createRequested:Fire()
+		end)
+	end
 	local search = SearchField.new({ placeholder = "Search rooms by name or host", layoutOrder = 1 })
 	search.Instance.Parent = rooms.Body
 	local status = Style.text("Meta", "", { Name = "Status", LayoutOrder = 2 })
@@ -401,18 +409,14 @@ function BrowserPanels.new(host, canCreate: boolean): Browser
 			local box, actions = notice(
 				"armchair",
 				"No open rooms yet",
-				if canCreate
-					then "Start one and you'll be the host. Others will see it here."
-					else "Go back to the menu to start one.",
+				"Start one and you'll be the host. Others will see it here.",
 				1
 			)
-			if canCreate then
-				local create = Button.new({ text = "Create a room", variant = "primary", art = "create" })
-				create.Instance.Parent = actions
-				create.Activated:Connect(function()
-					createRequested:Fire()
-				end)
-			end
+			local create = Button.new({ text = "Create a room", variant = "primary", art = "create" })
+			create.Instance.Parent = actions
+			create.Activated:Connect(function()
+				createRequested:Fire()
+			end)
 			box.Parent = list
 		elseif shown == 0 then
 			notice("search", "No rooms match", `Nothing matches "{search:getText()}".`, 1).Parent = list

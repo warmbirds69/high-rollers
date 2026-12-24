@@ -268,7 +268,7 @@ local Definitions: { [string]: Definition } = {
 		from = "Server",
 	},
 
-	-- Lounge: create a room. Returns { ok = true } (the teleport follows) or
+	-- Create a room, from the menu or another room. Returns { ok = true } (the teleport follows) or
 	-- { ok = false, message = string }. nil means the request was dropped (too fast).
 	Room_Create = {
 		kind = "Function",
@@ -285,7 +285,7 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 2, refillPerSecond = 0.1 },
 	},
 
-	-- Lounge: join a room by its 6-character code. Same result shape as Room_Create.
+	-- Join a room by its 6-character code. Same result shape as Room_Create.
 	Room_JoinByCode = {
 		kind = "Function",
 		from = "Client",

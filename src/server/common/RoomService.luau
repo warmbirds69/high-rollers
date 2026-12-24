@@ -1,6 +1,6 @@
 --!strict
--- Lounge side of rooms: create a room (a reserved server of the Room place) and join
--- one by its code. Records live in MemoryStore (RoomRecords); the access code never
+-- Creating a room (a reserved server of the Room place) and joining one by its code, from
+-- the menu or from inside another room. Records live in MemoryStore (RoomRecords); the access code never
 -- leaves the server.
 
 local Players = game:GetService("Players")
@@ -16,9 +16,9 @@ local Environments = require(ReplicatedStorage.Shared.Config.Environments)
 local Activities = require(ReplicatedStorage.Shared.Config.Activities)
 local JoinCode = require(ReplicatedStorage.Shared.Room.JoinCode)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
-local RoomRecords = require(script.Parent.Parent.Common.RoomRecords)
-local Teleporter = require(script.Parent.Parent.Common.Teleporter)
-local ProfileService = require(script.Parent.Parent.Common.ProfileService)
+local RoomRecords = require(script.Parent.RoomRecords)
+local Teleporter = require(script.Parent.Teleporter)
+local ProfileService = require(script.Parent.ProfileService)
 
 local RoomService = {}
 

@@ -15,7 +15,7 @@ local services: { [string]: Bootstrap.Service } = {
 	EconomyService = require(Common.EconomyService),
 	VoiceService = require(Common.VoiceService),
 	RoomBrowserService = require(Common.RoomBrowserService),
-	RoomService = require(Lounge.RoomService),
+	RoomService = require(Common.RoomService),
 	MenuService = require(Lounge.MenuService),
 }
 

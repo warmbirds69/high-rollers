@@ -16,6 +16,7 @@ local Motion = require(script.Parent.Parent.Core.Motion)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Viewport = require(script.Parent.Parent.Core.Viewport)
 local IconButton = require(script.Parent.IconButton)
+local Button = require(script.Parent.Button)
 
 export type Props = {
 	title: string,
@@ -25,6 +26,7 @@ export type Props = {
 	maxHeight: number?,
 	showBack: boolean?,
 	showClose: boolean?,
+	action: { text: string, art: string }?, -- a button in the title bar, left of the close button
 }
 
 export type Panel = {
@@ -32,6 +34,7 @@ export type Panel = {
 	Body: ScrollingFrame,
 	Back: Signal.Signal<>,
 	CloseRequested: Signal.Signal<>,
+	ActionActivated: Signal.Signal<>,
 	open: (self: Panel) -> (),
 	close: (self: Panel, onClosed: (() -> ())?) -> (),
 	isOpen: (self: Panel) -> boolean,
@@ -39,6 +42,7 @@ export type Panel = {
 }
 
 local HEADER_HEIGHT = 76
+local ACTION_W = 116
 local PHONE_TOP = 62 -- the top bar's row
 local PHONE_BOTTOM = 8
 local PHONE_HEIGHT = 0.72 -- of the screen, so the game stays visible around it
@@ -50,6 +54,7 @@ function Panel.new(props: Props): Panel
 	local maxHeight = props.maxHeight or 640
 	local back = Signal.new() :: Signal.Signal<>
 	local closeRequested = Signal.new() :: Signal.Signal<>
+	local actionActivated = Signal.new() :: Signal.Signal<>
 	local opened = false
 
 	local titleLabel = Style.text("Title", props.title, { Name = "Title", LayoutOrder = 1, TextSize = 24 })
@@ -113,7 +118,7 @@ function Panel.new(props: Props): Panel
 		Name = "TitleBlock",
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(textLeft, 0),
-		Size = UDim2.new(1, -textLeft - 48, 1, 0),
+		Size = UDim2.new(1, -textLeft - 48 - (if props.action then ACTION_W + 12 else 0), 1, 0),
 		Children = {
 			Style.list(
 				Enum.FillDirection.Vertical,
@@ -126,6 +131,22 @@ function Panel.new(props: Props): Panel
 		},
 		Parent = header,
 	})
+
+	if props.action then
+		local action = Button.new({
+			text = props.action.text,
+			art = props.action.art,
+			variant = "primary",
+			width = UDim.new(0, ACTION_W),
+		})
+		action.Instance.Name = "Action"
+		action.Instance.AnchorPoint = Vector2.new(1, 0.5)
+		action.Instance.Position = UDim2.new(1, -48, 0.5, -1)
+		action.Instance.Parent = header
+		action.Activated:Connect(function()
+			actionActivated:Fire()
+		end)
+	end
 
 	if props.showClose ~= false then
 		local closeButton = IconButton.new({
@@ -165,6 +186,7 @@ function Panel.new(props: Props): Panel
 
 	local root: CanvasGroup = Create("CanvasGroup", {
 		Name = "Panel",
+		Active = true, -- or a tap between the controls reaches the dim and closes the panel
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, Theme.PanelRise),
 		Size = UDim2.new(0, width, 0, HEADER_HEIGHT),
@@ -228,6 +250,7 @@ function Panel.new(props: Props): Panel
 		Body = body,
 		Back = back,
 		CloseRequested = closeRequested,
+		ActionActivated = actionActivated,
 	} :: Panel
 
 	function self:open()
