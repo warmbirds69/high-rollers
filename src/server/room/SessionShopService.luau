@@ -268,7 +268,11 @@ local function use(player: Player, request: { itemId: string }): Result
 	end
 	if not wheel then
 		local remaining = (left[item.id] or 0) - 1
-		left[item.id] = if remaining > 0 then remaining else nil
+		if remaining > 0 then
+			left[item.id] = remaining
+		else
+			left[item.id] = nil
+		end
 		publishUses(player, profile)
 	end
 	uses[item.id] = now
