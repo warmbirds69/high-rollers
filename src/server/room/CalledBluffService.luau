@@ -33,8 +33,8 @@ local TableBots = require(script.Parent.TableBots)
 
 local CalledBluffService = {}
 
-local TURN_SECONDS = 25
-local BOT_THINK = { 1.6, 3.2 }
+local TURN_SECONDS = 10
+local BOT_THINK = { 1.2, 2.4 }
 local REVEAL_PAUSE = 5
 local MIN_PLAYERS = CalledBluff.MIN_PLAYERS
 local MIN_MOVES_FOR_REWARD = 2
@@ -58,6 +58,8 @@ type Match = {
 	dealing: boolean, -- cards are still landing (no moves yet)
 	handsHidden: boolean, -- the next hands are dealt in the rules but not yet by the dealer
 	prize: number, -- this match's House Prize (Table Chips)
+	startedAt: number, -- os.clock() when it began (CalledBluff.TIME_LIMIT)
+	endsAt: number, -- server time of the hard stop, for the HUD
 	lucky: boolean, -- a lucky match
 }
 
@@ -96,6 +98,10 @@ local function view(m: Match, forIndex: number?): { [string]: any }
 		you = forIndex,
 		hand = if forIndex and not m.handsHidden then table.clone(s.players[forIndex].hand) else nil,
 		winner = s.winner,
+		winners = s.winners,
+		rounds = CalledBluff.ROUNDS,
+		loss = CalledBluff.lossFor(s.round), -- stacks a lost call costs this round
+		endsAt = m.endsAt,
 		deal = m.deal,
 		dealing = m.dealing,
 		chipValue = CalledBluff.CHIP_VALUE,
@@ -181,26 +187,29 @@ end
 -- The last player standing gets the House Prize (Table Chips, from the house) and
 -- keeps the match chips they won, added to their own chips. The prize grows for the
 -- next match.
-local function payPrize(m: Match, index: number)
+-- Tied leaders (game ended on chips) share the prize equally, rounded down to whole
+-- stacks of chips.
+local function payPrize(m: Match, index: number, share: number)
 	local p = m.state.players[index]
 	local player = m.humans[index]
 	local kept = CalledBluff.chipsOf(p.lives)
+	local amount = math.floor(m.prize / share / CalledBluff.CHIP_VALUE) * CalledBluff.CHIP_VALUE
 	local paid = false
 	if player and player.Parent and (m.moves[index] or 0) >= MIN_MOVES_FOR_REWARD then
 		if not m.solo or takeSoloPrize(player) then
-			ChipService.give(player, m.prize + kept, "house prize + match chips")
+			ChipService.give(player, amount + kept, "house prize + match chips")
 			paid = true
 		end
 	end
-	matchesWon += 1
 	NetServer.fireAll("Bluff_Prize", {
 		seat = p.seat,
-		amount = m.prize,
+		amount = amount,
 		kept = kept,
 		name = p.name,
 		paid = paid,
 		solo = m.solo,
 		bot = p.bot,
+		shared = share > 1,
 	})
 end
 
@@ -216,15 +225,24 @@ local function settle(m: Match, index: number, reward: boolean)
 		player:SetAttribute("HR_InMatch", nil)
 		-- Tagging in at the very end doesn't earn a reward: play a few moves first.
 		if reward and (m.moves[index] or 0) >= MIN_MOVES_FOR_REWARD then
-			EconomyService.gameReward(player, "Called Bluff", index == m.state.winner, m.solo)
+			EconomyService.gameReward(
+				player,
+				"Called Bluff",
+				table.find(m.state.winners or {}, index) ~= nil,
+				m.solo
+			)
 		end
 	end
 end
 
 local function finish(m: Match)
 	local s = m.state
-	if s.winner then
-		payPrize(m, s.winner)
+	local winners: { number } = s.winners or (if s.winner then { s.winner :: number } else {})
+	for _, index in winners do
+		payPrize(m, index, #winners)
+	end
+	if #winners > 0 then
+		matchesWon += 1
 	end
 	for i in m.humans do
 		settle(m, i, true)
@@ -253,6 +271,7 @@ end
 local function stopEarly(m: Match)
 	m.state.phase = "over"
 	m.state.winner = nil
+	m.state.winners = nil
 	m.token += 1
 	finish(m)
 	broadcast()
@@ -280,6 +299,7 @@ local function act(m: Match, action: CalledBluff.Action): string?
 			actual = reveal.actual,
 			loser = reveal.loser,
 			taker = reveal.taker,
+			lost = reveal.lost,
 			hands = reveal.hands,
 			eliminated = reveal.eliminated,
 			seats = (function()
@@ -303,6 +323,10 @@ local function act(m: Match, action: CalledBluff.Action): string?
 				if not CalledBluff.alive(s, i) then
 					settle(m, i, true)
 				end
+			end
+			if s.phase ~= "over" and os.clock() - m.startedAt >= CalledBluff.TIME_LIMIT - 60 then
+				-- Out of time (a new round wouldn't fit): the chips decide.
+				CalledBluff.endOnChips(s)
 			end
 			if s.phase == "over" then
 				broadcast()
@@ -445,7 +469,24 @@ local function start(player: Player): Result
 		handsHidden = false,
 		prize = CalledBluff.prizeFor(matchesWon, lucky),
 		lucky = lucky,
+		startedAt = os.clock(),
+		endsAt = workspace:GetServerTimeNow() + CalledBluff.TIME_LIMIT,
 	}
+	-- Hard stop: no game runs past TIME_LIMIT, even mid-round.
+	local started = match
+	task.delay(CalledBluff.TIME_LIMIT, function()
+		local m = match
+		if m ~= started or not m or m.state.phase ~= "claim" then
+			return
+		end
+		Log.info("Bluff", "time's up: the chips decide")
+		CalledBluff.endOnChips(m.state)
+		m.token += 1
+		m.revealing = false
+		m.dealing = false
+		broadcast()
+		finish(m)
+	end)
 
 	Log.info("Bluff", `{player.Name} started a match: {#list} players ({#botIds} AI)`)
 	deal(match :: any, true)

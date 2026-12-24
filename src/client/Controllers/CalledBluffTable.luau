@@ -444,6 +444,8 @@ end
 
 local lastState = nil
 local pushPile: (number, CFrame, number, boolean) -> ()
+local slidePrize: (any, BasePart, CFrame) -> ()
+local prizeToast: (any) -> ()
 
 ---------------------------------------------------------------- the dealer's deal
 
@@ -1019,12 +1021,23 @@ local function updatePile(state)
 end
 
 local function onPrize(data)
-	if type(data) ~= "table" or not pile then
+	if type(data) ~= "table" then
 		return
 	end
 	local area = marker(`CardArea_{data.seat}`)
 	local centre = tableCentre()
 	if not (area and centre) then
+		return
+	end
+	if pile and not pile:GetAttribute("Leaving") then
+		slidePrize(data, area, centre)
+	end
+	prizeToast(data)
+end
+
+-- The pile slides to the winner (tied winners share it: it goes to the first one).
+function slidePrize(_data, area: BasePart, centre: CFrame)
+	if not pile then
 		return
 	end
 	-- The dealer applauds the winner.
@@ -1050,18 +1063,25 @@ local function onPrize(data)
 		task.wait(2.2)
 		model:Destroy()
 	end)
+end
+
+function prizeToast(data)
 	local me = lastState and lastState.you
 	local mine = lastState and me and lastState.players[me] and lastState.players[me].seat == data.seat
 	if mine and data.paid then
 		Toast.show(
-			`You won! +{data.amount + (data.kept or 0)} chips (House Prize {data.amount} + {data.kept or 0} match chips)`,
+			`{if data.shared then "You tied for the win!" else "You won!"} +{data.amount + (data.kept or 0)} chips (House Prize {data.amount} + {data.kept or 0} match chips)`,
 			"success",
 			6
 		)
 	elseif mine and data.solo then
 		Toast.show("You won! Solo House Prizes are used up for this hour.", "info", 5)
 	elseif not mine then
-		Toast.show(`{data.name} wins the House Prize ({data.amount} chips).`, "info", 4)
+		Toast.show(
+			`{data.name} {if data.shared then "shares" else "wins"} the House Prize ({data.amount} chips).`,
+			"info",
+			4
+		)
 	end
 end
 

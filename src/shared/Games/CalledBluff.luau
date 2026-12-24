@@ -6,7 +6,12 @@
 -- claim) or CALL BLUFF on the last claim. Then every hand is shown: if the claim was
 -- true the caller loses a chip, otherwise the claimer does, and the other one of the
 -- two takes it. Jokers are wild. Each new round deals one card per chip (up to
--- MAX_HAND). The last player with chips wins.
+-- MAX_HAND). The last player with chips wins; after ROUNDS calls (or TIME_LIMIT) the
+-- player with the most chips wins, and tied leaders share the House Prize.
+--
+-- Short games (ayds 2026-12-24: 10 minutes is the absolute most): a call costs a set
+-- number of stacks that grows by round (LOSSES, never chosen by a player), opening
+-- claims start higher at bigger tables (OPEN_SHARE), and 6+ players play with two decks.
 --
 -- Compliance (docs: casino games policy): no stake, no entry, no pot, no hand
 -- rankings, no all-in; match-only chips that start equal for everyone, move one at a
@@ -26,6 +31,29 @@ CalledBluff.WILDS = 4 -- 4 ranks x 9 + 4 Jokers = 40 cards
 CalledBluff.LIVES = 5
 CalledBluff.MAX_HAND = 5 -- you hold one card per chip, never more than this
 CalledBluff.MIN_PLAYERS = 3
+CalledBluff.MAX_PLAYERS = 9
+
+-- Game length. A round ends with one call; after the last round the most chips wins.
+CalledBluff.ROUNDS = 5
+CalledBluff.LOSSES = { 1, 1, 2, 2, 3 } -- stacks lost on a call in round 1, 2, ...
+CalledBluff.TIME_LIMIT = 9 * 60 -- hard stop (seconds): the game ends on the chips as they are
+CalledBluff.OPEN_SHARE = 0.25 -- the first claim of a round is at least this share of the cards in play
+CalledBluff.TWO_DECKS_AT = 6 -- players
+
+-- Stacks a lost call costs in `round` (always the same for everyone at that point).
+function CalledBluff.lossFor(round: number): number
+	local losses = CalledBluff.LOSSES
+	return losses[math.clamp(round, 1, #losses)]
+end
+
+function CalledBluff.decksFor(players: number): number
+	return if players >= CalledBluff.TWO_DECKS_AT then 2 else 1
+end
+
+-- The smallest opening claim with `inPlay` cards on the table.
+function CalledBluff.openingCount(inPlay: number): number
+	return math.max(1, math.floor(inPlay * CalledBluff.OPEN_SHARE))
+end
 
 -- Match chips (red, match-only, never your own Table Chips): everyone starts with
 -- START_CHIPS = LIVES x CHIP_VALUE. A lost call always moves exactly one stack of
@@ -47,7 +75,7 @@ CalledBluff.LUCKY_CHANCE = 0.05
 -- he deals one card at a time round the table, starting with whoever plays first.
 CalledBluff.PUSH_TIME = 2.2 -- before the first shuffle he pushes the House Prize in
 CalledBluff.SHUFFLE_TIME = 2.6
-CalledBluff.DEAL_STEP = 0.24 -- between two cards
+CalledBluff.DEAL_STEP = 0.16 -- between two cards (a full table is 45 cards)
 CalledBluff.DEAL_RELEASE = 0.7 -- the card leaves his hand this far into its step
 CalledBluff.DEAL_FLIGHT = 0.4 -- in the air
 
@@ -105,8 +133,6 @@ function CalledBluff.prizeFor(won: number, lucky: boolean): number
 	end
 	return math.min((won + 1) * CalledBluff.PRIZE_STEP, CalledBluff.PRIZE_MAX)
 end
-CalledBluff.MAX_PLAYERS = 8
-
 export type Claim = { count: number, rank: number, by: number } -- by = player index
 export type Player = {
 	id: number, -- UserId, or a negative id for an AI player
@@ -123,7 +149,8 @@ export type State = {
 	claim: Claim?,
 	round: number,
 	phase: Phase,
-	winner: number?, -- player index
+	winner: number?, -- player index (the first of the tied leaders, if any)
+	winners: { number }?, -- everyone who shares the win (one player unless tied on chips)
 }
 export type Action = { kind: "raise", count: number, rank: number } | { kind: "call" }
 export type Reveal = {
@@ -131,7 +158,8 @@ export type Reveal = {
 	caller: number,
 	actual: number, -- matching cards incl. Wilds
 	loser: number,
-	taker: number, -- the player who took the loser's chip
+	taker: number, -- the player who took the loser's chips
+	lost: number, -- stacks that moved
 	hands: { { number } },
 	eliminated: boolean,
 }
@@ -148,15 +176,17 @@ function CalledBluff.suitOf(card: number): number
 	return math.floor(card / 10)
 end
 
-function CalledBluff.newDeck(): { number }
+function CalledBluff.newDeck(decks: number?): { number }
 	local deck = {}
-	for rank = 1, #CalledBluff.RANKS do
-		for copy = 1, CalledBluff.PER_RANK do
-			table.insert(deck, rank + 10 * ((copy - 1) % 4))
+	for _ = 1, decks or 1 do
+		for rank = 1, #CalledBluff.RANKS do
+			for copy = 1, CalledBluff.PER_RANK do
+				table.insert(deck, rank + 10 * ((copy - 1) % 4))
+			end
 		end
-	end
-	for _ = 1, CalledBluff.WILDS do
-		table.insert(deck, CalledBluff.WILD)
+		for _ = 1, CalledBluff.WILDS do
+			table.insert(deck, CalledBluff.WILD)
+		end
 	end
 	return deck
 end
@@ -174,7 +204,7 @@ end
 
 -- Deals a new round: each living player gets as many cards as lives left.
 function CalledBluff.deal(state: State, rng: Rng)
-	local deck = CalledBluff.newDeck()
+	local deck = CalledBluff.newDeck(CalledBluff.decksFor(#state.players))
 	shuffle(deck, rng)
 	for _, player in state.players do
 		player.hand = {}
@@ -233,14 +263,17 @@ function CalledBluff.isHigher(claim: Claim?, count: number, rank: number, inPlay
 		return false
 	end
 	if not claim then
-		return true
+		return count >= math.min(CalledBluff.openingCount(inPlay), inPlay)
 	end
 	return count > claim.count or (count == claim.count and rank > claim.rank)
 end
 
 -- The smallest legal raise on `rank` (nil if none fits).
 function CalledBluff.minimumCount(claim: Claim?, rank: number, inPlay: number): number?
-	local count = if not claim then 1 elseif rank > claim.rank then claim.count else claim.count + 1
+	local count = if not claim
+		then CalledBluff.openingCount(inPlay)
+		elseif rank > claim.rank then claim.count
+		else claim.count + 1
 	return if count <= inPlay then count else nil
 end
 
@@ -292,8 +325,9 @@ function CalledBluff.apply(state: State, action: Action, rng: Rng): Reveal?
 	local loser = if actual >= claim.count then caller else claim.by
 	local taker = if loser == caller then claim.by else caller
 	local player = state.players[loser]
-	player.lives -= 1
-	state.players[taker].lives += 1
+	local lost = math.min(CalledBluff.lossFor(state.round), player.lives)
+	player.lives -= lost
+	state.players[taker].lives += lost
 	local eliminated = player.lives <= 0
 	local reveal: Reveal = {
 		claim = claim,
@@ -301,6 +335,7 @@ function CalledBluff.apply(state: State, action: Action, rng: Rng): Reveal?
 		actual = actual,
 		loser = loser,
 		taker = taker,
+		lost = lost,
 		hands = hands,
 		eliminated = eliminated,
 	}
@@ -315,12 +350,36 @@ function CalledBluff.apply(state: State, action: Action, rng: Rng): Reveal?
 	if living <= 1 then
 		state.phase = "over"
 		state.winner = last
+		state.winners = { last }
 		state.claim = nil
+		return reveal
+	end
+	if state.round >= CalledBluff.ROUNDS then
+		CalledBluff.endOnChips(state)
 		return reveal
 	end
 	state.turn = if eliminated then nextAlive(state, loser) else loser
 	CalledBluff.deal(state, rng)
 	return reveal
+end
+
+-- Ends the game on the chips as they are (after the last round, or at TIME_LIMIT):
+-- the most chips wins; tied leaders all win and share the prize.
+function CalledBluff.endOnChips(state: State)
+	local best = 0
+	for _, p in state.players do
+		best = math.max(best, p.lives)
+	end
+	local winners = {}
+	for i, p in state.players do
+		if p.lives == best and best > 0 then
+			table.insert(winners, i)
+		end
+	end
+	state.phase = "over"
+	state.claim = nil
+	state.winners = winners
+	state.winner = winners[1]
 end
 
 ---------------------------------------------------------------- AI players

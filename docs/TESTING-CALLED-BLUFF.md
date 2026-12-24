@@ -103,3 +103,23 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
 3. Watch him look at each player as the turn moves round. After a reveal he points at the loser.
 4. Win or lose the game: he claps towards the winner.
 5. Known: the room camera still sits behind him. The map thread is moving it (or him) so you see his face.
+
+## Update 4 (2026-12-24): short games, full tables
+
+- A game is **5 rounds** (one call each). A lost call costs a set amount by round: **10, 10, 20, 20, 30**
+  chips (never more than the loser has; nobody picks it). The banner shows "ROUND 2/5 · … · LOSER −10".
+- Last one standing still wins early. Otherwise after round 5 the **most chips wins**. Tied leaders share
+  the House Prize equally (and each keeps their match chips).
+- The first claim of a round starts at a quarter of the cards on the table (9 players, 45 cards: at least 11).
+- 6 or more players play with two decks (80 cards), so a full table of 9 gets 5 cards each.
+- Turns are 10 seconds (AI players take 1 to 2.5 s). The dealer deals faster (0.16 s a card).
+- Hard stop at 9 minutes: the chips decide. No new round starts in the last minute.
+- Simulated length (`lune run tests/sim_bluff.luau`, 400 AI games each): 3 players 1.5 min with AI speed,
+  4.8 min if every human used all 10 s; 4 players 1.6 / 5.0; 6 players 1.8 / 6.0; 9 players 2.2 / 7.3
+  (worst game 9.1, where the hard stop kicks in).
+
+### Check in Studio
+1. Solo game: the banner shows ROUND 1/5 and LOSER −10. Round 3 says −20, round 5 says −30.
+2. Lose a call in round 3: your stack drops by 20 and the reveal says "You lose 20 chips".
+3. The game ends after round 5 even if nobody is out; whoever has the most chips gets the pile.
+4. Your turn timer runs 10 seconds.

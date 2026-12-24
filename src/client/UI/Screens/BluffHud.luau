@@ -41,7 +41,7 @@ local TUCK = 58 -- how far the hand sinks when it isn't your turn
 local STRIP_H = 44
 local STRIP_TOP = 4 -- in a match the room header hides and the strip takes its place
 local STRIP_BELOW_HEADER = 70 -- spectators keep the header, so the strip goes under it
-local TURN_SECONDS = 25
+local TURN_SECONDS = 10 -- matches the server (CalledBluffService)
 local GOLD = Theme.Color.Gold
 local FIRE = { Color3.fromRGB(255, 214, 92), Color3.fromRGB(255, 120, 40), Color3.fromRGB(220, 40, 40) }
 
@@ -794,7 +794,10 @@ function BluffHud.onReveal(data, you: number?)
 		if revealToken ~= token then
 			return
 		end
-		local lost = if data.loser == you then "You lose a chip" else `{name(data.loser)} loses a chip`
+		local amount = (data.lost or 1) * ((current and current.chipValue) or 10)
+		local lost = if data.loser == you
+			then `You lose {amount} chips`
+			else `{name(data.loser)} loses {amount} chips`
 		local out = if not data.eliminated
 			then ""
 			elseif data.loser == you then " and are out"
@@ -901,7 +904,7 @@ function BluffHud.render(state)
 	local claimColor = Theme.Color.GoldSoft
 	if over and not wasOver then
 		wasOver = true
-		if state.winner and state.winner == state.you then
+		if state.you and table.find(state.winners or { state.winner }, state.you) then
 			pop(ui.slam, "WINNER!", GOLD, 3)
 			confetti()
 		end
@@ -913,12 +916,23 @@ function BluffHud.render(state)
 	elseif over then
 		local w = state.winner
 		ui.bannerWho.Text = "MATCH OVER"
-		ui.bannerClaim.Text = if w then `{nameOf(state, w)} won!` else "Thanks for playing"
+		local ws = state.winners or (if w then { w } else {})
+		if #ws > 1 then
+			local names = {}
+			for _, i in ws do
+				table.insert(names, nameOf(state, i))
+			end
+			ui.bannerClaim.Text = `Tie: {table.concat(names, " & ")} share it`
+		else
+			ui.bannerClaim.Text = if w then `{nameOf(state, w)} won!` else "Thanks for playing"
+		end
 	elseif claim then
 		ui.bannerWho.Text = `{string.upper(nameOf(state, claim.by))} CLAIMED AT LEAST`
 		ui.bannerClaim.Text = BluffHud.claimText(claim)
 	else
-		ui.bannerWho.Text = `ROUND {state.round} · {state.cardsInPlay} CARDS`
+		local rounds = state.rounds or state.round
+		local risk = (state.loss or 1) * (state.chipValue or 10)
+		ui.bannerWho.Text = `ROUND {state.round}/{rounds} · {state.cardsInPlay} CARDS · LOSER −{risk}`
 		ui.bannerClaim.Text = if state.dealing
 			then "Dealing the cards"
 			elseif myTurn then "Make the first claim"

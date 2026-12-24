@@ -101,7 +101,49 @@ return function()
 			H.equal(B.check(s, { kind = "call" }) ~= nil, true, "refused")
 		end)
 
-		H.test("AI-only matches always finish with one winner", function()
+		H.test("losses grow by round and are capped at what the loser has", function()
+			H.equal(B.lossFor(1), 1, "round 1")
+			H.equal(B.lossFor(3), 2, "round 3")
+			H.equal(B.lossFor(5), 3, "round 5")
+			H.equal(B.lossFor(9), 3, "past the end")
+			local s = B.newMatch(players(3), 1, rng(7))
+			s.round = 5
+			s.players[2].lives = 2
+			s.players[1].hand = { 1 }
+			s.players[2].hand = { 2 }
+			s.players[3].hand = { 3 }
+			B.apply(s, { kind = "raise", count = 3, rank = 1 }, rng(7))
+			local reveal = B.apply(s, { kind = "call" }, rng(7))
+			assert(reveal)
+			H.equal(reveal.loser, 1, "bluff caught")
+			H.equal(reveal.lost, 3, "three stacks in round 5")
+			H.equal(s.players[1].lives, 2, "claimer down to 2")
+			H.equal(s.players[2].lives, 5, "caller took 3")
+		end)
+
+		H.test("after the last round the most chips wins; ties share", function()
+			local s = B.newMatch(players(3), 1, rng(8))
+			s.players[1].lives, s.players[2].lives, s.players[3].lives = 6, 6, 3
+			B.endOnChips(s)
+			H.equal(s.phase, "over", "over")
+			H.equal(#(s.winners :: any), 2, "two tied leaders")
+			H.equal(s.winner, 1, "first of them")
+		end)
+
+		H.test("opening claims scale with the table; two decks from 6 players", function()
+			H.equal(B.openingCount(4), 1, "small")
+			H.equal(B.openingCount(20), 5, "4 players")
+			H.equal(B.openingCount(45), 11, "9 players")
+			H.equal(B.isHigher(nil, 4, 1, 20), false, "too low to open")
+			H.equal(B.minimumCount(nil, 2, 20), 5, "minimum opening")
+			H.equal(B.decksFor(5), 1, "one deck")
+			H.equal(B.decksFor(9), 2, "two decks")
+			H.equal(#B.newDeck(2), 80, "80 cards")
+			local s = B.newMatch(players(9), 1, rng(9))
+			H.equal(B.cardsInPlay(s), 45, "everyone gets 5")
+		end)
+
+		H.test("AI-only matches always finish with a winner within the round limit", function()
 			for seed = 1, 30 do
 				local r = rng(seed)
 				local s = B.newMatch(players(4), 1, r)
@@ -113,6 +155,7 @@ return function()
 					steps += 1
 				end
 				H.equal(s.phase, "over", `seed {seed} finished`)
+				H.equal(s.round <= B.ROUNDS, true, "within the round limit")
 				assert(s.winner)
 				H.equal(s.players[s.winner].lives > 0, true, "winner alive")
 			end
