@@ -20,10 +20,12 @@ local KINDS: { [Kind]: { icon: string, color: Color3 } } = {
 }
 
 local MAX_VISIBLE = 3
+local TOP = 124 -- clear of the room header
 
 local Toast = {}
 
 local stack: Frame? = nil
+local top = TOP
 
 local function getStack(): Frame
 	if stack and stack.Parent then
@@ -33,7 +35,7 @@ local function getStack(): Frame
 		Name = "Toasts",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 124), -- clear of the room header
+		Position = UDim2.new(0.5, 0, 0, top),
 		Size = UDim2.new(0, 520, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Children = {
@@ -43,6 +45,14 @@ local function getStack(): Frame
 	})
 	Layers.applyScale(stack :: Frame)
 	return stack :: Frame
+end
+
+-- Moves the notices down when something else sits under the header (nil = normal place).
+function Toast.setTop(offset: number?)
+	top = offset or TOP
+	if stack then
+		stack.Position = UDim2.new(0.5, 0, 0, top)
+	end
 end
 
 local order = 0
