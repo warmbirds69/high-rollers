@@ -114,9 +114,8 @@ function RoomHeader.new(options: Options)
 		LayoutOrder = 3,
 	})
 
-	local leaveTable =
-		Button.new({ text = "Leave table", variant = "secondary", art = "players", layoutOrder = 5 })
-	Tooltip.attach(leaveTable.Instance, "Move to the audience")
+	local unseat = Button.new({ text = "Unseat", variant = "danger", art = "players", layoutOrder = 5 })
+	Tooltip.attach(unseat.Instance, "Move to the audience")
 	local quickSeat = Button.new({ text = "Quick seat", variant = "primary", art = "seat", layoutOrder = 5 })
 	Tooltip.attach(quickSeat.Instance, "Sit in any open seat at the table")
 	local changeSeat =
@@ -188,7 +187,7 @@ function RoomHeader.new(options: Options)
 			info,
 			divider,
 			chipPill,
-			leaveTable.Instance,
+			unseat.Instance,
 			quickSeat.Instance,
 			changeSeat.Instance,
 			leave.Instance,
@@ -200,10 +199,11 @@ function RoomHeader.new(options: Options)
 		return Vector2.new(screen.X - 2 * 68, math.huge)
 	end)
 
-	-- Phones: the buttons show their icon only and the details keep to the essentials.
+	-- Phones: Quick seat and Unseat keep their words, the other buttons show their icon only,
+	-- and the details keep to the essentials.
 	local function layOut()
 		local phone = Viewport.isPhone()
-		for _, button in { leaveTable, quickSeat, changeSeat, leave } do
+		for _, button in { changeSeat, leave } do
 			button:setIconOnly(phone)
 		end
 		divider.Visible = not phone
@@ -279,8 +279,8 @@ function RoomHeader.new(options: Options)
 		local atTable = type(spot) == "string" and string.sub(spot, 1, 6) == "table:"
 		-- In a table game you stay in your seat until it ends or you leave the game.
 		local inMatch = player:GetAttribute("HR_InMatch") == true
-		leaveTable.Instance.Visible = atTable and not inMatch
-		quickSeat.Instance.Visible = not inMatch
+		unseat.Instance.Visible = atTable and not inMatch
+		quickSeat.Instance.Visible = not atTable and not inMatch
 		-- Picking a specific seat is a host tool (moderators later).
 		changeSeat.Instance.Visible = hostId ~= 0 and hostId == player.UserId and not inMatch
 		leave.Instance.Visible = not inMatch
@@ -288,7 +288,7 @@ function RoomHeader.new(options: Options)
 		root.Visible = not inMatch and not ScreenState.HideRoomHeader:get()
 	end
 
-	leaveTable.Activated:Connect(function()
+	unseat.Activated:Connect(function()
 		NetClient.fire("Seat_Request", { kind = "audience" })
 	end)
 	quickSeat.Activated:Connect(function()

@@ -15,9 +15,9 @@ local BASE_FOV = 50
 local MAX_FOV = 80
 -- The speaker's head and arms in the middle of the picture, with the table in front of them
 -- and the people beside them in view (ayds's reference: about 9.5 studs tall at the speaker).
-local SHOT_FOV = 60
-local SHOT_DISTANCE = 8.3 -- studs in front of the speaker's face
-local SHOT_HEIGHT = 0.8 -- camera slightly above eye level
+local SHOT_FOV = 47
+local SHOT_DISTANCE = 11 -- studs in front of the speaker's face
+local SHOT_HEIGHT = 2.3 -- high enough to see the speaker over tall chip towers
 local EASE = 3.5 -- higher = faster camera moves
 
 local function roomFov(camera: Camera): number

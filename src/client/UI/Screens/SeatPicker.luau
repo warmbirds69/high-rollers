@@ -256,7 +256,7 @@ function SeatPicker.open(userId: number)
 	end
 
 	local quick = Button.new({
-		text = "Quick seat: any open one",
+		text = "Quick seat",
 		variant = "primary",
 		art = "seat",
 		width = UDim.new(1, 0),
@@ -266,6 +266,17 @@ function SeatPicker.open(userId: number)
 		pick("table", nil)
 	end)
 	quick.Instance.Parent = body
+	local unseat = Button.new({
+		text = "Unseat",
+		variant = "danger",
+		art = "players",
+		width = UDim.new(1, 0),
+		layoutOrder = 2,
+	})
+	unseat.Activated:Connect(function()
+		pick("audience", nil)
+	end)
+	unseat.Instance.Parent = body
 
 	local function render()
 		for _, child in grid:GetChildren() do
@@ -277,6 +288,9 @@ function SeatPicker.open(userId: number)
 			child:Destroy()
 		end
 		local spot = Seating.decode(tostring(target:GetAttribute("HR_Spot") or ""))
+		local atTable = spot ~= nil and spot.kind == "table"
+		quick.Instance.Visible = not atTable
+		unseat.Instance.Visible = atTable
 		local targetIsHost = userId == RoomContext.hostUserId()
 		for index, seat in context.tableSeats do
 			local occupant = RoomContext.occupant(seat)

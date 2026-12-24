@@ -44,6 +44,33 @@ local function findRoomFolder(): Instance?
 	return ReplicatedStorage:WaitForChild("HR_Room", 5)
 end
 
+-- Roblox's own sit pose starts from an event that is often missed here, because the server
+-- seats a character the moment it spawns; the player then stands in the chair. Everyone in
+-- a room is always seated, so play the pose ourselves (the avatar's own one when it has it).
+local SIT_ANIMATION = "rbxassetid://2506281703"
+
+local function playSitPose(character: Model, humanoid: Humanoid)
+	local animator = humanoid:WaitForChild("Animator", 10)
+	local animate = character:WaitForChild("Animate", 5)
+	if not (animator and animator:IsA("Animator")) then
+		return
+	end
+	local sit = animate and animate:FindFirstChild("sit")
+	local own = sit and sit:FindFirstChildWhichIsA("Animation")
+	local animation = Instance.new("Animation")
+	animation.AnimationId = if own then own.AnimationId else SIT_ANIMATION
+	local ok, track = pcall(function()
+		return animator:LoadAnimation(animation)
+	end)
+	if not ok or not track then
+		Log.warn("Room", `sit pose failed: {tostring(track)}`)
+		return
+	end
+	track.Looped = true
+	track.Priority = Enum.AnimationPriority.Idle -- over the standing idle, under drinks and emotes
+	track:Play(0)
+end
+
 local function disableControls()
 	local player = Players.LocalPlayer
 	local playerScripts = player:WaitForChild("PlayerScripts")
@@ -63,6 +90,7 @@ local function disableControls()
 		if humanoid and humanoid:IsA("Humanoid") then
 			-- Jumping is what gets a seated character out of a seat.
 			humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+			playSitPose(character, humanoid)
 		end
 	end
 	player.CharacterAdded:Connect(onCharacter)
