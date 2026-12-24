@@ -21,6 +21,7 @@ local GamePicker = require(script.Parent.Parent.UI.Screens.GamePicker)
 local ShopPanel = require(script.Parent.Parent.UI.Screens.ShopPanel)
 local CalledBluffTable = require(script.Parent.CalledBluffTable)
 local StopTheBallTable = require(script.Parent.StopTheBallTable)
+local DealersRunTable = require(script.Parent.DealersRunTable)
 local DealerController = require(script.Parent.DealerController)
 local ChipStacks = require(script.Parent.ChipStacks)
 local SeatStyles = require(script.Parent.SeatStyles)
@@ -126,6 +127,7 @@ function RoomController.start()
 		end
 		CalledBluffTable.start(map, RoomContext.get()) -- the table games
 		StopTheBallTable.start(map)
+		DealersRunTable.start(map)
 		DealerController.start() -- the dealer's idle moves
 		task.spawn(RoomAmbience.start, map) -- decoration only: never holds up the room
 		RoomHeader.new({

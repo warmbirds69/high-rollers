@@ -198,6 +198,22 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 3, refillPerSecond = 1 },
 	},
 
+	-- Dealer's Run. State: the whole match (everyone sees the same; other people's picks are
+	-- only in it once all of them are shown). Pick: which pick this is for, and true to leave.
+	Run_State = {
+		kind = "Event",
+		from = "Server",
+	},
+	Run_Pick = {
+		kind = "Event",
+		from = "Client",
+		args = {
+			Validate.number({ min = 1, max = 9999, integer = true }),
+			Validate.boolean(),
+		},
+		rate = { capacity = 4, refillPerSecond = 1 },
+	},
+
 	-- Called Bluff (room table game). Act: raise or call.
 	Bluff_Act = {
 		kind = "Function",

@@ -12,6 +12,7 @@ local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local RoomStateService = require(script.Parent.RoomStateService)
 local CalledBluffService = require(script.Parent.CalledBluffService)
 local StopTheBallService = require(script.Parent.StopTheBallService)
+local DealersRunService = require(script.Parent.DealersRunService)
 local TableGame = require(script.Parent.TableGame)
 
 local GameService = {}
@@ -21,11 +22,13 @@ type Result = { ok: boolean, message: string? }
 local STARTERS: { [string]: (Player, number) -> Result } = {
 	CalledBluff = CalledBluffService.begin,
 	StopTheBall = StopTheBallService.begin,
+	DealersRun = DealersRunService.begin,
 }
 
 local LEAVERS: { [string]: (Player) -> Result } = {
 	CalledBluff = CalledBluffService.leave,
 	StopTheBall = StopTheBallService.leave,
+	DealersRun = DealersRunService.leave,
 }
 
 -- Out of the game but still in their seat. The game goes on while a person is left in it.

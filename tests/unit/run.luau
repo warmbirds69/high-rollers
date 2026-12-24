@@ -16,6 +16,7 @@ for _, suite in
 		require("./Economy.spec"),
 		require("./CalledBluff.spec"),
 		require("./StopTheBall.spec"),
+		require("./DealersRun.spec"),
 		require("./HostActions.spec"),
 		require("./CameraRules.spec"),
 		require("./Leaderboards.spec"),

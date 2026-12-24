@@ -225,6 +225,40 @@ function PlayingCard.standard(holder: GuiObject, card: number)
 	PlayingCard.sheen(holder)
 end
 
+-- A Dealer's Run card: just a number, big enough to read from across the room.
+function PlayingCard.number(holder: GuiObject, value: number)
+	base(holder)
+	gold({
+		Text = tostring(value),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.84, 0.62),
+	}).Parent =
+		holder
+	for _, corner in { false, true } do
+		gold({
+			Text = tostring(value),
+			AnchorPoint = if corner then Vector2.new(1, 1) else Vector2.zero,
+			Position = if corner then UDim2.fromScale(0.93, 0.965) else UDim2.fromScale(0.07, 0.035),
+			Size = UDim2.fromScale(0.24, 0.14),
+		}).Parent =
+			holder
+	end
+	PlayingCard.sheen(holder)
+end
+
+-- A card with one word on it (STAY, LEAVE).
+function PlayingCard.word(holder: GuiObject, text: string, fill: Color3)
+	base(holder, fill)
+	label({
+		Text = text,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.86, 0.34),
+	}).Parent =
+		holder
+end
+
 function PlayingCard.back(holder: GuiObject)
 	base(holder, BACK_PURPLE)
 	-- An inner gold frame and a turned square behind the crown.
