@@ -1,6 +1,7 @@
 # Putting the Robux shop on sale
 
-The shop has one pass: **VIP**. It stays hidden in the real game until you create it on Roblox, because Roblox only lets the game's owner do that.
+The shop has one pass: **VIP** (id 2133358512, already in `Config/Passes.luau`). The shop shows
+"Coming soon" until you put it on sale on Roblox (step 4), because Roblox only lets the game's owner do that.
 
 Suggested price: **399 Robux**. You can change it on Roblox at any time; the shop always shows Roblox's price.
 

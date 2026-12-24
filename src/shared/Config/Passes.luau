@@ -4,7 +4,8 @@
 --
 -- To put one on sale: Creator Hub > HIGH ROLLERS > Monetization > Passes > Create pass, set
 -- its price there, then copy its asset id into passId (docs/ROBUX-SHOP.md). While passId is
--- 0 the pass is hidden in the live game; Studio shows it with a free test button.
+-- 0 the pass is hidden in the live game; while it's off sale there, the shop says "Coming
+-- soon". Studio always has a free test button instead of a price.
 
 export type Pass = {
 	id: string,
@@ -20,7 +21,7 @@ local Passes = {}
 local list: { Pass } = {
 	{
 		id = "vip",
-		passId = 0,
+		passId = 2133358512,
 		attribute = "HR_VIP",
 		name = "VIP",
 		description = "An all-gold chair, all-gold chips, a gold aura that makes your chair shine and a VIP tag.",

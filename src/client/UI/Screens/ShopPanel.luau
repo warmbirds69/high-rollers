@@ -443,7 +443,8 @@ local function renderCredits(holder: Frame)
 end
 
 local ROBUX = utf8.char(0xE002) -- Roblox's own Robux sign
-local passPrices: { [number]: number | false } = {} -- false = being looked up, or not for sale
+local passPrices: { [number]: number | false } = {} -- false = being looked up
+local OFF_SALE = -1 -- the pass exists but isn't for sale on Roblox
 
 -- The price comes from Roblox, so it is always the one set in the Creator Hub.
 local function passPrice(pass: Passes.Pass): number?
@@ -454,10 +455,11 @@ local function passPrice(pass: Passes.Pass): number?
 			local ok, info = pcall(function()
 				return (MarketplaceService :: any):GetProductInfoAsync(pass.passId, Enum.InfoType.GamePass)
 			end)
-			if ok and type(info) == "table" and info.IsForSale and type(info.PriceInRobux) == "number" then
-				passPrices[pass.passId] = info.PriceInRobux
+			if ok and type(info) == "table" then
+				local onSale = info.IsForSale and type(info.PriceInRobux) == "number"
+				passPrices[pass.passId] = if onSale then info.PriceInRobux else OFF_SALE
 				render()
-			elseif not ok then
+			else
 				passPrices[pass.passId] = nil -- asked again the next time the shop is drawn
 			end
 		end)
@@ -481,14 +483,16 @@ local function passRow(pass: Passes.Pass, order: number): Frame
 	local actions = newActions()
 	if owned then
 		Chip.new({ text = "Owned", tone = "gold", layoutOrder = 1 }).Instance.Parent = actions
-	elseif pass.passId == 0 then
+	elseif RunService:IsStudio() then
 		actionButton("Test it (Studio)", "secondary", 1, function()
 			request("Pass_Test", pass.id)
 		end).Parent =
 			actions
 	else
 		local price = passPrice(pass)
-		if price then
+		if price == OFF_SALE then
+			Chip.new({ text = "Coming soon", tone = "neutral", layoutOrder = 1 }).Instance.Parent = actions
+		elseif price then
 			actionButton(`{ROBUX} {ChipRules.format(price)}`, "primary", 1, function()
 				MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer, pass.passId)
 			end).Parent =
