@@ -21,7 +21,7 @@ HostActions.ALL = table.freeze({
 	"chatUnmute",
 	"voiceMute",
 	"voiceUnmute",
-	"moveSeat", -- needs a table seat number
+	"moveSeat", -- with a table seat number, or without one for any open seat
 	"toAudience",
 	"modAdd",
 	"modRemove",

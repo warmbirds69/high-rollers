@@ -127,17 +127,25 @@ function sitPlayer(player: Player)
 	end
 end
 
-local function move(player: Player, kind: Seating.Kind, requested: number?)
+local function move(player: Player, kind: Seating.Kind, requested: number?, quick: boolean?)
 	-- Players in a table game stay put until it ends or they leave it.
 	if player:GetAttribute("HR_InMatch") == true then
 		NetServer.fire("Seat_Refused", player, "InMatch")
 		return
 	end
 	-- Only the host picks a specific seat; everyone else gets the next free one.
-	local index = if RoomStateService.isHost(player) then requested else nil
+	local isHost = RoomStateService.isHost(player)
+	local index = if isHost then requested else nil
+	if quick then
+		index = Seating.quick(state, player.UserId, isHost)
+		if not index then
+			NetServer.fire("Seat_Refused", player, "Full")
+			return
+		end
+	end
 	local before = Seating.spotOf(state, player.UserId)
 	local oldSpot = if before then { kind = before.kind, index = before.index } else nil
-	local spot, reason = Seating.request(state, player.UserId, kind, index, RoomStateService.isHost(player))
+	local spot, reason = Seating.request(state, player.UserId, kind, index, isHost)
 	if not spot then
 		if reason ~= "SameSpot" then
 			NetServer.fire("Seat_Refused", player, reason)
@@ -157,11 +165,18 @@ local REFUSED_TEXT = {
 	Invalid = "That seat isn't available.",
 }
 
--- Host tool: move another player to a table seat (index) or the audience.
+-- Host tool: move another player to a table seat (index, or nil for any open one) or the
+-- audience.
 -- The host seat stays the host's.
 function SeatService.hostMove(player: Player, kind: Seating.Kind, index: number?): (boolean, string?)
 	if player:GetAttribute("HR_InMatch") == true then
 		return false, "They're in a table game right now."
+	end
+	if kind == "table" and not index then
+		index = Seating.quick(state, player.UserId, false)
+		if not index then
+			return false, "No free seats right now."
+		end
 	end
 	local current = Seating.spotOf(state, player.UserId)
 	if current and current.kind == kind and (index == nil or current.index == index) then
@@ -306,10 +321,13 @@ function SeatService.init()
 		prepare(seat)
 	end
 
-	NetServer.on("Seat_Request", function(player: Player, request: { kind: Seating.Kind, index: number? })
-		-- Shape, kind and index range were validated by NetServer.
-		move(player, request.kind, request.index)
-	end)
+	NetServer.on(
+		"Seat_Request",
+		function(player: Player, request: { kind: Seating.Kind, index: number?, quick: boolean? })
+			-- Shape, kind and index range were validated by NetServer.
+			move(player, request.kind, request.index, request.quick and request.kind == "table")
+		end
+	)
 	Log.info("Room", `{env.displayName}: {env.tableSeats} table seats, {env.audienceSpots} audience spots`)
 end
 

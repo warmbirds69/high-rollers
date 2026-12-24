@@ -78,9 +78,6 @@ local function act(
 	elseif action == "voiceMute" or action == "voiceUnmute" then
 		VoiceService.setMutedByHost(target, action == "voiceMute")
 	elseif action == "toAudience" or action == "moveSeat" then
-		if action == "moveSeat" and not request.seat then
-			return { ok = false, message = "Pick a seat first." }
-		end
 		local moved: boolean, message: string?
 		if action == "moveSeat" then
 			moved, message = SeatService.hostMove(target, "table", request.seat)
