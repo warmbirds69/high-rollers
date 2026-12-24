@@ -121,3 +121,13 @@ If the clink/chime makes no sound or prints a sound warning in Output, tell me a
 ## Chip pile hover (update)
 - [ ] Move the mouse over anyone's chip pile: the whole pile gets a gold outline and a tag shows "Your chips" or "<name>'s chips" with the exact total.
 - [ ] Moving off the pile hides it; the number updates if their chips change while you hover.
+
+## New drinks and buying a round
+
+1. Open the Chip shop, **Drinks** tab. There are three: Fizz Pop (a little glass), Frosty Soda Mug
+   and Sparkling Grape Juice, each with a picture of the real model.
+2. Buy one. It sits in your right hand. Click an empty part of the screen to chug, press Q to toast.
+3. Sit at the table and press **Round** on any drink. One lands in front of everyone at the table
+   (AI players too), everybody slams it down at the same moment, drinks it and puts it down empty.
+4. If you were holding your own drink, it comes back afterwards with the same chugs left.
+5. Rounds need someone at the table, and there is a 12 second pause between them.

@@ -5,6 +5,8 @@
 --   * Session items are owned until the player leaves (this server's memory only).
 --   * Drinks hold `sips` chugs (Shop_Sip); finished, they can be bought again. One drink
 --     at a time: a new drink replaces the one in your hand.
+--   * A round (Shop_Round) is one drink for everyone at the table, drunk on the spot: every
+--     client plays it from Shop_RoundPoured. Chugs and toasts wait until it's over.
 --   * Unique items (Royal Throne): one owner per room; the owner's name is published on
 --     ReplicatedStorage.HR_Room as attribute "Taken_<itemId>".
 --   * Keepsakes are saved to the profile (CosmeticsService) and worn in every server.
@@ -16,6 +18,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local SessionShop = require(ReplicatedStorage.Shared.Config.SessionShop)
 local ChipRules = require(ReplicatedStorage.Shared.Room.ChipRules)
@@ -25,6 +28,7 @@ local Log = require(ReplicatedStorage.Shared.Util.Log)
 local ProfileService = require(script.Parent.Parent.Common.ProfileService)
 local CosmeticsService = require(script.Parent.Parent.Common.CosmeticsService)
 local ChipService = require(script.Parent.ChipService)
+local SeatService = require(script.Parent.SeatService)
 
 local SessionShopService = {}
 
@@ -225,6 +229,46 @@ local function buy(player: Player, request: { itemId: string, keepsake: boolean 
 	return { ok = true }
 end
 
+-- A round for the table: os.clock() of the last one in this room.
+local lastRound: number? = nil
+
+local function seatedCount(): number
+	local count = 0
+	for i = 1, SeatService.tableSeatCount() do
+		if SeatService.tableOccupant(i) ~= 0 then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Whether a round is being drunk right now.
+local function roundOn(now: number): boolean
+	return lastRound ~= nil and now - lastRound < SessionShop.ROUND_TIMES.over + 0.5
+end
+
+local function buyRound(player: Player, request: { itemId: string }): Result
+	local item = SessionShop.get(request.itemId)
+	local now = os.clock()
+	local balance = ChipService.balance(player)
+	local ok, reason, price = SessionShop.checkRound(item, balance, seatedCount(), lastRound, now)
+	if not ok or not item or not price then
+		if reason == "TooPoor" and price then
+			return { ok = false, message = `You need {ChipRules.format(price - balance)} more chips.` }
+		end
+		return { ok = false, message = SessionShop.REFUSAL_TEXT[reason or "Unknown"] }
+	end
+	if not ChipService.spend(player, price) then
+		return { ok = false, message = SessionShop.REFUSAL_TEXT.TooPoor }
+	end
+	lastRound = now
+	-- Started a moment ahead, so every screen slams at the same time.
+	NetServer.fireAll("Shop_RoundPoured", player.DisplayName, item.id, Workspace:GetServerTimeNow() + 0.4)
+	NetServer.fireAll("Shop_Announce", `{player.DisplayName} bought the table a round of {item.name}`)
+	Log.info("Shop", `{player.Name} bought a round of {item.id} for {price}`)
+	return { ok = true }
+end
+
 -- One play of an emote.
 local function use(player: Player, request: { itemId: string }): Result
 	local item = SessionShop.get(request.itemId)
@@ -292,6 +336,7 @@ function SessionShopService.init()
 	NetServer.handle("Shop_Buy", buy)
 	NetServer.handle("Shop_Equip", equip)
 	NetServer.handle("Shop_Use", use)
+	NetServer.handle("Shop_Round", buyRound)
 	-- A chug of your drink: a short cooldown, only while holding one. The last chug
 	-- finishes the drink (after its animation).
 	local lastSip: { [Player]: number } = {}
@@ -303,6 +348,7 @@ function SessionShopService.init()
 			or not left
 			or left <= 0
 			or now - (lastSip[player] or 0) < 2.6
+			or roundOn(now)
 		then
 			return
 		end
@@ -324,7 +370,11 @@ function SessionShopService.init()
 	local lastToast: { [Player]: number } = {}
 	NetServer.on("Shop_Toast", function(player: Player)
 		local now = os.clock()
-		if player:GetAttribute(SessionShop.ATTRIBUTE.drink) == nil or now - (lastToast[player] or 0) < 6 then -- one toast per 6 s per player, so spamming Q does nothing
+		if
+			player:GetAttribute(SessionShop.ATTRIBUTE.drink) == nil
+			or now - (lastToast[player] or 0) < 6 -- so spamming Q does nothing
+			or roundOn(now)
+		then
 			return
 		end
 		lastToast[player] = now

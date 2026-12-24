@@ -144,6 +144,28 @@ return function()
 			H.equal((SessionShop.checkUse(toast, 5, nil, 0, { hasNeed = true })), true, "glass")
 		end)
 
+		H.test("a round: needs someone at the table, the chips and a pause between rounds", function()
+			local soda = SessionShop.get("drink_soda") :: any
+			local price = soda.roundPrice
+			local ok, _, cost = SessionShop.checkRound(soda, price, 3, nil, 0)
+			H.equal(ok, true, "can buy")
+			H.equal(cost, price, "one price for the whole table")
+			local _, poor = SessionShop.checkRound(soda, price - 1, 3, nil, 0)
+			H.equal(poor, "TooPoor", "too few chips")
+			local _, nobody = SessionShop.checkRound(soda, price, 0, nil, 0)
+			H.equal(nobody, "NoTable", "empty table")
+			local _, soon = SessionShop.checkRound(soda, price, 3, 100, 101)
+			H.equal(soon, "RoundSoon", "too soon")
+			H.equal(
+				(SessionShop.checkRound(soda, price, 3, 100, 100 + SessionShop.ROUND_COOLDOWN)),
+				true,
+				"after the pause"
+			)
+			local _, chair = SessionShop.checkRound(SessionShop.get("seat_velvet"), 99999, 3, nil, 0)
+			H.equal(chair, "Unknown", "only drinks come in rounds")
+			H.equal(SessionShop.ROUND_COOLDOWN > SessionShop.ROUND_TIMES.over, true, "rounds never overlap")
+		end)
+
 		H.test("catalogue is sane", function()
 			for _, item in SessionShop.items do
 				H.equal(item.price > 0, true, `{item.id} price`)
@@ -163,6 +185,11 @@ return function()
 				if item.kind == "sips" then
 					H.equal((item.sips or 0) > 0, true, `{item.id} chugs`)
 					H.equal(item.keepsakePrice, nil, `{item.id} drinks are never kept`)
+					H.equal(
+						(item.roundPrice or 0) > item.price,
+						true,
+						`{item.id} a round costs more than one`
+					)
 				end
 				if item.unique then
 					H.equal(item.keepsakePrice, nil, `{item.id} one-per-room items are never kept`)

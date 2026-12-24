@@ -65,6 +65,12 @@ function BallWheel.new(parent: Instance, spot: TableSpot.Spot): Rig
 	local model = ReplicatedStorage.Shared.Models.BallWheel:Clone() :: Model
 	local scale = spot.radius / (model:GetAttribute("HR_Radius") :: number)
 	local target = model:FindFirstChild("Target") :: Model
+	-- Both turn, scale and stand on the Root part at their middle. Rojo's live sync leaves
+	-- PrimaryPart empty, and without it Roblox uses the middle of whatever box fits the parts,
+	-- which sinks the wheel into the table and puts the target on the wrong side.
+	for _, piece in { model, target } do
+		piece.PrimaryPart = piece:FindFirstChild("Root") :: BasePart
+	end
 	local bulbsA = model:FindFirstChild("BulbsA") :: BasePart
 	local bulbsB = model:FindFirstChild("BulbsB") :: BasePart
 	target.Parent = nil -- shown by setTarget

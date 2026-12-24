@@ -17,6 +17,7 @@ Sound.LEVELS = {
 	ambience = 0.7, -- room tone and the chips/glasses now and then
 	cards = 0.8,
 	chips = 0.9,
+	drinks = 0.8, -- gulps, and glasses on the table
 	ui = 0.6, -- clicks, chimes
 	games = 0.8, -- game effects that aren't cards or chips
 }
@@ -65,6 +66,26 @@ Sound.SOUNDS = {
 		ids = { 9114125746, 9114125979 },
 		volume = 0.18,
 		speed = NumberRange.new(1.15, 1.35),
+	},
+	-- A whole table of drinks slammed down at once.
+	drinkThud = {
+		group = "drinks",
+		ids = { 9120967279 }, -- Wood Table 1
+		volume = 1,
+		speed = NumberRange.new(0.82, 0.9),
+	},
+	-- Glass on the table.
+	drinkClink = {
+		group = "drinks",
+		ids = { 9114076521 }, -- Dinner Plates 3
+		volume = 0.5,
+		speed = NumberRange.new(0.9, 1.15),
+	},
+	drinkGulp = {
+		group = "drinks",
+		ids = { 9114171960, 9114172109, 9114172114 }, -- Drinking Cu Gulping 5, 6, 7
+		volume = 0.5,
+		speed = NumberRange.new(0.95, 1.1),
 	},
 } :: { [string]: Def }
 
