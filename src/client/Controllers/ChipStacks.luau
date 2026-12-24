@@ -20,6 +20,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local ChipRules = require(ReplicatedStorage.Shared.Room.ChipRules)
+local TableFx = require(script.Parent.TableFx)
 local Seating = require(ReplicatedStorage.Shared.Room.Seating)
 local Sfx = require(script.Parent.Sfx)
 
@@ -459,6 +460,57 @@ local function wobble(now: number)
 			end
 		end
 	end
+end
+
+local isAway = false
+
+-- Something heavy landed on the table: every tower hops, higher chips a little higher.
+function ChipStacks.jolt()
+	for _, stack in stacks do
+		for _, tower in stack.towers do
+			for level, piece in tower.pieces do
+				TableFx.hop(piece, 0.7 + level * 0.12)
+			end
+		end
+	end
+end
+
+-- Clears the table for a game that needs all of it (true): every tower slides off towards
+-- its owner and out of sight. false: they drop back where they were.
+function ChipStacks.setAway(away: boolean)
+	local parts = root
+	if not parts or isAway == away then
+		return
+	end
+	isAway = away
+	if not away then
+		parts.Parent = workspace
+		for _, stack in stacks do
+			render(stack, false)
+		end
+		ChipStacks.jolt()
+		return
+	end
+	for _, stack in stacks do
+		local base = stack.base
+		if base then
+			local off = -base.LookVector * 2.2 - Vector3.new(0, 3.2, 0)
+			for _, tower in stack.towers do
+				for _, piece in tower.pieces do
+					TweenService:Create(
+						piece,
+						TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+						{ CFrame = piece.CFrame + off }
+					):Play()
+				end
+			end
+		end
+	end
+	task.delay(0.5, function()
+		if isAway then
+			parts.Parent = nil
+		end
+	end)
 end
 
 ---------------------------------------------------------------- hover

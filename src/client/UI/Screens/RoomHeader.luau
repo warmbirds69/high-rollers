@@ -38,7 +38,7 @@ local REFUSED_TEXT = {
 	HostOnly = "That seat is the host's.",
 	Full = "No free seats right now.",
 	Invalid = "That seat isn't available.",
-	InMatch = "You're in a Called Bluff match. Forfeit first to leave the table.",
+	InMatch = "You're in a match. Tag out first to leave the table.",
 }
 
 local RoomHeader = {}
