@@ -14,6 +14,7 @@ local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
+local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Button = require(script.Parent.Parent.Components.Button)
 local Panel = require(script.Parent.Parent.Components.Panel)
 local Toast = require(script.Parent.Parent.Components.Toast)
@@ -23,6 +24,7 @@ local GamePicker = {}
 
 local CARD_W = 292
 local PICTURE_H = 176
+local PHONE_PICTURE_H = 96 -- so the Play buttons show without scrolling
 local TAP_H = 58 -- still a comfortable tap once the UI is scaled down for a phone
 local ABOVE_SEATS = 8 -- gap between the button and the row of people at the table
 
@@ -63,7 +65,7 @@ local function card(entry: Games.Game, order: number): Frame
 		Name = "Picture",
 		AutoButtonColor = false,
 		LayoutOrder = 1,
-		Size = UDim2.new(1, 0, 0, PICTURE_H),
+		Size = UDim2.new(1, 0, 0, if Viewport.isPhone() then PHONE_PICTURE_H else PICTURE_H),
 		BackgroundColor3 = Theme.Color.PurpleDeep,
 		Image = if entry.picture ~= 0 then `rbxassetid://{entry.picture}` else "",
 		ScaleType = Enum.ScaleType.Crop,
@@ -134,12 +136,17 @@ function GamePicker.start(folder: Instance)
 	local player = Players.LocalPlayer
 	local button =
 		Button.new({ text = "Play Game", variant = "primary", size = "large", width = UDim.new(0, 210) })
-	local instance = button.Instance
-	instance.Name = "PlayGame"
-	instance.Size = UDim2.fromOffset(220, TAP_H)
-	instance.AnchorPoint = Vector2.new(0.5, 1)
-	instance.Visible = false
-	instance.Parent = main
+	button.Instance.Size = UDim2.fromScale(1, 1)
+	-- The button has a UIScale of its own (for presses), so the layer's goes on a holder.
+	local instance: Frame = Create("Frame", {
+		Name = "PlayGame",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(220, TAP_H),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Visible = false,
+		Children = { button.Instance },
+		Parent = main,
+	})
 	Layers.applyScale(instance)
 	button.Activated:Connect(function()
 		PanelHost.show(getPanel())

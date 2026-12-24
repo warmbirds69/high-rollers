@@ -33,7 +33,6 @@ function LeftRail.new(): LeftRail
 	local root: Frame = Create("Frame", {
 		Name = "LeftRail",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(Theme.Space.S, Theme.Space.L),
 		Size = UDim2.fromOffset(TILE, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Visible = false,
@@ -42,7 +41,15 @@ function LeftRail.new(): LeftRail
 		},
 		Parent = Layers.get().Main,
 	})
-	Layers.applyScale(root)
+	-- Emotes add tiles: on a short screen they shrink so the last one stays on it.
+	Layers.applyScale(root, nil, function(screen)
+		return Vector2.new(math.huge, screen.Y - Theme.Space.L * 2)
+	end)
+	local function place()
+		root.Position = UDim2.fromOffset(Theme.Space.S - Layers.Edge:get().X, Theme.Space.L)
+	end
+	Layers.Edge.Changed:Connect(place)
+	place()
 
 	local buttons: { [string]: IconButton.IconButton } = {}
 

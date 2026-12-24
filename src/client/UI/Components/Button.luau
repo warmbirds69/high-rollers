@@ -36,6 +36,7 @@ export type Button = {
 	setText: (self: Button, text: string) -> (),
 	setDisabled: (self: Button, disabled: boolean) -> (),
 	setLoading: (self: Button, loading: boolean) -> (),
+	setIconOnly: (self: Button, iconOnly: boolean) -> (), -- needs an icon or art
 }
 
 type Colors = {
@@ -260,6 +261,10 @@ function Button.new(props: Props): Button
 			spinTween = nil
 		end
 		refresh()
+	end
+
+	function self:setIconOnly(iconOnly: boolean)
+		label.Visible = not iconOnly
 	end
 
 	refresh()

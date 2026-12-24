@@ -13,6 +13,8 @@ local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Layers = require(script.Parent.Parent.Core.Layers)
+local ScreenState = require(script.Parent.Parent.Core.ScreenState)
+local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Button = require(script.Parent.Parent.Components.Button)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
@@ -191,7 +193,21 @@ function RoomHeader.new(options: Options)
 		},
 		Parent = Layers.get().Main,
 	})
-	Layers.applyScale(root)
+	-- Keeps clear of the left rail, which starts at the same height.
+	Layers.applyScale(root, nil, function(screen)
+		return Vector2.new(screen.X - 2 * 68, math.huge)
+	end)
+
+	-- Phones: the buttons show their icon only and the details keep to the essentials.
+	local function layOut()
+		local phone = Viewport.isPhone()
+		for _, button in { leaveTable, joinTable, changeSeat, leave } do
+			button:setIconOnly(phone)
+		end
+		divider.Visible = not phone
+	end
+	Viewport.Breakpoint.Changed:Connect(layOut)
+	layOut()
 
 	local shownHostId = 0
 	local function paintHost(userId: number)
@@ -239,10 +255,12 @@ function RoomHeader.new(options: Options)
 			paintHost(hostId)
 			local host = Players:GetPlayerByUserId(hostId)
 			local hostName = if host then host.DisplayName else "away"
-			table.insert(
-				parts,
-				`Hosted by <font color="#D4AF37">{(string.gsub(hostName, "[<>&]", ""))}</font>`
-			)
+			if not Viewport.isPhone() then
+				table.insert(
+					parts,
+					`Hosted by <font color="#D4AF37">{(string.gsub(hostName, "[<>&]", ""))}</font>`
+				)
+			end
 		end
 		local code = attr(folder, "JoinCode", "")
 		if code ~= "" then
@@ -250,7 +268,9 @@ function RoomHeader.new(options: Options)
 			table.insert(parts, `{lock}Code <b>{code}</b>`)
 		end
 		table.insert(parts, `{count(options.tableSeats)}/{#options.tableSeats} seated`)
-		table.insert(parts, `{count(options.audienceSpots)}/{#options.audienceSpots} watching`)
+		if not Viewport.isPhone() then
+			table.insert(parts, `{count(options.audienceSpots)}/{#options.audienceSpots} watching`)
+		end
 		meta.Text = table.concat(parts, "  ·  ")
 
 		local spot = player:GetAttribute("HR_Spot")
@@ -263,7 +283,7 @@ function RoomHeader.new(options: Options)
 		changeSeat.Instance.Visible = hostId ~= 0 and hostId == player.UserId and not inMatch
 		leave.Instance.Visible = not inMatch
 		-- Players in a match get the slim match strip here instead (BluffHud).
-		root.Visible = not inMatch
+		root.Visible = not inMatch and not ScreenState.HideRoomHeader:get()
 	end
 
 	leaveTable.Activated:Connect(function()
@@ -299,6 +319,8 @@ function RoomHeader.new(options: Options)
 		end
 	end
 	player:GetAttributeChangedSignal("HR_InMatch"):Connect(refresh)
+	ScreenState.HideRoomHeader.Changed:Connect(refresh)
+	Viewport.Breakpoint.Changed:Connect(refresh)
 	for _, name in { "RoomName", "JoinCode", "Private", "HostUserId" } do
 		folder:GetAttributeChangedSignal(name):Connect(refresh)
 	end

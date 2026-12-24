@@ -16,6 +16,8 @@ local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
+local ScreenState = require(script.Parent.Parent.Core.ScreenState)
+local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Button = require(script.Parent.Parent.Components.Button)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local BallWheel = require(script.Parent.Parent.Parent.Controllers.BallWheel)
@@ -28,6 +30,7 @@ local STRIP_H = 44
 local BUTTON_H = 64
 local STRIP_W = 470
 local ROW_H = 26
+local BOARD_W = 190
 local PRESS = "HR_StopBall"
 
 local ui: any = nil
@@ -128,23 +131,40 @@ local function build()
 		Name = "BallBoard",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 74, 0.5, 0),
-		Size = UDim2.fromOffset(190, 0),
+		Size = UDim2.fromOffset(BOARD_W, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Visible = false,
 		Children = { Style.list(Enum.FillDirection.Vertical, 4) },
 		Parent = main,
 	})
-	Layers.applyScale(board)
+	Layers.applyScale(board, nil, function(screen)
+		return Vector2.new(math.huge, screen.Y - 48)
+	end)
+	-- Beside the left rail, which sits nearer the edge on a phone.
+	local function boardLeft(): number
+		return if Viewport.isPhone() then 60 - Layers.Edge:get().X else 74
+	end
+	local function place()
+		board.Position = UDim2.new(0, boardLeft(), 0.5, if Viewport.isPhone() then 20 else 0) -- clear of the strip
+	end
+	Layers.Edge.Changed:Connect(place)
+	Viewport.Breakpoint.Changed:Connect(place)
+	place()
 
 	local stop = Button.new({ text = "STOP", variant = "primary", size = "large", width = UDim.new(0, 220) })
 	stop.Instance.Name = "StopBall"
 	stop.Instance.Size = UDim2.fromOffset(240, BUTTON_H) -- easy to hit on a phone too
-	stop.Instance.AnchorPoint = Vector2.new(0.5, 1)
-	stop.Instance.Position = UDim2.new(0.5, 0, 1, -Theme.Space.XL)
 	stop.Instance.Visible = false
-	stop.Instance.Parent = main
-	Layers.applyScale(stop.Instance)
+	-- The button has a UIScale of its own (for presses), so the layer's goes on a holder.
+	Layers.applyScale(Create("Frame", {
+		Name = "StopHolder",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -Theme.Space.XL),
+		Size = stop.Instance.Size,
+		Children = { stop.Instance },
+		Parent = main,
+	}))
 	-- Counts from the moment the button goes down, not when it is let go.
 	stop.Instance.MouseButton1Down:Connect(function()
 		onPress()
@@ -161,7 +181,25 @@ local function build()
 		Children = { Style.list(Enum.FillDirection.Horizontal, 10) },
 		Parent = main,
 	})
-	Layers.applyScale(choices)
+	-- Centred, unless a narrow screen would put it over the players' list.
+	local function pastBoard(): number
+		return if Viewport.isPhone() then boardLeft() + BOARD_W * Layers.Scale:get() + 8 else 0
+	end
+	local _, refit = Layers.applyScale(choices, nil, function(screen)
+		return Vector2.new(screen.X - pastBoard() - 8, math.huge)
+	end)
+	local function placeChoices()
+		local centre = pastBoard() + choices.AbsoluteSize.X / 2
+		local shift = math.max(0, centre - main.AbsoluteSize.X / 2)
+		choices.Position = UDim2.new(0.5, shift, 1, -Theme.Space.L)
+	end
+	choices:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeChoices)
+	main:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeChoices)
+	Layers.Edge.Changed:Connect(function()
+		refit()
+		placeChoices()
+	end)
+	placeChoices()
 	for i, id in StopTheBall.LATER_TWISTS do
 		local twist = StopTheBall.TWISTS[id]
 		local card = Create("TextButton", {
@@ -169,7 +207,7 @@ local function build()
 			Text = "",
 			AutoButtonColor = true,
 			LayoutOrder = i,
-			Size = UDim2.fromOffset(158, 76),
+			Size = UDim2.fromOffset(if Viewport.isPhone() then 140 else 158, 76),
 			BackgroundColor3 = Theme.Color.Purple,
 			Children = {
 				Style.corner(Theme.Radius.Card),
@@ -357,10 +395,7 @@ function BallHud.render(state, round, me: number?)
 			if seatRow then
 				seatRow.Visible = true
 			end
-			local header = ui.main:FindFirstChild("RoomHeader")
-			if header then
-				header.Visible = true
-			end
+			ScreenState.HideRoomHeader:set(false)
 			Toast.setTop(nil)
 		end
 		return
@@ -370,11 +405,8 @@ function BallHud.render(state, round, me: number?)
 	end
 	local scale = Layers.Scale:get()
 	-- In the game: no room header, so there is more room for the wheel. Watching: it stays.
-	local header = ui.main:FindFirstChild("RoomHeader")
 	local playing = me ~= nil
-	if header then
-		header.Visible = not playing
-	end
+	ScreenState.HideRoomHeader:set(playing)
 	local top = if playing then STRIP_TOP else STRIP_BELOW_HEADER
 	stripBottom = (top + STRIP_H) * scale
 	ui.strip.Position = UDim2.new(0.5, 0, 0, top * scale)
