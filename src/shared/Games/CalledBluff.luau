@@ -45,6 +45,7 @@ CalledBluff.LUCKY_CHANCE = 0.05
 
 -- The dealer's timing (seconds). At the start of a match he shuffles first; every round
 -- he deals one card at a time round the table, starting with whoever plays first.
+CalledBluff.PUSH_TIME = 2.2 -- before the first shuffle he pushes the House Prize in
 CalledBluff.SHUFFLE_TIME = 2.6
 CalledBluff.DEAL_STEP = 0.24 -- between two cards
 CalledBluff.DEAL_RELEASE = 0.7 -- the card leaves his hand this far into its step

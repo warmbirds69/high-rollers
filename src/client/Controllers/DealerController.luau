@@ -390,6 +390,12 @@ function DealerController.hand(side: string): BasePart?
 	return if h and h:IsA("BasePart") then h else nil
 end
 
+-- While a match runs he watches whoever's turn it is (the table sets this).
+local focus: (() -> Vector3?)? = nil
+function DealerController.setFocus(fn: (() -> Vector3?)?)
+	focus = fn
+end
+
 ---------------------------------------------------------------- gameplay moves
 
 local function blend(a: Pose, b: Pose, f: number): Pose
@@ -476,6 +482,74 @@ DealerController.register("shuffle", function(t)
 	return track(SHUFFLE, t)
 end)
 
+-- Pushing the House Prize in (CalledBluff.PUSH_TIME): reach both hands to the pile,
+-- lean in with his shoulders and body and drive it forward, let it go (it glides on to
+-- the middle), watch it land, back to rest. PUSH_KEYS tells the table when.
+DealerController.PUSH_KEYS = { contact = 0.35, release = 0.85, landed = 2.0, done = 2.2 }
+local PUSH_REACH: Pose = {
+	RightShoulder = v(44, 0, -10),
+	RightElbow = v(6),
+	LeftShoulder = v(44, 0, 10),
+	LeftElbow = v(6),
+	Waist = v(-16),
+	Neck = v(-10),
+}
+local PUSH_DRIVE: Pose = {
+	RightShoulder = v(62, 0, -12),
+	RightElbow = v(-26),
+	LeftShoulder = v(62, 0, 12),
+	LeftElbow = v(-26),
+	Waist = v(-28),
+	Neck = v(6),
+	RightHip = v(14),
+	LeftHip = v(14),
+}
+local PUSH_WATCH: Pose = { Waist = v(-8), Neck = v(-4), RightShoulder = v(10), LeftShoulder = v(10) }
+local PUSH: { { number | Pose } } = {
+	{ 0.35, PUSH_REACH },
+	{ 0.85, PUSH_DRIVE },
+	{ 1.15, PUSH_WATCH },
+	{ 2.0, PUSH_WATCH },
+	{ 2.2, {} },
+}
+DealerController.register("push", function(t)
+	return track(PUSH, t)
+end)
+
+-- Points at a player (the one who lost the call). data = { yaw }.
+DealerController.register("point", function(t, data)
+	local yaw = data.yaw or 0
+	local arm = if yaw < 0 then "Right" else "Left"
+	local side = if arm == "Right" then 1 else -1
+	local pose: Pose = {
+		[`{arm}Shoulder`] = v(70, 0, side * math.clamp(math.abs(yaw) * 0.6, 0, 50)),
+		[`{arm}Elbow`] = v(-20),
+		Waist = v(0, yaw * 0.4, 0),
+		Neck = v(4, yaw * 0.45, 0),
+	}
+	return track({ { 0.3, pose }, { 1.1, pose }, { 1.5, {} } }, t)
+end)
+
+-- Applauds the winner. data = { yaw }.
+DealerController.register("clap", function(t, data)
+	if t > 2.4 then
+		return nil
+	end
+	local yaw = data.yaw or 0
+	local env = smooth(t / 0.3) * smooth((2.4 - t) / 0.4)
+	local beat = math.abs(math.sin(t * 9))
+	local out: Pose = {}
+	add(out, {
+		RightShoulder = v(58, 0, -18 + beat * 12),
+		RightElbow = v(50),
+		LeftShoulder = v(58, 0, 18 - beat * 12),
+		LeftElbow = v(50),
+		Waist = v(2, yaw * 0.35, 0),
+		Neck = v(8, yaw * 0.45, 0),
+	}, env)
+	return out
+end)
+
 -- Dealing: the left hand holds the deck; for each card the right hand goes to the deck,
 -- swings towards the player and lets go (at DEAL_RELEASE of the step), then comes back.
 -- data = { step, yaws = { degrees to each card's player, + = his left } }.
@@ -522,7 +596,22 @@ local function apply(pose: Pose)
 	end
 end
 
-local function frame(now: number)
+local shown: Pose = {} -- what's on screen, eased towards each frame's pose
+local lookYaw, lookPitch = 0, 0
+local SMALL_IDLES = { tapFingers = true, shiftWeight = true, adjustSleeves = true }
+
+-- Eases the shown pose towards `pose` (so switching moves never snaps), then applies it.
+local function ease(pose: Pose, dt: number)
+	local k = 1 - math.exp(-dt * 20)
+	for _, name in JOINTS do
+		local target = pose[name] or Vector3.zero
+		local current = shown[name] or Vector3.zero
+		shown[name] = current:Lerp(target, k)
+	end
+	apply(shown)
+end
+
+local function frame(now: number, dt: number)
 	local pose: Pose = {}
 	-- Breathing, always.
 	local breath = math.sin(now * 1.7)
@@ -538,13 +627,30 @@ local function frame(now: number)
 		local out = ACTIONS[job.name](now - job.start, job.data)
 		if out then
 			add(pose, out, 1)
-			apply(pose)
+			ease(pose, dt)
 			return
 		end
 		table.remove(queue, 1)
 	end
+	-- In a match: he watches whoever's turn it is (small idle moves still play).
+	local target = focus and focus()
+	if target and root then
+		local d = (root :: BasePart).CFrame:PointToObjectSpace(target)
+		local yaw = math.clamp(math.deg(math.atan2(-d.X, -d.Z)), -70, 70)
+		local pitch = math.clamp(math.deg(math.atan2(d.Y - 1.5, math.sqrt(d.X * d.X + d.Z * d.Z))), -30, 15)
+		local k = 1 - math.exp(-dt * 5)
+		lookYaw += (yaw - lookYaw) * k
+		lookPitch += (pitch - lookPitch) * k
+		add(pose, { Neck = v(lookPitch * 0.8, lookYaw * 0.65, 0), Waist = v(0, lookYaw * 0.3, 0) }, 1)
+	else
+		lookYaw *= 0.9
+		lookPitch *= 0.9
+	end
 	if #queue == 0 then
 		local slot = currentSlot(now)
+		if slot and target and not SMALL_IDLES[slot.idle.name] then
+			slot = nil
+		end
 		if slot then
 			local t = (now - slot.start) / slot.duration
 			add(pose, sample(slot.idle, t), slot.amp)
@@ -564,7 +670,49 @@ local function frame(now: number)
 			end
 		end
 	end
-	apply(pose)
+	ease(pose, dt)
+end
+
+-- A warm spotlight from above and a violet rim light behind him, so he reads as the
+-- person running the table.
+local function lights(model: Model)
+	local h = model:FindFirstChild("Head")
+	local r = model:FindFirstChild("HumanoidRootPart")
+	if not (h and r and h:IsA("BasePart") and r:IsA("BasePart")) then
+		return
+	end
+	local rig = Instance.new("Folder")
+	rig.Name = "HR_DealerLights"
+	local key = Instance.new("Part")
+	key.Anchored, key.CanCollide, key.CanQuery, key.CanTouch = true, false, false, false
+	key.Transparency = 1
+	key.Size = Vector3.new(0.2, 0.2, 0.2)
+	key.CFrame = CFrame.lookAt(
+		h.Position + Vector3.new(0, 7, 0) + r.CFrame.LookVector * 2.4,
+		h.Position - Vector3.new(0, 1, 0)
+	)
+	local spot = Instance.new("SpotLight")
+	spot.Face = Enum.NormalId.Front
+	spot.Angle = 45
+	spot.Range = 16
+	spot.Brightness = 2.4
+	spot.Color = Color3.fromRGB(255, 226, 180)
+	spot.Shadows = true
+	spot.Parent = key
+	key.Parent = rig
+	local rim = key:Clone()
+	rim:ClearAllChildren()
+	rim.CFrame = CFrame.new(h.Position + Vector3.new(0, 1.2, 0) - r.CFrame.LookVector * 2.2)
+	local glow = Instance.new("PointLight")
+	glow.Color = Color3.fromRGB(150, 90, 255)
+	glow.Range = 9
+	glow.Brightness = 1.4
+	glow.Parent = rim
+	rim.Parent = rig
+	rig.Parent = Workspace
+	model.Destroying:Connect(function()
+		rig:Destroy()
+	end)
 end
 
 local function attach(model: Model)
@@ -587,9 +735,96 @@ local function attach(model: Model)
 	local epoch = model:GetAttribute("HR_DealerEpoch") or 0
 	local rng = Random.new(seed)
 	schedule = { rng = rng, slot = newSlot(rng, epoch) }
+	lights(model)
+end
+
+-- The AI players' characters (server TableBots) sit in their chairs.
+local SEATED: Pose = {
+	RightHip = v(90, 0, 4),
+	LeftHip = v(90, 0, -4),
+	RightKnee = v(-90),
+	LeftKnee = v(-90),
+	RightShoulder = v(26, 0, 4),
+	LeftShoulder = v(26, 0, -4),
+	RightElbow = v(40),
+	LeftElbow = v(40),
+}
+local seated: { [Model]: { [string]: Motor6D } } = {}
+
+local function seat(model: Model)
+	local joints = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("Motor6D") then
+			joints[d.Name] = d
+		end
+	end
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+	if animator then
+		animator:Destroy()
+	end
+	seated[model] = joints
+	model.Destroying:Connect(function()
+		seated[model] = nil
+	end)
+end
+
+local function poseSeated(now: number)
+	for model, joints in seated do
+		local phase = (model:GetAttribute("HR_Seat") or 1) * 1.3
+		local breath = math.sin(now * 1.6 + phase)
+		for name, d in SEATED do
+			local m = joints[name]
+			if m then
+				m.Transform = CFrame.Angles(math.rad(d.X), math.rad(d.Y), math.rad(d.Z))
+			end
+		end
+		local waist = joints.Waist
+		if waist then
+			waist.Transform = CFrame.Angles(math.rad(breath * 1.2 - 4), 0, 0)
+		end
+		local neck = joints.Neck
+		if neck then
+			neck.Transform =
+				CFrame.Angles(math.rad(-breath * 0.8 - 6), math.rad(math.sin(now * 0.4 + phase) * 12), 0)
+		end
+	end
 end
 
 function DealerController.start()
+	local function watchBots(folder: Instance)
+		local function add(child: Instance)
+			if child:IsA("Model") then
+				task.delay(0.3, function()
+					if child.Parent then
+						seat(child)
+					end
+				end)
+			end
+		end
+		for _, child in folder:GetChildren() do
+			add(child)
+		end
+		folder.ChildAdded:Connect(add)
+	end
+	local bots = Workspace:FindFirstChild("HR_TableBots")
+	if bots then
+		watchBots(bots)
+	end
+	Workspace.ChildAdded:Connect(function(child)
+		if child.Name == "HR_TableBots" then
+			watchBots(child)
+		end
+	end)
+	local botClock = 0
+	RunService.Heartbeat:Connect(function(dt)
+		botClock += dt
+		if botClock >= 1 / 15 and next(seated) then
+			botClock = 0
+			poseSeated(Workspace:GetServerTimeNow())
+		end
+	end)
+
 	local function check(child: Instance)
 		if child.Name == "Dealer" and child:IsA("Model") then
 			-- Give the joints a moment to replicate.
@@ -605,6 +840,7 @@ function DealerController.start()
 	end
 	Workspace.ChildAdded:Connect(check)
 	local lastSlow = 0
+	local lastFrame = Workspace:GetServerTimeNow()
 	RunService.RenderStepped:Connect(function()
 		if not (dealer and dealer.Parent and head) then
 			return
@@ -617,7 +853,8 @@ function DealerController.start()
 			return
 		end
 		lastSlow = now
-		frame(now)
+		frame(now, math.clamp(now - lastFrame, 0, 0.25))
+		lastFrame = now
 	end)
 end
 
