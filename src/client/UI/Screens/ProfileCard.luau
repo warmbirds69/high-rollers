@@ -20,6 +20,7 @@ local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
+local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
 local Button = require(script.Parent.Parent.Components.Button)
 local Chip = require(script.Parent.Parent.Components.Chip)
@@ -41,6 +42,7 @@ local ProfileCard = {}
 
 local WIDTH = 300
 local GAP = 8
+local PHONE_TOP_ROW = 52 -- space the buttons along the top take on a phone
 
 local current: Frame? = nil
 local token = 0
@@ -73,7 +75,7 @@ local function menuItem(
 		Text = "",
 		BackgroundColor3 = Theme.Color.CardHover,
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 34),
+		Size = UDim2.new(1, 0, 0, if Viewport.isPhone() then 30 else 34),
 		LayoutOrder = order,
 		Children = {
 			Style.corner(8),
@@ -610,8 +612,10 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 	local button = dots
 	if list and button then
 		list.Parent = holder
+		-- On a phone the host's longer menu would reach under the buttons along the top.
+		local top = if Viewport.isPhone() then PHONE_TOP_ROW else GAP
 		Layers.applyScale(list, nil, function(screen)
-			return screen - Vector2.new(GAP * 2, GAP * 2)
+			return screen - Vector2.new(GAP * 2, GAP + top)
 		end)
 		local function placeMenu()
 			local size = list.AbsoluteSize
@@ -621,7 +625,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			local y = from.Y + button.AbsoluteSize.Y + 6
 			list.Position = UDim2.fromOffset(
 				math.clamp(x, GAP, math.max(GAP, bounds.X - size.X - GAP)),
-				math.clamp(y, GAP, math.max(GAP, bounds.Y - size.Y - GAP))
+				math.clamp(y, top, math.max(top, bounds.Y - size.Y - GAP))
 			)
 		end
 		list:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeMenu)
