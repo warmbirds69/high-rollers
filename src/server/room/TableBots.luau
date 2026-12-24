@@ -58,8 +58,10 @@ local function place(seatIndex: number, name: string): Model?
 	own.CanCollide = false
 	own.CanQuery = false
 	own.CanTouch = false
-	own.Parent = bot
+	-- Move the character first: a pivot moves everything in the model, seat included.
 	bot:PivotTo(seat.CFrame * CFrame.new(0, 2.5, 0))
+	own.Parent = bot
+	own.CFrame = seat.CFrame
 	root.Anchored = false
 	bot.Parent = folder
 	own:Sit(humanoid)
@@ -82,6 +84,7 @@ local function place(seatIndex: number, name: string): Model?
 		if bot.Parent and humanoid.SeatPart ~= own then
 			Log.warn("TableBots", `AI player in seat {seatIndex} didn't sit; holding it in place`)
 			root.Anchored = true
+			own.Parent = nil
 			bot:PivotTo(seat.CFrame * CFrame.new(0, 1.6, 0))
 		end
 	end)
