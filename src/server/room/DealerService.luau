@@ -57,11 +57,26 @@ local LAYERED: { [number]: Enum.AccessoryType } = {
 	[72] = Enum.AccessoryType.DressSkirt,
 }
 
+-- Types we already know, so the outfit never depends on a lookup that can fail
+-- (GetProductInfo is rate limited, and the AI players' bundle looks up at the same time).
+local KNOWN_TYPE: { [number]: number } = {
+	[107282930892007] = 41, -- Brown Comma Hair Swoop: hair accessory
+}
+local typeCache: { [number]: number } = {}
+
 local function typeOf(assetId: number): number?
-	local ok, info =
-		pcall(MarketplaceService.GetProductInfo, MarketplaceService, assetId, Enum.InfoType.Asset)
-	if ok and type(info) == "table" then
-		return info.AssetTypeId
+	local known = KNOWN_TYPE[assetId] or typeCache[assetId]
+	if known then
+		return known
+	end
+	for attempt = 1, 4 do
+		local ok, info =
+			pcall(MarketplaceService.GetProductInfo, MarketplaceService, assetId, Enum.InfoType.Asset)
+		if ok and type(info) == "table" and type(info.AssetTypeId) == "number" then
+			typeCache[assetId] = info.AssetTypeId
+			return info.AssetTypeId
+		end
+		task.wait(attempt)
 	end
 	Log.warn("Dealer", `couldn't look up asset {assetId}`)
 	return nil
@@ -179,7 +194,7 @@ local function build(map: Model)
 
 	local desc = describe(OUTFIT, BODY_BUNDLE)
 	-- A new description's body colours are black (his head showed up black): skin tone.
-	local skin = Color3.fromRGB(234, 190, 152)
+	local skin = Color3.fromRGB(214, 164, 126)
 	desc.HeadColor = skin
 	desc.LeftArmColor = skin
 	desc.RightArmColor = skin
@@ -190,6 +205,9 @@ local function build(map: Model)
 	desc.HeightScale = math.max(desc.HeightScale, 1.08)
 	desc.WidthScale = math.max(desc.WidthScale, 1.04)
 	local built = DealerService.npc(desc, "Dealer")
+	if built and not built:FindFirstChildWhichIsA("Accessory") then
+		Log.warn("Dealer", `dealer has no hair (HairAccessory = "{desc.HairAccessory}")`)
+	end
 	if not built then
 		return
 	end
