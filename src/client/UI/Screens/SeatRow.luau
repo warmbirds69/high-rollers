@@ -33,8 +33,8 @@ local SIDE = 72 -- kept free on both sides, for the left rail
 
 local SeatRow = {}
 
--- The equipped title in a small pill above the picture. With no title the space stays
--- empty (same height), so the pictures line up.
+-- The equipped title in a small pill above the picture. The pictures line up at the
+-- bottom, so nobody needs an empty space above theirs.
 local function titleTag(userId: number): Frame
 	local item = CosmeticStyle.item(userId, "title")
 	local hasTitle = item.id ~= Cosmetics.DEFAULT.title
@@ -144,7 +144,9 @@ function SeatRow.new(options: Options)
 					LayoutOrder = index,
 					Children = {
 						Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Center),
-						titleTag(userId),
+						if CosmeticStyle.item(userId, "title").id ~= Cosmetics.DEFAULT.title
+							then titleTag(userId)
+							else nil,
 						avatar.Instance,
 					},
 					Parent = root,

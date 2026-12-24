@@ -274,14 +274,16 @@ function GamePicker.start(folder: Instance, seats: number)
 
 	local seatRow = main:WaitForChild("SeatRow", 10) :: Frame?
 	local function place()
-		-- Dead centre, just above the people at the table (their row is centred too).
+		-- Dead centre and as low as it goes: just above the people at the table (their row is centred too).
 		local seats = if seatRow then seatRow.AbsoluteSize.Y else 0
-		local lift = seats + (Theme.Space.M + ABOVE_SEATS) * (if seats > 0 then 1 else 0)
+		local base = if seatRow then -seatRow.Position.Y.Offset else 0
+		local lift = if seats > 0 then base + seats + ABOVE_SEATS else 0
 		instance.Position = UDim2.new(0.5, 0, 1, -math.max(lift, Theme.Space.L))
 	end
 	place()
 	if seatRow then
 		seatRow:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+		seatRow:GetPropertyChangedSignal("Position"):Connect(place)
 	end
 
 	local function refresh()

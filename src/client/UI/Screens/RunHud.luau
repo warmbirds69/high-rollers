@@ -24,6 +24,7 @@ local Layers = require(script.Parent.Parent.Core.Layers)
 local ScreenState = require(script.Parent.Parent.Core.ScreenState)
 local Viewport = require(script.Parent.Parent.Core.Viewport)
 local LeaveGame = require(script.Parent.Parent.Components.LeaveGame)
+local PlayerRow = require(script.Parent.Parent.Components.PlayerRow)
 local Toast = require(script.Parent.Parent.Components.Toast)
 
 local RunHud = {}
@@ -34,8 +35,6 @@ local STRIP_H = 44
 local STRIP_W = 500
 local DANGER_H = 24
 local BUTTON_W, BUTTON_H = 190, 64
-local ROW_H = 28
-local BOARD_W = 206
 local NOBODY = 0 -- the guess that nobody leaves
 local STAY_KEY, LEAVE_KEY = "HR_RunStay", "HR_RunLeave"
 
@@ -205,10 +204,10 @@ local function build()
 		Name = "RunBoard",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0, 0.5),
-		Size = UDim2.fromOffset(BOARD_W, 0),
+		Size = UDim2.fromOffset(PlayerRow.WIDTH, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Visible = false,
-		Children = { Style.list(Enum.FillDirection.Vertical, 4) },
+		Children = { Style.list(Enum.FillDirection.Vertical, PlayerRow.GAP) },
 		Parent = main,
 	})
 	local leaveGame = LeaveGame.new(1000001) -- under the last player
@@ -333,54 +332,11 @@ local function row(index: number)
 	if have then
 		return have
 	end
-	local function text(kind: Style.TextKind, props)
-		props.AutomaticSize = Enum.AutomaticSize.None
-		props.TextTruncate = Enum.TextTruncate.AtEnd
-		props.Children = { Chunky.ink(nil) }
-		return Style.text(kind, "", props)
-	end
-	local lamp = Create("Frame", {
-		Size = UDim2.new(0, 5, 1, -10),
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 6, 0.5, 0),
-		BorderSizePixel = 0,
-		Children = { Style.corner(Theme.Radius.Pill) },
-	})
-	local who = text("Button", {
-		Position = UDim2.fromOffset(18, 0),
-		Size = UDim2.new(1, -130, 1, 0),
-		TextSize = 14,
-	})
-	local note = text("Label", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -54, 0, 0),
-		Size = UDim2.new(0, 56, 1, 0),
-		TextSize = 13,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	})
-	local score = text("Button", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -8, 0, 0),
-		Size = UDim2.new(0, 46, 1, 0),
-		TextSize = 14,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	})
-	local edge = Create(
-		"UIStroke",
-		{ Thickness = 2.5, Enabled = false, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }
-	)
-	local button = Create("TextButton", {
-		Text = "",
-		AutoButtonColor = false,
-		Size = UDim2.new(1, 0, 0, ROW_H),
-		BackgroundColor3 = Theme.Color.Panel,
-		Children = { Style.corner(8), lamp, who, note, score, edge },
-		Parent = ui.board,
-	})
-	button.Activated:Connect(function()
+	local new = PlayerRow.new(ui.board)
+	new.button.Activated:Connect(function()
 		setGuess(index)
 	end)
-	rows[index] = { button = button, lamp = lamp, who = who, note = note, score = score, edge = edge }
+	rows[index] = new
 	return rows[index]
 end
 
@@ -425,20 +381,13 @@ local function paintBoard(me: number?, guessing: boolean)
 			then Theme.Color.Gold
 			elseif p.caught then Theme.Color.Danger
 			else Theme.Color.Line
-		r.button.BackgroundColor3 = if own
-			then Theme.Color.PurpleBright
-			elseif tappable then Theme.Color.Purple
-			else Theme.Color.Panel
-		r.button.BackgroundTransparency = if own
-			then (if faded then 0.35 else 0)
-			elseif faded then 0.5
-			else 0.15
-		r.who.TextTransparency = if faded then 0.35 else 0
-		r.edge.Enabled = own or tappable or mine == i
-		r.edge.Color = if own
-			then Color3.new(1, 1, 1)
-			elseif mine == i then Theme.Color.GoldSoft
-			else Theme.Color.PurpleSoft
+		r.setPlayer(s.players[i].id)
+		r.look({
+			own = own,
+			faded = faded,
+			tappable = tappable,
+			mark = if mine == i and not own then Theme.Color.GoldSoft else nil,
+		})
 	end
 	local nobody = row(NOBODY)
 	nobody.button.LayoutOrder = 1000000
