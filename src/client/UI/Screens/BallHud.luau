@@ -20,6 +20,7 @@ local ScreenState = require(script.Parent.Parent.Core.ScreenState)
 local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Button = require(script.Parent.Parent.Components.Button)
 local LeaveGame = require(script.Parent.Parent.Components.LeaveGame)
+local PlayerRow = require(script.Parent.Parent.Components.PlayerRow)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local BallWheel = require(script.Parent.Parent.Parent.Controllers.BallWheel)
 
@@ -30,8 +31,6 @@ local STRIP_BELOW_HEADER = 70
 local STRIP_H = 44
 local BUTTON_H = 64
 local STRIP_W = 470
-local ROW_H = 26
-local BOARD_W = 190
 local PRESS = "HR_StopBall"
 
 local ui: any = nil
@@ -132,10 +131,10 @@ local function build()
 		Name = "BallBoard",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0, 0.5),
-		Size = UDim2.fromOffset(BOARD_W, 0),
+		Size = UDim2.fromOffset(PlayerRow.WIDTH, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Visible = false,
-		Children = { Style.list(Enum.FillDirection.Vertical, 4) },
+		Children = { Style.list(Enum.FillDirection.Vertical, PlayerRow.GAP) },
 		Parent = main,
 	})
 	local leaveGame = LeaveGame.new(1000000) -- under the last player
@@ -186,7 +185,7 @@ local function build()
 	})
 	-- Centred, unless a narrow screen would put it over the players' list.
 	local function pastBoard(): number
-		return if Viewport.isPhone() then boardLeft() + BOARD_W * Layers.Scale:get() + 8 else 0
+		return if Viewport.isPhone() then boardLeft() + PlayerRow.WIDTH * Layers.Scale:get() + 8 else 0
 	end
 	local _, refit = Layers.applyScale(choices, nil, function(screen)
 		return Vector2.new(screen.X - pastBoard() - 8, math.huge)
@@ -319,40 +318,11 @@ local function row(i: number)
 	if have then
 		return have
 	end
-	local dot = Create("Frame", {
-		Size = UDim2.fromOffset(16, 16),
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 6, 0.5, 0),
-		BackgroundColor3 = BallWheel.COLORS[(i - 1) % #BallWheel.COLORS + 1],
-		Children = { Style.corner(Theme.Radius.Pill), Chunky.outline(2) },
-	})
-	local who = Style.text("Button", "", {
-		AutomaticSize = Enum.AutomaticSize.None,
-		Position = UDim2.fromOffset(30, 0),
-		Size = UDim2.new(1, -92, 1, 0),
-		TextSize = 14,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		Children = { Chunky.ink(nil) },
-	})
-	local far = Style.text("Label", "", {
-		AutomaticSize = Enum.AutomaticSize.None,
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -8, 0, 0),
-		Size = UDim2.new(0, 60, 1, 0),
-		TextSize = 13,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Children = { Chunky.ink(nil) },
-	})
-	-- Only on this player's own row.
-	local edge = Create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2.5, Enabled = false })
-	local frame = Create("Frame", {
-		Size = UDim2.new(1, 0, 0, ROW_H),
-		BackgroundColor3 = Theme.Color.Panel,
-		BackgroundTransparency = 0.25,
-		Children = { Style.corner(8), dot, who, far, edge },
-		Parent = ui.board,
-	})
-	rows[i] = { frame = frame, dot = dot, who = who, far = far, edge = edge }
+	local new = PlayerRow.new(ui.board, 66)
+	-- The bar is the colour of their ball, a bit wider so the colour is easy to match.
+	new.lamp.Size = UDim2.new(0, 8, 1, -10)
+	new.lamp.BackgroundColor3 = BallWheel.COLORS[(i - 1) % #BallWheel.COLORS + 1]
+	rows[i] = new
 	return rows[i]
 end
 
@@ -364,17 +334,12 @@ local function paint(i: number, order: number, who: string, far: string, faded: 
 		return
 	end
 	r.key = key
-	r.frame.LayoutOrder = order
-	r.frame.BackgroundColor3 = if mine then Theme.Color.PurpleBright else Theme.Color.Panel
-	r.frame.BackgroundTransparency = if mine then (if faded then 0.4 else 0) elseif faded then 0.65 else 0.25
-	r.edge.Enabled = mine
-	r.edge.Transparency = if faded then 0.4 else 0
+	r.button.LayoutOrder = order
+	r.look({ own = mine, faded = faded })
 	r.who.Text = who
-	r.who.TextTransparency = if faded then 0.45 else 0
-	r.far.Text = far
-	r.far.TextColor3 = if far == "Out" then Theme.Color.DangerSoft else Theme.Color.Text
-	r.far.TextTransparency = if faded then 0.3 else 0
-	r.dot.BackgroundTransparency = if faded then 0.6 else 0
+	r.score.Text = far
+	r.score.TextColor3 = if far == "Out" then Theme.Color.DangerSoft else Theme.Color.Text
+	r.lamp.BackgroundTransparency = if faded then 0.6 else 0
 end
 
 local function say(text: string, color: Color3?)
@@ -392,7 +357,7 @@ function BallHud.render(state, round, me: number?)
 			ui.choices.Visible = false
 			ui.pop.Visible = false
 			for _, r in rows do
-				r.frame:Destroy()
+				r.button:Destroy()
 			end
 			rows = {}
 			local seatRow = ui.main:FindFirstChild("SeatRow")
@@ -423,6 +388,10 @@ function BallHud.render(state, round, me: number?)
 	end
 	ui.board.Visible = state.phase ~= "slam"
 	ui.leaveGame.Instance.Visible = playing and state.phase ~= "over"
+
+	for i, p in state.players do
+		row(i).setPlayer(p.id) -- a leaver's spot passes to an AI player
+	end
 
 	if state.phase == "slam" then
 		ui.round.Text = "STOP THE BALL"

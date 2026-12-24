@@ -8,7 +8,7 @@ local Create = require(script.Parent.Create)
 local Icons = require(script.Parent.Icons)
 local Viewport = require(script.Parent.Viewport)
 
-local PHONE_MIN_TEXT = 13
+local PHONE_MIN_TEXT = 14
 
 local Style = {}
 

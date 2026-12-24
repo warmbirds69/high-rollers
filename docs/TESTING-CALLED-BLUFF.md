@@ -26,8 +26,8 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
 
 ## Checklist
 1. Press **Play Game** at the bottom centre and pick Called Bluff. The seat row is replaced by the players
-   (small round avatars on the left: frame, voice halo, mute badge, card-count badge, chips; spinning
-   gold ring = their turn), and one centred dock at the bottom: [Sort/Shuffle] [your hand] [move panel],
+   (a list on the left like Dealer's Run: name, cards held, chips; your own row is purple, a gold edge
+   = their turn, a green name = they are talking), and one centred dock at the bottom: [Sort/Shuffle] [your hand] [move panel],
    plus the **claim banner** (top centre). The Raise / Call buttons no longer flicker.
 2. Hand: hover a card (it lifts), drag it left/right (the others make room), **Sort** and **Shuffle**.
    Cards rest still (no idle sway) and deal in from below each round.

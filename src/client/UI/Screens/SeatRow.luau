@@ -1,8 +1,8 @@
 --!nonstrict
 -- Discord-style row of the people at the table, at the bottom centre (the references'
 -- seat bar): title tag on top (the player's equipped title, blank when none), round
--- headshot with the host's crown, voice halo and karma (if any), and the name underneath. Only occupied
--- seats are shown; it follows the seats' HR_OccupantUserId attributes and titles.
+-- headshot with the host's crown, voice halo and karma (if any). No names (ayds): tap a
+-- picture for the profile. Only occupied seats are shown; it follows the seats' HR_OccupantUserId attributes and titles.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,13 +27,14 @@ export type Options = {
 	hostSeat: number,
 }
 
-local AVATAR_SIZE = 72
+local AVATAR_SIZE = 100
+local CELL_W = AVATAR_SIZE + 20
 local SIDE = 72 -- kept free on both sides, for the left rail
 
 local SeatRow = {}
 
--- The equipped title in a small pill above the picture. With no title the space stays
--- empty (same height), so the pictures line up.
+-- The equipped title in a small pill above the picture. The pictures line up at the
+-- bottom, so nobody needs an empty space above theirs.
 local function titleTag(userId: number): Frame
 	local item = CosmeticStyle.item(userId, "title")
 	local hasTitle = item.id ~= Cosmetics.DEFAULT.title
@@ -55,7 +56,7 @@ local function titleTag(userId: number): Frame
 		Children = {
 			Style.corner(8),
 			Style.padding(0, 8),
-			Create("UISizeConstraint", { MaxSize = Vector2.new(AVATAR_SIZE + 28, 24) }),
+			Create("UISizeConstraint", { MaxSize = Vector2.new(CELL_W, 24) }),
 			if hasTitle then Chunky.outline(2) else nil,
 			if hasTitle then text else nil,
 		},
@@ -120,7 +121,6 @@ function SeatRow.new(options: Options)
 		for index, seat in options.tableSeats do
 			local userId = seat:GetAttribute("HR_OccupantUserId")
 			if type(userId) == "number" and userId ~= 0 then
-				local player = Players:GetPlayerByUserId(userId)
 				local isHost = userId == hostId
 				local avatar = Avatar.new({
 					userId = userId,
@@ -139,22 +139,15 @@ function SeatRow.new(options: Options)
 				Create("Frame", {
 					Name = `Seat_{index}`,
 					BackgroundTransparency = 1,
-					Size = UDim2.fromOffset(AVATAR_SIZE + 28, 0),
+					Size = UDim2.fromOffset(CELL_W, 0),
 					AutomaticSize = Enum.AutomaticSize.Y,
 					LayoutOrder = index,
 					Children = {
 						Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Center),
-						titleTag(userId),
+						if CosmeticStyle.item(userId, "title").id ~= Cosmetics.DEFAULT.title
+							then titleTag(userId)
+							else nil,
 						avatar.Instance,
-						Style.text("Button", if player then player.DisplayName else "…", {
-							LayoutOrder = 3,
-							Children = { Chunky.ink(nil) },
-							AutomaticSize = Enum.AutomaticSize.Y,
-							Size = UDim2.fromOffset(AVATAR_SIZE + 28, 0),
-							TextXAlignment = Enum.TextXAlignment.Center,
-							TextTruncate = Enum.TextTruncate.AtEnd,
-							TextColor3 = if isHost then Theme.Color.Gold else Theme.Color.Text,
-						}),
 					},
 					Parent = root,
 				})
