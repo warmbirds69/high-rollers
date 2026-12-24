@@ -34,6 +34,19 @@ local TIER_TONE = {
 	Legendary = "gold",
 }
 
+-- Picture per item, or per category; the ring around it carries the item's own colours.
+local SWATCH_ART = {
+	seat = "seat",
+	seat_royal = "crown",
+	drink = "drink",
+	nameplate = "nametag",
+	aura = "aura",
+	entrance = "leave",
+	reaction_applause = "hand",
+	reaction_hearts = "smile",
+	reaction_sick = "sick",
+}
+
 local panel: Panel.Panel? = nil
 local tabs = nil
 local list: Frame? = nil
@@ -105,16 +118,8 @@ local function swatch(item): Frame
 	for _, h in item.colors do
 		table.insert(colors, Color3.fromHex(h))
 	end
-	local icon = if item.category == "nameplate"
-		then "user"
-		elseif item.id == "seat_royal" then "crown"
-		elseif item.category == "seat" then "armchair"
-		elseif item.category == "drink" then "star"
-		elseif item.category == "entrance" then "door-open"
-		elseif item.category == "aura" then "sparkles"
-		elseif item.icon then item.icon
-		else "star"
-	local image = Style.icon(icon, 24, colors[1] or Theme.Color.Gold, {
+	local art = SWATCH_ART[item.id] or SWATCH_ART[item.category] or "star"
+	local image = Style.art(art, 38, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 	})

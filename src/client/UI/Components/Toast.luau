@@ -33,7 +33,7 @@ local function getStack(): Frame
 		Name = "Toasts",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 96),
+		Position = UDim2.new(0.5, 0, 0, 124), -- clear of the room header
 		Size = UDim2.new(0, 520, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Children = {

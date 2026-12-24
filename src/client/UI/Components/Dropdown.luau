@@ -10,6 +10,7 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Motion = require(script.Parent.Parent.Core.Motion)
 local Interact = require(script.Parent.Parent.Core.Interact)
 local Layers = require(script.Parent.Parent.Core.Layers)
@@ -61,7 +62,7 @@ function Dropdown.new(props: Props): Dropdown
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
 	})
-	local border = Style.stroke()
+	local border = Chunky.rim()
 	local focusRing = Style.stroke(Theme.Color.Gold, Theme.Size.FocusStrokeWidth)
 	focusRing.Enabled = false
 
@@ -140,7 +141,7 @@ function Dropdown.new(props: Props): Dropdown
 			ZIndex = 2,
 			Children = {
 				Style.corner(Theme.Radius.Control),
-				Style.stroke(),
+				Chunky.rim(Theme.Color.Gold),
 				Style.padding(4),
 				Style.list(Enum.FillDirection.Vertical, 0),
 			},

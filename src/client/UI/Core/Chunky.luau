@@ -75,7 +75,7 @@ function Chunky.ink(label: (TextLabel | TextButton)?, thickness: number?): UIStr
 	return Create("UIStroke", {
 		Name = "Ink",
 		Color = Theme.Color.Outline,
-		Thickness = thickness or 2,
+		Thickness = thickness or 1.5,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
 		Parent = label,
 	})

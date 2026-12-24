@@ -112,7 +112,19 @@ const icons = {
     rect(27, 32, 74, 60, 6, PURPLE_LO), ...[0, 60, 120].map((a) => rect(60.5, 38, 7, 48, 3, WHITE, `transform="rotate(${a} 64 62)"`)), circle(64, 62, 14, GOLD), circle(64, 62, 5, DARK),
   ],
   close: [line('M36 36 L92 92 M92 36 L36 92', WHITE, 22)],
+  // (new icons go after grid)
   grid: [rect(18, 18, 42, 42, 9, GOLD), rect(68, 18, 42, 42, 9, PURPLE), rect(18, 68, 42, 42, 9, PURPLE), rect(68, 68, 42, 42, 9, GOLD)],
+  drink: [
+    line('M74 40 L88 12', RED, 9), shape('M26 34 L102 34 L92 112 L36 112Z', WHITE), shape('M31 52 L97 52 L90 106 L38 106Z', PURPLE), shape('M31 52 L97 52 L95.500 64 L32.500 64Z', PURPLE_HI),
+    rect(42, 72, 18, 18, 4, WHITE, 'transform="rotate(14 51 81)"'), rect(66, 80, 16, 16, 4, WHITE, 'transform="rotate(-12 74 88)"'),
+  ],
+  nametag: [
+    rect(12, 34, 104, 62, 12, GOLD), rect(12, 34, 104, 16, 8, GOLD_HI), rect(22, 52, 84, 34, 6, PURPLE_LO), circle(39, 64, 8, WHITE), shape('M26 84 Q28 73 39 73 Q50 73 52 84Z', WHITE), rect(60, 59, 38, 7, 3, WHITE), rect(60, 72, 26, 7, 3, PURPLE_HI),
+  ],
+  aura: [
+    shape('M64 10 Q70 50 106 56 Q70 62 64 102 Q58 62 22 56 Q58 50 64 10Z', PURPLE), shape('M64 30 Q67 53 86 56 Q67 59 64 82 Q61 59 42 56 Q61 53 64 30Z', PURPLE_HI),
+    shape('M100 78 Q102 93 116 96 Q102 99 100 114 Q98 99 84 96 Q98 93 100 78Z', GOLD), shape('M28 82 Q30 93 41 95 Q30 97 28 108 Q26 97 15 95 Q26 93 28 82Z', GOLD),
+  ],
 };
 
 

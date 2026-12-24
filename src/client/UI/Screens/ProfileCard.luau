@@ -490,7 +490,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		local change = Button.new({
 			text = "Change seat",
 			variant = "secondary",
-			icon = "armchair",
+			art = "seat",
 			width = UDim.new(1, 0),
 		})
 		change.Activated:Connect(openPicker)
@@ -509,7 +509,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		local button = Button.new({
 			text = "Customize",
 			variant = "primary",
-			icon = "crown",
+			art = "crown",
 			width = UDim.new(1, 0),
 		})
 		button.Activated:Connect(function()
@@ -575,7 +575,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		local chat = Button.new({
 			text = "",
 			variant = "secondary",
-			icon = "message-circle",
+			art = "chat",
 			layoutOrder = 1,
 			width = half,
 		})
@@ -584,14 +584,14 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		local audience = Button.new({
 			text = "Change seat",
 			variant = "secondary",
-			icon = "armchair",
+			art = "seat",
 			layoutOrder = 3,
 			width = half,
 		})
 		local remove = Button.new({
 			text = "Remove",
 			variant = "danger",
-			icon = "door-open",
+			art = "leave",
 			layoutOrder = 4,
 			width = half,
 		})

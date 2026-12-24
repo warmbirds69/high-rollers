@@ -8,6 +8,7 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
+local Chunky = require(script.Parent.Parent.Core.Chunky)
 
 export type Props = {
 	placeholder: string,
@@ -34,7 +35,7 @@ function TextField.new(props: Props): TextField
 	local submitted = Signal.new() :: Signal.Signal<string>
 	local showCounter = props.showCounter ~= false
 
-	local ring = Style.stroke(Theme.Color.Line)
+	local ring = Chunky.rim()
 	local counter = Style.text("Meta", `0/{props.maxLength}`, {
 		Name = "Counter",
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -93,8 +94,8 @@ function TextField.new(props: Props): TextField
 		ring.Thickness = Theme.Size.FocusStrokeWidth
 	end)
 	box.FocusLost:Connect(function(enterPressed)
-		ring.Color = Theme.Color.Line
-		ring.Thickness = Theme.Size.StrokeWidth
+		ring.Color = Theme.Color.Rim
+		ring.Thickness = Theme.Size.RimWidth
 		if enterPressed then
 			submitted:Fire(box.Text)
 		end

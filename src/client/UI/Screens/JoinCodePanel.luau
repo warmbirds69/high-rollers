@@ -46,7 +46,7 @@ function JoinCodePanel.new(): Panel.Panel
 		text = "Join room",
 		variant = "primary",
 		size = "large",
-		icon = "door-open",
+		art = "key",
 		width = UDim.new(1, 0),
 		layoutOrder = 3,
 	})

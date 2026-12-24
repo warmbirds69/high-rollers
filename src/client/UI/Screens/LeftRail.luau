@@ -64,7 +64,7 @@ function LeftRail.new(): LeftRail
 			size = TILE,
 			layoutOrder = order,
 		})
-		Tooltip.attach(button.Instance, tooltip)
+		Tooltip.attach(button.Instance, tooltip, "right")
 		button.Instance.Parent = root
 		buttons[id] = button
 		root.Visible = true

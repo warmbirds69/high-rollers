@@ -161,7 +161,6 @@ function Panel.new(props: Props): Panel
 		Position = UDim2.new(0.5, 0, 0.5, Theme.PanelRise),
 		Size = UDim2.new(0, width, 0, HEADER_HEIGHT),
 		BackgroundColor3 = Theme.Color.Panel,
-		BackgroundTransparency = Theme.Transparency.Panel,
 		GroupTransparency = 1,
 		Visible = false,
 		Children = {

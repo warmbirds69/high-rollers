@@ -140,6 +140,10 @@ function ChatPanel.new(): ChatPanel
 		IconButton.new({ icon = "chevron-right", accessibleName = "Send", variant = "active", size = 32 })
 	send.Instance.AnchorPoint = Vector2.new(1, 0.5)
 	send.Instance.Position = UDim2.new(1, -6, 0.5, 0)
+	local arrow = send.Instance:FindFirstChild("Icon")
+	if arrow and arrow:IsA("ImageLabel") then
+		arrow.Size = UDim2.fromOffset(34, 34) -- the chevron fills only the middle of its cell
+	end
 
 	local inputBar: Frame = Create("Frame", {
 		Name = "InputBar",
@@ -572,14 +576,14 @@ function ChatPanel.new(): ChatPanel
 		end
 	end)
 	input.FocusLost:Connect(function(enterPressed)
-		ring.Color = Theme.Color.Line
-		ring.Thickness = Theme.Size.StrokeWidth
+		ring.Color = Theme.Color.Gold
+		ring.Thickness = Theme.Size.RimWidth
 		if enterPressed then
 			submit()
 		end
 	end)
 	input.Focused:Connect(function()
-		ring.Color = Theme.Color.Gold
+		ring.Color = Theme.Color.Text
 		ring.Thickness = Theme.Size.FocusStrokeWidth
 	end)
 	send.Activated:Connect(submit)

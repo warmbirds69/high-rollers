@@ -23,6 +23,7 @@ local LETTER_FONT = Theme.Font.Title
 -- moves (PlayingCard.setSheen) so the card looks reflective.
 -- Strokes are sized relative to the card, so the 3D cards on the table match the hand.
 local CARD_BLACK = Color3.fromRGB(30, 28, 36)
+local BACK_PURPLE = Theme.Color.Purple:Lerp(Theme.Color.PurpleDeep, 0.65) -- table lights brighten it
 local GOLD_TEXT = ColorSequence.new(Theme.Color.GoldSoft, Theme.Color.Gold)
 
 local function label(props)
@@ -225,7 +226,7 @@ function PlayingCard.standard(holder: GuiObject, card: number)
 end
 
 function PlayingCard.back(holder: GuiObject)
-	base(holder, Theme.Color.Purple)
+	base(holder, BACK_PURPLE)
 	-- An inner gold frame and a turned square behind the crown.
 	Create("Frame", {
 		Name = "Frame",

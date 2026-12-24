@@ -49,7 +49,7 @@ function IconButton.new(props: Props): IconButton
 	}
 	local icon = if props.art
 		then Style.art(props.art, math.floor(size * (if props.label then 0.66 else 0.72)), place)
-		else Style.icon(props.icon, math.floor(size * 0.5), Theme.Color.Text, place)
+		else Style.icon(props.icon, math.floor(size * 0.6), Theme.Color.Text, place)
 	local caption: TextLabel? = nil
 	if props.label then
 		caption = Style.text("Button", props.label, {

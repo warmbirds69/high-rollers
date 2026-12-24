@@ -64,7 +64,7 @@ function CreateRoomPanel.new(): Panel.Panel
 		text = "Create room",
 		variant = "primary",
 		size = "large",
-		icon = "plus",
+		art = "create",
 		width = UDim.new(1, 0),
 		layoutOrder = 6,
 	})
