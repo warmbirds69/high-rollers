@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
+local Passes = require(ReplicatedStorage.Shared.Config.Passes)
 local SessionShop = require(ReplicatedStorage.Shared.Config.SessionShop)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local ProfileSchema = require(ReplicatedStorage.Shared.Data.ProfileSchema)
@@ -15,6 +16,7 @@ local EconomyRules = require(ReplicatedStorage.Shared.Economy.EconomyRules)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local ProfileService = require(script.Parent.ProfileService)
 local EconomyService = require(script.Parent.EconomyService)
+local PassService = require(script.Parent.PassService)
 
 local CosmeticsService = {}
 
@@ -40,6 +42,10 @@ local function publishItems(player: Player, profile: ProfileSchema.Profile)
 end
 
 function CosmeticsService.ownsItem(player: Player, itemId: string): boolean
+	local item = SessionShop.get(itemId)
+	if item and item.pass then
+		return Passes.owns(player, item.pass)
+	end
 	local profile = ProfileService.get(player)
 	return profile ~= nil and table.find(profile.keepsakes.owned, itemId) ~= nil
 end
@@ -89,7 +95,7 @@ local function applyItems(player: Player, profile: ProfileSchema.Profile)
 		if
 			item
 			and item.category == category
-			and table.find(profile.keepsakes.owned, item.id)
+			and CosmeticsService.ownsItem(player, item.id)
 			and not isTaken(player, item)
 		then
 			player:SetAttribute(attribute, item.id)
@@ -177,6 +183,13 @@ function CosmeticsService.start()
 	end
 	ProfileService.Loaded:Connect(applyProfile)
 	ProfileService.Loaded:Connect(applyItems)
+	-- Pass ownership can arrive after the profile: put on the pass items they wear.
+	PassService.Granted:Connect(function(player: Player)
+		local profile = ProfileService.get(player)
+		if profile then
+			applyItems(player, profile)
+		end
+	end)
 end
 
 return CosmeticsService

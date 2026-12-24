@@ -1,6 +1,7 @@
 local H = require("./Harness")
 local ChipRules = require("../../src/shared/Room/ChipRules")
 local SessionShop = require("../../src/shared/Config/SessionShop")
+local Passes = require("../../src/shared/Config/Passes")
 
 return function()
 	H.suite("ChipRules", function()
@@ -164,8 +165,24 @@ return function()
 			H.equal(SessionShop.ROUND_COOLDOWN > SessionShop.ROUND_TIMES.over, true, "rounds never overlap")
 		end)
 
+		H.test("VIP has four things to wear and the wheel eight emotes", function()
+			H.equal(#SessionShop.ofPass("vip"), 4, "VIP")
+			local wheel = SessionShop.wheel()
+			H.equal(#wheel, 8, "wheel")
+			for _, item in wheel do
+				H.equal(type(item.symbol), "string", `{item.id} symbol`)
+			end
+			H.equal((SessionShop.checkUse(wheel[8], math.huge, nil, 0)), true, "no pack needed")
+		end)
+
 		H.test("catalogue is sane", function()
 			for _, item in SessionShop.items do
+				if item.pass then
+					H.equal(Passes.get(item.pass) ~= nil, true, `{item.id} pass exists`)
+					local _, sold = SessionShop.check(item, 10 ^ 9, false)
+					H.equal(sold, "Unknown", `{item.id} can't be bought with chips`)
+					continue
+				end
 				H.equal(item.price > 0, true, `{item.id} price`)
 				local found = false
 				for _, c in SessionShop.CATEGORIES do

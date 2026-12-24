@@ -38,7 +38,8 @@ export type Settings = {
 export type Equipped = { border: string, frame: string, title: string }
 
 -- Chip-shop items (Config/SessionShop ids) bought with Table Chips and kept for good.
--- owned: item ids; worn: category -> item id ("" or missing = none).
+-- owned: item ids; worn: category -> item id ("" or missing = none). worn can also name an
+-- item from a game pass, which is never in owned: ownership is checked when it's put on.
 export type Keepsakes = { owned: { string }, worn: { [string]: string } }
 
 -- What the hourly chip limits have paid out already (Room/ChipRules). Saved, so changing
@@ -248,12 +249,7 @@ local function keepsakes(value: any): Keepsakes
 	if type(value.worn) == "table" then
 		local count = 0
 		for category, id in value.worn do
-			if
-				type(category) == "string"
-				and #category <= 20
-				and type(id) == "string"
-				and table.find(result.owned, id)
-			then
+			if type(category) == "string" and #category <= 20 and type(id) == "string" and #id <= 40 then
 				count += 1
 				if count > 10 then
 					break

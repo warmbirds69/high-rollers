@@ -36,6 +36,8 @@ export type Item = {
 	icon: string?, -- rail icon for "uses" items
 	unique: boolean?,
 	needs: string?,
+	symbol: string?, -- the emoji of an emote
+	pass: string?, -- only for owners of this Config/Passes pass, and not sold for chips
 	colors: { string },
 }
 
@@ -211,6 +213,7 @@ local items: { Item } = {
 		uses = 5,
 		icon = "star",
 		cooldown = 5,
+		symbol = "🎉",
 		colors = { GOLD, PURPLE_SOFT, "#FFFFFF" },
 	},
 	{
@@ -224,6 +227,7 @@ local items: { Item } = {
 		uses = 5,
 		icon = "hand",
 		cooldown = 5,
+		symbol = "👏",
 		colors = { GOLD_SOFT },
 	},
 	{
@@ -237,6 +241,7 @@ local items: { Item } = {
 		uses = 5,
 		icon = "smile",
 		cooldown = 5,
+		symbol = "❤",
 		colors = { "#E87896" },
 	},
 	{
@@ -250,7 +255,108 @@ local items: { Item } = {
 		uses = 5,
 		icon = "triangle-alert",
 		cooldown = 5,
+		symbol = "🤮",
 		colors = { "#7CC242" },
+	},
+
+	-- Emotes only on the Emote Wheel (Robux pass).
+	{
+		id = "reaction_laugh",
+		category = "reaction",
+		name = "Laugh",
+		description = "Crying with laughter.",
+		tier = "Exclusive",
+		price = 0,
+		kind = "uses",
+		cooldown = 5,
+		symbol = "😂",
+		pass = "emotes",
+		colors = { "#FFD23D" },
+	},
+	{
+		id = "reaction_shock",
+		category = "reaction",
+		name = "Shock",
+		description = "You did not see that coming.",
+		tier = "Exclusive",
+		price = 0,
+		kind = "uses",
+		cooldown = 5,
+		symbol = "😱",
+		pass = "emotes",
+		colors = { "#4FA8FF" },
+	},
+	{
+		id = "reaction_fire",
+		category = "reaction",
+		name = "Fire",
+		description = "That was hot.",
+		tier = "Exclusive",
+		price = 0,
+		kind = "uses",
+		cooldown = 5,
+		symbol = "🔥",
+		pass = "emotes",
+		colors = { "#FF6A3D" },
+	},
+	{
+		id = "reaction_crown",
+		category = "reaction",
+		name = "Crown",
+		description = "Bow down.",
+		tier = "Exclusive",
+		price = 0,
+		kind = "uses",
+		cooldown = 5,
+		symbol = "👑",
+		pass = "emotes",
+		colors = { GOLD_SOFT },
+	},
+
+	-- VIP (Robux pass).
+	{
+		id = "seat_vipgold",
+		category = "seat",
+		name = "VIP Gold Chair",
+		description = "A chair that is gold all over.",
+		tier = "Legendary",
+		price = 0,
+		kind = "keep",
+		pass = "vip",
+		colors = { GOLD, GOLD_SOFT },
+	},
+	{
+		id = "chips_vipgold",
+		category = "chips",
+		name = "Gold Chips",
+		description = "Every chip in your towers turns gold.",
+		tier = "Legendary",
+		price = 0,
+		kind = "keep",
+		pass = "vip",
+		colors = { GOLD_SOFT, GOLD },
+	},
+	{
+		id = "aura_vipgold",
+		category = "aura",
+		name = "Gold Aura",
+		description = "Makes your chair shine.",
+		tier = "Legendary",
+		price = 0,
+		kind = "keep",
+		pass = "vip",
+		colors = { GOLD_SOFT },
+	},
+	{
+		id = "nameplate_vip",
+		category = "nameplate",
+		name = "VIP Tag",
+		description = "A VIP tag above your head.",
+		tier = "Legendary",
+		price = 0,
+		kind = "keep",
+		pass = "vip",
+		colors = { GOLD, PURPLE },
 	},
 }
 
@@ -284,6 +390,7 @@ SessionShop.ATTRIBUTE = table.freeze({
 	nameplate = "HR_Nameplate",
 	aura = "HR_Aura",
 	entrance = "HR_Entrance",
+	chips = "HR_ChipStyle",
 } :: { [string]: string })
 
 -- Player attribute with the chugs left in the drink in your hand.
@@ -319,10 +426,33 @@ function SessionShop.get(id: any): Item?
 	return if type(id) == "string" then byId[id] else nil
 end
 
+-- What the chip shop sells in a category.
 function SessionShop.inCategory(category: string): { Item }
 	local result = {}
 	for _, item in items do
-		if item.category == category then
+		if item.category == category and not item.pass then
+			table.insert(result, item)
+		end
+	end
+	return result
+end
+
+-- What a pass gives its owners to wear.
+function SessionShop.ofPass(pass: string): { Item }
+	local result = {}
+	for _, item in items do
+		if item.pass == pass and item.kind == "keep" then
+			table.insert(result, item)
+		end
+	end
+	return result
+end
+
+-- The Emote Wheel, in order around the ring.
+function SessionShop.wheel(): { Item }
+	local result = {}
+	for _, item in items do
+		if item.category == "reaction" then
 			table.insert(result, item)
 		end
 	end
@@ -368,8 +498,8 @@ function SessionShop.check(
 	owned: boolean,
 	room: RoomState?
 ): (boolean, Refusal?, number?)
-	if not item then
-		return false, "Unknown", nil
+	if not item or item.pass then
+		return false, "Unknown", nil -- pass items aren't sold for chips
 	end
 	if item.unique and room and room.taken then
 		return false, "Taken", nil
@@ -408,7 +538,8 @@ function SessionShop.checkRound(
 	return true, nil, item.roundPrice
 end
 
--- Whether a "uses" item can be played now: plays left, the cooldown, and its `needs`.
+-- Whether a "uses" item can be played now: plays left (math.huge for Emote Wheel owners),
+-- the cooldown, and its `needs`.
 function SessionShop.checkUse(
 	item: Item?,
 	left: number,

@@ -21,6 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local SessionShop = require(ReplicatedStorage.Shared.Config.SessionShop)
+local Passes = require(ReplicatedStorage.Shared.Config.Passes)
 local ChipRules = require(ReplicatedStorage.Shared.Room.ChipRules)
 local Seating = require(ReplicatedStorage.Shared.Room.Seating)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
@@ -37,6 +38,7 @@ type Result = { ok: boolean, message: string? }
 
 local STILL_LOADING = "Your chips are still loading. Try again in a moment."
 
+local WHEEL_KEY = "wheel" -- in lastUsed: the last emote of any kind
 local lastUsed: { [Player]: { [string]: number } } = {}
 
 local function publishUses(player: Player, profile: ProfileSchema.Profile)
@@ -253,18 +255,24 @@ local function use(player: Player, request: { itemId: string }): Result
 	if drinking(player, now) then
 		return { ok = false, message = "Finish your drink first." }
 	end
-	local ok, reason = SessionShop.checkUse(item, left[item.id] or 0, uses[item.id], now, {
+	-- The Emote Wheel plays every emote without using up packs.
+	-- One at a time across the whole wheel, so nobody fills the room with them.
+	local wheel = Passes.owns(player, "emotes")
+	local count = if wheel then math.huge else (left[item.id] or 0)
+	local last = if wheel then uses[WHEEL_KEY] else uses[item.id]
+	local ok, reason = SessionShop.checkUse(item, count, last, now, {
 		hasNeed = hasNeed(player, item),
 	})
 	if not ok then
 		return { ok = false, message = SessionShop.REFUSAL_TEXT[reason or "Unknown"] }
 	end
-	left[item.id] = (left[item.id] or 0) - 1
-	if left[item.id] <= 0 then
-		left[item.id] = nil
+	if not wheel then
+		local remaining = (left[item.id] or 0) - 1
+		left[item.id] = if remaining > 0 then remaining else nil
+		publishUses(player, profile)
 	end
 	uses[item.id] = now
-	publishUses(player, profile)
+	uses[WHEEL_KEY] = now
 	NetServer.fireAll("Shop_Effect", player.UserId, item.id)
 	return { ok = true }
 end
@@ -284,7 +292,10 @@ local function equip(player: Player, request: { category: string, itemId: string
 		return { ok = false, message = SessionShop.REFUSAL_TEXT.Unknown }
 	end
 	if not owns(player, item) then
-		return { ok = false, message = "Buy it first." }
+		return {
+			ok = false,
+			message = if item.pass then "That comes with a pass in the Robux shop." else "Buy it first.",
+		}
 	end
 	local taken = takenMessage(item, player)
 	if taken then

@@ -32,6 +32,13 @@ and anything you buy in Studio are never saved to your real profile.
 - [ ] Credits shop: buy a border, a frame and a title. Your picture, profile card and title change.
 - [ ] The Club panel has a "Spend Credits in the shop" button that opens the Credits shop.
 
+## Robux shop, in Studio
+The Robux shop tab only shows in the real game once a pass is on sale (ROBUX-SHOP.md). In Studio it
+always shows, with a "Test it (Studio)" button instead of a price. It costs nothing.
+- [ ] Emote Wheel: press Test it. One Emotes button appears on the left. G or that button opens a ring
+      of 8 emotes. Pick one: everyone sees it and the ring closes. Clicking elsewhere closes it too.
+- [ ] VIP: press Test it. Four gold items appear under it with Wear buttons.
+
 ## In the published game (publish both places)
 - [ ] Note your chips, leave the room, join another: same number.
 - [ ] Something you bought is still on in the new room.

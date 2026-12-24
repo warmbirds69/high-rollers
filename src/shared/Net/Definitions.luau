@@ -66,6 +66,14 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 6, refillPerSecond = 1 },
 	},
 
+	-- Studio only: have a game pass (Config/Passes id) for this test without buying it.
+	Pass_Test = {
+		kind = "Function",
+		from = "Client",
+		args = { Validate.string({ maxLength = 20 }) },
+		rate = { capacity = 4, refillPerSecond = 1 },
+	},
+
 	-- Table Chips shop (room servers). Buy: { ok, message? }.
 	Shop_Buy = {
 		kind = "Function",

@@ -1,8 +1,9 @@
 --!nonstrict
 -- The shop, opened from the room's left rail, the chip pill in the room header or the Club
--- panel. Two shops in one panel, picked at the top:
+-- panel. Three shops in one panel, picked at the top:
 --   Chip shop     Config/SessionShop, paid with Table Chips: seats, drinks, flair, emotes
 --   Credits shop  Config/Cosmetics, paid with Credits: speaking borders, frames, titles
+--   Robux shop    Config/Passes, game passes: VIP and the Emote Wheel (Roblox's own prompt)
 -- Each item shows its tier, price and state:
 --   Buy (asks to confirm: yours for good) · Wear / Worn · Round (drinks: one for everyone at
 --   the table) · Buy 5 (emote packs, played from the left rail: ReactionRail)
@@ -10,10 +11,13 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local MarketplaceService = game:GetService("MarketplaceService")
+local RunService = game:GetService("RunService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local SessionShop = require(ReplicatedStorage.Shared.Config.SessionShop)
 local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
+local Passes = require(ReplicatedStorage.Shared.Config.Passes)
 local ChipRules = require(ReplicatedStorage.Shared.Room.ChipRules)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
@@ -48,6 +52,7 @@ local SWATCH_ART = {
 	drink = "drink",
 	nameplate = "nametag",
 	aura = "aura",
+	chips = "chip",
 	entrance = "leave",
 	reaction_applause = "hand",
 	reaction_hearts = "smile",
@@ -55,7 +60,7 @@ local SWATCH_ART = {
 }
 
 local panel: Panel.Panel? = nil
-local shops = nil -- "chips" | "credits"
+local shops = nil -- "chips" | "credits" | "robux"
 local tabs: { [string]: any } = {} -- shop id -> its category tabs
 local list: Frame? = nil
 local busy = false
@@ -270,7 +275,7 @@ local function card(props): Frame
 	})
 end
 
-local function newTags(name: GuiObject, tier: string): Frame
+local function newTags(name: GuiObject, tier: string?): Frame
 	return Create("Frame", {
 		BackgroundTransparency = 1,
 		Size = UDim2.fromOffset(0, 20),
@@ -284,7 +289,9 @@ local function newTags(name: GuiObject, tier: string): Frame
 				Enum.VerticalAlignment.Center
 			),
 			name,
-			Chip.new({ text = tier, tone = TIER_TONE[tier] or "neutral", layoutOrder = 2 }).Instance,
+			if tier
+				then Chip.new({ text = tier, tone = TIER_TONE[tier] or "neutral", layoutOrder = 2 }).Instance
+				else nil,
 		},
 	})
 end
@@ -460,6 +467,99 @@ local function renderCredits(holder: Frame)
 	end
 end
 
+local ROBUX = utf8.char(0xE002) -- Roblox's own Robux sign
+local passPrices: { [number]: number | false } = {} -- false = being looked up, or not for sale
+
+-- The price comes from Roblox, so it is always the one set in the Creator Hub.
+local function passPrice(pass: Passes.Pass): number?
+	local known = passPrices[pass.passId]
+	if known == nil then
+		passPrices[pass.passId] = false
+		task.spawn(function()
+			local ok, info = pcall(function()
+				return (MarketplaceService :: any):GetProductInfoAsync(pass.passId, Enum.InfoType.GamePass)
+			end)
+			if ok and type(info) == "table" and info.IsForSale and type(info.PriceInRobux) == "number" then
+				passPrices[pass.passId] = info.PriceInRobux
+				render()
+			elseif not ok then
+				passPrices[pass.passId] = nil -- asked again the next time the shop is drawn
+			end
+		end)
+	end
+	return known or nil
+end
+
+-- The passes shown: those on sale, and in Studio all of them.
+local function shownPasses(): { Passes.Pass }
+	local result = {}
+	for _, pass in Passes.list do
+		if pass.passId > 0 or RunService:IsStudio() then
+			table.insert(result, pass)
+		end
+	end
+	return result
+end
+
+local function passRow(pass: Passes.Pass, order: number): Frame
+	local owned = Passes.owns(Players.LocalPlayer, pass.id)
+	local actions = newActions()
+	if owned then
+		Chip.new({ text = "Owned", tone = "gold", layoutOrder = 1 }).Instance.Parent = actions
+	elseif pass.passId == 0 then
+		actionButton("Test it (Studio)", "secondary", 1, function()
+			request("Pass_Test", pass.id)
+		end).Parent =
+			actions
+	else
+		local price = passPrice(pass)
+		if price then
+			actionButton(`{ROBUX} {ChipRules.format(price)}`, "primary", 1, function()
+				MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer, pass.passId)
+			end).Parent =
+				actions
+		end
+	end
+	local picture = Create("Frame", {
+		BackgroundColor3 = Theme.Color.CardRaised,
+		Size = UDim2.fromOffset(48, 48),
+		LayoutOrder = 1,
+		Children = {
+			Style.corner(Theme.Radius.Pill),
+			Style.stroke(Theme.Color.Gold, 2),
+			Style.art(pass.art, 38, {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+			}),
+		},
+	})
+	return card({
+		id = pass.id,
+		order = order,
+		worn = owned,
+		picture = picture,
+		tags = newTags(Style.text("BodyStrong", pass.name, { LayoutOrder = 1 })),
+		description = pass.description,
+		actions = actions,
+	})
+end
+
+local function renderRobux(holder: Frame)
+	local order = 0
+	for _, pass in shownPasses() do
+		order += 1
+		passRow(pass, order).Parent = holder
+		-- What the pass gives you to wear, with Wear buttons once you own it.
+		if Passes.owns(Players.LocalPlayer, pass.id) then
+			for _, item in SessionShop.ofPass(pass.id) do
+				order += 1
+				local worn = Players.LocalPlayer:GetAttribute(SessionShop.ATTRIBUTE[item.category]) == item.id
+				chipRow(item, order, true, worn).Parent = holder
+			end
+		end
+	end
+end
+
 render = function()
 	local holder = list
 	local p = panel
@@ -475,7 +575,10 @@ render = function()
 			child:Destroy()
 		end
 	end
-	if shop == "credits" then
+	if shop == "robux" then
+		p:setTitle("Shop", "Bought once with Robux, yours in every room. Looks and emotes only.")
+		renderRobux(holder)
+	elseif shop == "credits" then
 		p:setTitle(
 			"Shop",
 			`You have {ChipRules.format(balance("HR_Credits"))} Credits, from the Daily Vault and finished games.`
@@ -499,10 +602,14 @@ local function getPanel(): Panel.Panel
 		confirming = nil
 		render()
 	end
-	shops = Tabs.new({
+	local shopSpecs = {
 		{ id = "chips", label = "Chip shop" },
 		{ id = "credits", label = "Credits shop" },
-	}, "chips", 1)
+	}
+	if #shownPasses() > 0 then
+		table.insert(shopSpecs, { id = "robux", label = "Robux shop" })
+	end
+	shops = Tabs.new(shopSpecs, "chips", 1)
 	local specs = {}
 	for _, tab in SessionShop.TABS do
 		table.insert(specs, { id = tab.id, label = tab.label })
@@ -540,6 +647,9 @@ local function getPanel(): Panel.Panel
 	for _, attribute in Cosmetics.ATTRIBUTE do
 		table.insert(watched, attribute)
 	end
+	for _, pass in Passes.list do
+		table.insert(watched, pass.attribute)
+	end
 	for _, attribute in SessionShop.ATTRIBUTE do
 		table.insert(watched, attribute)
 	end
@@ -573,7 +683,7 @@ function ShopPanel.toggle()
 	end
 end
 
--- shop: "chips" | "credits" (nil = whichever was open last).
+-- shop: "chips" | "credits" | "robux" (nil = whichever was open last).
 function ShopPanel.open(shop: string?)
 	local p = getPanel()
 	if shop and shops then
