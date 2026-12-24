@@ -518,7 +518,7 @@ function BallHud.step(state, round, me: number?, t: number)
 	elseif round.done then
 		say("Who's furthest away?")
 	elseif not mine then
-		say("You're out. Who's going next?", Theme.Color.TextMuted)
+		say(if me then "You're out. Who's going next?" else "Who's going out next?", Theme.Color.TextMuted)
 	elseif not mine.braked then
 		say("Tap STOP or press Space", Theme.Color.GoldSoft)
 	elseif mine.speed ~= 0 then
