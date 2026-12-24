@@ -4,7 +4,7 @@
 - The Lounge no longer has a room to walk around in. When you join the game you get a menu screen.
 - Behind the menu is the real Gold Room, with your own avatar sitting at the table. The camera drifts slowly.
 - Left: **Create a room**, **Join a room** and **Enter a code**.
-- Right: the busiest live rooms, each with a Join button. With no rooms open it offers to open the first one. Opening the chat takes its place.
+- Right: the busiest live rooms, each with a Join button. With no rooms open it offers to open the first one. The chat and players buttons are only shown inside rooms.
 - Bottom: a strip that scrolls the top 10 by chips earned, the top 3 hosts, the top 3 by time in the club, and the live rooms. Only real players and rooms appear.
 - Top chips counts every chip a player has ever earned. It fills as profiles are saved (every 60 s, or on leaving), so it starts empty and players appear as they play.
 - "Reduce motion" in Settings stops the camera and the strip.
@@ -21,7 +21,8 @@
 - [ ] After the logo you see the menu, with your avatar at the table. You can't walk.
 - [ ] Create a room, Join a room and Enter a code each open their panel.
 - [ ] With no rooms open, the box on the right says "The tables are free".
-- [ ] The chat button swaps the live rooms for the chat, and back.
+- [ ] There is no chat or players button here; both are there inside a room.
+- [ ] Create a room shows a picture of the Gold Room. Clicking or tapping outside the form keeps it open, with your text; the X closes it.
 - [ ] Settings > Reduce motion: the camera and the strip stop.
 
 ## Live test (published game)
