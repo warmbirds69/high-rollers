@@ -9,7 +9,7 @@
 --     Markers/RoomCamera        camera position and direction for the fixed room view
 --     Markers/DealerSpot        where the dealer stands
 --     Markers/CardArea_1..9     card area in front of each table seat
---     Markers/ChipTray          the dealer's chip tray
+--     Markers/ChipTray          the dealer's chip tray (middle of its front lane)
 --     Spawn                     hidden spawn; players are seated straight away
 --   Parts with an HR_Ambient attribute are brought to life by the client's RoomAmbience.
 -- Look: a contemporary private lounge. Curved furniture comes from meshes that
@@ -708,54 +708,14 @@ end
 local trayPos = around(0, 7.45, TABLE_TOP + 0.2)
 local trayLook = lookAt(trayPos, Vector3.new(0, trayPos.Y, 0))
 marker("ChipTray", trayLook, Vector3.new(4.4, 0.3, 1.2))
-part({
-	name = "ChipTray",
-	size = Vector3.new(4.4, 0.16, 1.2),
-	cframe = trayLook * CFrame.new(0, -0.1, 0),
-	color = C.Lacquer,
-	parent = TableModel,
-})
-for _, side in { -1, 1 } do
-	block(
-		"ChipTrayTrim",
-		Vector3.new(4.6, 0.3, 0.1),
-		trayLook * CFrame.new(0, -0.03, side * 0.65),
-		C.Brass,
-		METAL,
-		TableModel
-	)
-	block(
-		"ChipTrayTrim",
-		Vector3.new(0.1, 0.3, 1.2),
-		trayLook * CFrame.new(side * 2.25, -0.03, 0),
-		C.Brass,
-		METAL,
-		TableModel
-	)
-end
-for i, color in
-	{
-		C.Brass,
-		Color3.fromRGB(104, 58, 190),
-		Color3.fromRGB(30, 27, 34),
-		Color3.fromRGB(38, 118, 78),
-		Color3.fromRGB(164, 44, 52),
-		Color3.fromRGB(214, 206, 196),
-		Color3.fromRGB(104, 58, 190),
-		C.Brass,
-	}
-do
-	-- A tube of house chips lying in the tray.
-	local tube = block(
-		"HouseChips",
-		Vector3.new(1.1, 0.46, 0.46),
-		trayLook * CFrame.new((i - 4.5) * 0.52, 0.16, 0) * yaw(90),
-		color,
-		PLASTIC,
-		TableModel
-	)
-	tube.Shape = Enum.PartType.Cylinder
-end
+-- Two curved lacquer trays, brass edged, filled with the players' own chip designs. The lane
+-- between them stays clear for the House Prize and the deal.
+local trayFrame = CFrame.new(0, TABLE_TOP + 0.03, 0)
+mesh("TrayBody", trayFrame, C.Lacquer, PLASTIC, TableModel)
+mesh("TrayBrass", trayFrame, C.Brass, METAL, TableModel)
+mesh("TrayChipsPurple", trayFrame, Color3.fromRGB(92, 40, 178), PLASTIC, TableModel)
+mesh("TrayChipsBlack", trayFrame, Color3.fromRGB(18, 18, 22), PLASTIC, TableModel)
+mesh("TrayChipsGold", trayFrame, Color3.fromRGB(186, 134, 62), PLASTIC, TableModel)
 
 ---------------------------------------------------------------- round the table
 -- Side tables tucked between the chairs, with drinks and candles.

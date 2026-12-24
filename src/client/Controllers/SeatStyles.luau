@@ -5,13 +5,18 @@
 -- (LocalTransparencyModifier) and a chair built from parts is put in its place. The
 -- gold legs stay. Nothing collides, so seating works exactly as before.
 --
+-- No chair may block the room: a tall back is built lower on the seats between the room
+-- camera and the table (SightLines), and in close-up shots a chair in the way fades out.
+--
 -- Seat frame: -Z faces the table, +Z is the backrest side, the cushion top is at +0.3.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local SessionShop = require(ReplicatedStorage.Shared.Config.SessionShop)
 local Seating = require(ReplicatedStorage.Shared.Room.Seating)
+local SightLines = require(ReplicatedStorage.Shared.Room.SightLines)
 
 local SeatStyles = {}
 
@@ -21,11 +26,29 @@ local PURPLE = Color3.fromRGB(90, 46, 154)
 local PURPLE_DEEP = Color3.fromRGB(58, 30, 104)
 local LEATHER = Color3.fromRGB(24, 22, 28)
 
-type Shown = { seat: BasePart, model: Model, hidden: { BasePart } }
+-- The view a chair must leave clear (studs, around the middle of the table).
+local TABLE = { radius = 9, ring = 12.4, top = 3.5 }
+local BACK_Z = 1.3 -- how far behind the seat the backrest stands
+local LOWEST_BACK = 3.75 -- never lower than the map's own host chair, above the seat
+-- A chair fades when it stands within this distance of the front of the camera.
+local FADE_REACH = 5.5
+local FADE_MARGIN = Vector3.new(0.8, 0.4, 0.4)
+local FADE_SPEED = 10
+
+type Shown = {
+	seat: BasePart,
+	model: Model,
+	hidden: { BasePart },
+	parts: { BasePart },
+	frame: CFrame, -- the box around the backrest
+	half: Vector3,
+	fade: number,
+}
 
 local shown: { [number]: Shown } = {}
 local context = nil
 local root: Folder
+local roomView: BasePart? = nil -- the map's RoomCamera marker
 
 ---------------------------------------------------------------- building blocks
 
@@ -109,9 +132,9 @@ end
 local BUILDERS = {}
 
 -- Deep purple velvet with a row of gold studs around the back.
-BUILDERS.seat_velvet = function(model: Model, cf: CFrame)
+BUILDERS.seat_velvet = function(model: Model, cf: CFrame, limit: number)
 	cushion(model, cf, 2.8, 2.6, PURPLE, Enum.Material.Fabric)
-	local height = 3.6
+	local height = math.min(3.6, limit - 0.55)
 	backrest(model, cf, 2.8, height, 0.6, 1.25, PURPLE, Enum.Material.Fabric)
 	part(
 		model,
@@ -133,7 +156,7 @@ BUILDERS.seat_velvet = function(model: Model, cf: CFrame)
 		)
 	end
 	for i = 0, 6 do
-		local y = 0.6 + i * 0.45
+		local y = 0.6 + i * (height - 0.9) / 6
 		for _, side in { -1, 1 } do
 			part(
 				model,
@@ -149,9 +172,9 @@ BUILDERS.seat_velvet = function(model: Model, cf: CFrame)
 end
 
 -- Wide black leather wingback with a glowing gold edge.
-BUILDERS.seat_vip = function(model: Model, cf: CFrame)
+BUILDERS.seat_vip = function(model: Model, cf: CFrame, limit: number)
 	cushion(model, cf, 3.3, 2.8, LEATHER, Enum.Material.Leather)
-	local height = 4.2
+	local height = math.min(4.2, limit - 0.4)
 	backrest(model, cf, 3.3, height, 0.7, 1.3, LEATHER, Enum.Material.Leather)
 	-- Wings at head height, angled forward.
 	for _, side in { -1, 1 } do
@@ -207,8 +230,8 @@ local function throne(model: Model, cf: CFrame, width: number, height: number)
 end
 
 -- Tall gold throne with a purple cushion.
-BUILDERS.seat_goldthrone = function(model: Model, cf: CFrame)
-	local height = 5.6
+BUILDERS.seat_goldthrone = function(model: Model, cf: CFrame, limit: number)
+	local height = math.min(5.6, limit - 1.2)
 	throne(model, cf, 3.2, height)
 	part(
 		model,
@@ -221,15 +244,17 @@ BUILDERS.seat_goldthrone = function(model: Model, cf: CFrame)
 end
 
 -- Towering throne with a crown crest and its own spotlight.
-BUILDERS.seat_royal = function(model: Model, cf: CFrame)
-	local width, height = 3.6, 7.4
+BUILDERS.seat_royal = function(model: Model, cf: CFrame, limit: number)
+	-- On a limited seat the crown is a little smaller too, so the back keeps its height.
+	local crown = if limit < 0.3 + 7.4 + 2 then 0.7 else 1
+	local width, height = 3.6, math.min(7.4, limit - 0.3 - 1.95 * crown)
 	throne(model, cf, width, height)
 	local top = 0.3 + height
 	-- Crown: a band, five points with pearls, a purple jewel at the front.
 	part(
 		model,
-		cf * CFrame.new(0, top + 0.3, 1.3),
-		Vector3.new(2.4, 0.5, 0.5),
+		cf * CFrame.new(0, top + 0.3 * crown, 1.3),
+		Vector3.new(2.4, 0.5, 0.5) * crown,
 		GOLD_SOFT,
 		Enum.Material.Metal
 	)
@@ -237,15 +262,15 @@ BUILDERS.seat_royal = function(model: Model, cf: CFrame)
 		local tall = if i == 0 then 1.2 else 0.8
 		part(
 			model,
-			cf * CFrame.new(i * 0.55, top + 0.55 + tall / 2, 1.3),
-			Vector3.new(0.22, tall, 0.22),
+			cf * CFrame.new(i * 0.55 * crown, top + (0.55 + tall / 2) * crown, 1.3),
+			Vector3.new(0.22, tall, 0.22) * crown,
 			GOLD_SOFT,
 			Enum.Material.Metal
 		)
 		part(
 			model,
-			cf * CFrame.new(i * 0.55, top + 0.6 + tall, 1.3),
-			Vector3.one * 0.3,
+			cf * CFrame.new(i * 0.55 * crown, top + (0.6 + tall) * crown, 1.3),
+			Vector3.one * 0.3 * crown,
 			Color3.new(1, 1, 1),
 			Enum.Material.SmoothPlastic,
 			Enum.PartType.Ball
@@ -253,8 +278,8 @@ BUILDERS.seat_royal = function(model: Model, cf: CFrame)
 	end
 	local jewel = part(
 		model,
-		cf * CFrame.new(0, top + 0.3, 1.02),
-		Vector3.one * 0.38,
+		cf * CFrame.new(0, top + 0.3 * crown, 1.02),
+		Vector3.one * 0.38 * crown,
 		Color3.fromRGB(160, 110, 255),
 		Enum.Material.Neon,
 		Enum.PartType.Ball
@@ -310,6 +335,67 @@ local function seatOf(player: Player): BasePart?
 	return list[spot.index]
 end
 
+-- How high above the seat a chair may reach there (math.huge when it can't be in the way).
+local function limitAt(seat: BasePart): number
+	local view = roomView
+	if not view then
+		return math.huge
+	end
+	local limit = math.huge
+	for _, x in { -1.8, 0, 1.8 } do
+		local at = (seat.CFrame * CFrame.new(x, 0, BACK_Z)).Position
+		local eye = view.Position
+		local y = SightLines.maxHeight({ x = eye.X, y = eye.Y, z = eye.Z }, { x = at.X, z = at.Z }, TABLE)
+		if y then
+			limit = math.min(limit, y - seat.Position.Y)
+		end
+	end
+	return math.max(limit, LOWEST_BACK)
+end
+
+-- Does the line from `from` to `to` pass through a box around `frame`?
+local function crosses(frame: CFrame, half: Vector3, from: Vector3, to: Vector3): boolean
+	local a = frame:PointToObjectSpace(from)
+	local d = frame:PointToObjectSpace(to) - a
+	local first, last = 0, 1
+	for _, axis in { "X", "Y", "Z" } do
+		local start, step, size = (a :: any)[axis], (d :: any)[axis], (half :: any)[axis]
+		if math.abs(step) < 1e-6 then
+			if math.abs(start) > size then
+				return false
+			end
+		else
+			local t1, t2 = (-size - start) / step, (size - start) / step
+			first = math.max(first, math.min(t1, t2))
+			last = math.min(last, math.max(t1, t2))
+			if first > last then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- Close-ups put the camera between the seats: a chair right in front of it fades away.
+local function fadeChairs(dt: number)
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local from = camera.CFrame.Position
+	local to = from + camera.CFrame.LookVector * FADE_REACH
+	for _, entry in shown do
+		local goal = if crosses(entry.frame, entry.half, from, to) then 1 else 0
+		if entry.fade ~= goal then
+			local fade = entry.fade + (goal - entry.fade) * (1 - math.exp(-dt * FADE_SPEED))
+			entry.fade = if math.abs(goal - fade) < 0.02 then goal else fade
+			for _, p in entry.parts do
+				p.LocalTransparencyModifier = entry.fade
+			end
+		end
+	end
+end
+
 local function refresh(player: Player)
 	local userId = player.UserId
 	local item = SessionShop.get(player:GetAttribute(SessionShop.ATTRIBUTE.seat))
@@ -337,10 +423,27 @@ local function refresh(player: Player)
 	end
 	local model = Instance.new("Model")
 	model.Name = item.id
-	build(model, seat.CFrame)
+	local limit = limitAt(seat)
+	build(model, seat.CFrame, limit)
 	model.Parent = root
 	setHidden(hidden, true)
-	shown[userId] = { seat = seat, model = model, hidden = hidden }
+	local parts = {}
+	local top = 0
+	for _, p in model:GetChildren() do
+		if p:IsA("BasePart") and p.Transparency < 1 then
+			table.insert(parts, p)
+			top = math.max(top, p.Position.Y + p.Size.Y / 2 - seat.Position.Y)
+		end
+	end
+	shown[userId] = {
+		seat = seat,
+		model = model,
+		hidden = hidden,
+		parts = parts,
+		frame = seat.CFrame * CFrame.new(0, top / 2, BACK_Z),
+		half = Vector3.new(1.8, top / 2, 0.4) + FADE_MARGIN,
+		fade = 0,
+	}
 end
 
 local function track(player: Player)
@@ -352,11 +455,13 @@ local function track(player: Player)
 	refresh(player)
 end
 
-function SeatStyles.start(roomContext)
+function SeatStyles.start(roomContext, cameraMarker: BasePart)
 	context = roomContext
 	root = Instance.new("Folder")
 	root.Name = "HR_SeatStyles"
 	root.Parent = workspace
+	roomView = cameraMarker
+	RunService:BindToRenderStep("HR_SeatFade", Enum.RenderPriority.Camera.Value + 2, fadeChairs)
 	Players.PlayerAdded:Connect(track)
 	for _, player in Players:GetPlayers() do
 		task.spawn(track, player)
