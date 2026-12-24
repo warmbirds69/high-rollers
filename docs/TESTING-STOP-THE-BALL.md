@@ -9,7 +9,7 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
   lane and slides about a quarter of the way round before it stops.
 - The balls furthest from the gold target go out: 9 > 7 > 5 > 3 > 2 > 1, about 80 seconds a game.
 - Round 1 shows a white line: brake as you cross it. Later rounds are Full speed, Reverse, Lights
-  out and Moving target. A person who was just knocked out picks the next one.
+  out and Moving target; the white line shows for a moment before each of them. A person who was just knocked out picks the next one.
 - Balls in the same lane bump each other. Nothing is random once a round starts.
 - The House Prize (100 Table Chips) is put up by the house. Nobody pays in. Alone against AI
   players it pays 3 times an hour, shared with Called Bluff.
@@ -20,12 +20,15 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
 1. As the host, a gold **Play Game** button sits at the bottom centre when no game is running.
    Other players don't see it. Press it: two pictures, one line each, a Play button each.
 2. Pick **Stop the Ball**. The dealer ducks, heaves the wheel over his head and slams it onto the
-   table: the screen shakes, a gold ring races out and everyone's chips jump.
-3. 3, 2, 1, GO. Press **STOP** or Space. The strip at the top tells you how far off you are, and the
+   table with both hands: the screen shakes, a gold ring races out and everyone's chips jump and
+   rattle. Then the chips slide away so nothing is in front of the wheel, and the room bar at the top
+   hides until the game is over.
+3. Your ball has a thick white outline and a YOU tag, and your row in the list is purple with a
+   white outline. 3, 2, 1, GO. Press **STOP** or Space. The strip at the top tells you how far off you are, and the
    list on the left fills in, closest first.
 4. The knocked-out balls fly off the wheel. If you're knocked out you pick the next round.
 5. At the end the prize chips fly to the winner, the dealer claps, the wheel goes away and the
-   Play Game button comes back.
+   chips, the room bar and the Play Game button come back.
 6. Click a player as the host: **Make mod**. They get the Play Game button too (only that; the other
    host tools stay yours). It lasts until the server closes. **Remove mod** takes it back.
 7. If neither the host nor a mod is in the room, anyone can pick a game.
