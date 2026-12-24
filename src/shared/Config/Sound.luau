@@ -20,6 +20,7 @@ Sound.LEVELS = {
 	drinks = 0.8, -- gulps, and glasses on the table
 	ui = 0.6, -- clicks, chimes
 	games = 0.8, -- game effects that aren't cards or chips
+	entrances = 0.25, -- shop entrances: they play for the whole room, so keep them faint
 }
 
 export type Def = { group: string, ids: { number }, volume: number, speed: NumberRange? }
@@ -71,7 +72,7 @@ Sound.SOUNDS = {
 	drinkThud = {
 		group = "drinks",
 		ids = { 9120967279 }, -- Wood Table 1
-		volume = 1,
+		volume = 0.6,
 		speed = NumberRange.new(0.82, 0.9),
 	},
 	-- Glass on the table.
@@ -94,24 +95,33 @@ Sound.SOUNDS = {
 		volume = 0.45,
 		speed = NumberRange.new(0.95, 1.2),
 	},
-	-- Shop entrances: the lightning strike, its crackle, and the confetti cannons.
-	thunder = {
+	-- Something heavy landing in a table game (the Stop the Ball wheel, a bust in Dealer's
+	-- Run): a muffled thump, never a blast (ayds 2026-12-24).
+	softThump = {
 		group = "games",
-		ids = { 9120016256, 9120016021 }, -- Thunder Cracks Big Rumbling Blasts Booming 3, 2
+		ids = { 9113819689 }, -- Cloth Flap 12 (whump, muffled)
+		volume = 0.4,
+		speed = NumberRange.new(0.76, 0.84),
+	},
+	-- Shop entrances: the lightning strike, its crackle, and the confetti cannons. Airy
+	-- rushes instead of thunder and bangs (ayds 2026-12-24).
+	boltWhoosh = {
+		group = "entrances",
+		ids = { 9119227893, 9119227910 }, -- Slow Whoosh Beefy Airy Pass By 2, 4
 		volume = 0.55,
-		speed = NumberRange.new(1, 1.12),
+		speed = NumberRange.new(0.95, 1.05),
 	},
 	electricArc = {
-		group = "games",
+		group = "entrances",
 		ids = { 9114236661, 9114237705 }, -- Electric Arcing 4, 6
-		volume = 0.35,
+		volume = 0.3,
 		speed = NumberRange.new(1, 1.15),
 	},
-	confettiPop = {
-		group = "games",
-		ids = { 9113263649, 9113263454, 9113263444 }, -- Balloon Pop 3, 1, 2
-		volume = 0.6,
-		speed = NumberRange.new(0.72, 0.8),
+	confettiPuff = {
+		group = "entrances",
+		ids = { 9114374439, 9114374625 }, -- Fast Pass By Airy Whooshes Windy 14, 18
+		volume = 0.45,
+		speed = NumberRange.new(1.05, 1.15),
 	},
 } :: { [string]: Def }
 
