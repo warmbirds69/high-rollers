@@ -860,22 +860,7 @@ local function buildPile(at: CFrame, amount: number, lucky: boolean)
 	shine.LightEmission = 1
 	shine.EmissionDirection = Enum.NormalId.Top
 	shine.Parent = root
-	local tag = badge(
-		model,
-		root,
-		if lucky then `✦ LUCKY · {amount}` else `HOUSE PRIZE · {amount}`,
-		1.9,
-		"PrizeTag",
-		true
-	)
-	tag.Size = UDim2.fromOffset(220, 30)
-	if lucky then
-		local label = tag:FindFirstChildOfClass("TextLabel")
-		if label then
-			label.BackgroundColor3 = Theme.Color.Purple
-			label.TextColor3 = Theme.Color.Text
-		end
-	end
+	-- No label over the pile: the strip at the top of the screen says how much it is.
 	model.Parent = folder
 	pile = model
 	pileAmount = amount
@@ -1184,10 +1169,6 @@ local function onReveal(data)
 			end
 		end
 	end
-	-- Short line in the chat area for anyone who missed it.
-	local loser = data.names[data.loser] or "?"
-	local taker = data.names[data.taker] or "?"
-	Toast.show(`{loser} loses a chip to {taker}{if data.eliminated then " and is out" else ""}.`, "info", 4)
 	task.delay(4.6, function()
 		revealing = false
 		drawAll(lastState)

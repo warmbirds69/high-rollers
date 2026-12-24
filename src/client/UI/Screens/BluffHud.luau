@@ -3,10 +3,14 @@
 --   * your hand: a big fan of real cards at the bottom. Cards lift when you hover,
 --     sway a little, and you can drag them into any order, or Sort them
 --     (order is only on your screen; the server doesn't care)
---   * the move panel to the right: count – +, rank J Q K A, Raise, Call Bluff, Forfeit
---   * the claim banner at the top centre with the turn timer
---   * the juice: "YOUR TURN" pop, TRUE!/BLUFF! slam with a shake and a count-up of the
---     matching cards, hot-streak flames, and a confetti burst for a win
+--   * the move panel to the right, only on your turn: count – +, rank J Q K A, Raise,
+--     Call Bluff. Tag out sits on the left with Sort
+--   * the match strip: one slim line at the very top with the prize, the claim, whose
+--     turn it is and the turn timer. It turns purple on your turn and tells the reveal
+--   * the juice: a small TRUE!/BLUFF! slam under the strip, hot-streak flames, and a
+--     confetti burst for a win
+-- Nothing here may sit over the middle of the table: that belongs to the 3D game. Off
+-- turn the hand sinks, with its corners still showing; hover to bring it up.
 -- Moves are requests to the server (Bluff_Act / Bluff_Forfeit), which checks them.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -35,6 +39,10 @@ local CARD_H = math.floor(CARD_W * 1.4)
 local SPACING = 70 -- between card centres
 local HAND_W = 5 * SPACING + CARD_W + 40
 local HAND_H = CARD_H + 60
+local TUCK = 58 -- how far the hand sinks when it isn't your turn
+local STRIP_H = 44
+local STRIP_TOP = 4 -- in a match the room header hides and the strip takes its place
+local STRIP_BELOW_HEADER = 70 -- spectators keep the header, so the strip goes under it
 local TURN_SECONDS = 25
 local GOLD = Theme.Color.Gold
 local FIRE = { Color3.fromRGB(255, 214, 92), Color3.fromRGB(255, 120, 40), Color3.fromRGB(220, 40, 40) }
@@ -46,6 +54,10 @@ local pickRank = 1
 local pickCount = 1
 local busy = false
 local streak = 0
+local tucked = false
+-- What the strip says while a call is being settled.
+local revealLine: { who: string, text: string, color: Color3 }? = nil
+local revealToken = 0
 
 -- Hand state: cards drawn in `order` (indexes into the server hand).
 type CardView = {
@@ -220,6 +232,11 @@ local function stepHand(dt: number)
 	end
 	local k = 1 - math.exp(-dt * 14)
 	local now = workspace:GetServerTimeNow()
+	local inUse = dragging ~= nil
+	for _, v in views do
+		inUse = inUse or v.hover
+	end
+	local sink = if tucked and not inUse then TUCK else 0
 	for _, v in views do
 		if not v.shown and v.revealAt and now >= v.revealAt then
 			-- The dealer's card just landed: it drops into your hand.
@@ -236,6 +253,7 @@ local function stepHand(dt: number)
 	end
 	for i, v in views do
 		local tx, ty, tr = rest(i, n)
+		ty += sink
 		local lift = 0
 		if v == dragging then
 			tx = dragFrom + (mouse().X - dragStart.X) / scale()
@@ -287,60 +305,83 @@ local function build()
 	built = true
 	local main = Layers.get().Main
 
-	-- Claim banner, top centre under the room header.
-	local bannerWho = Style.text("Label", "", { LayoutOrder = 1, TextColor3 = Theme.Color.Text })
-	local bannerClaim = Style.text("Title", "", { LayoutOrder = 2, TextColor3 = Theme.Color.GoldSoft })
-	Chunky.ink(bannerWho, 1.5)
-	Chunky.ink(bannerClaim, 3)
+	-- Match strip: one line, top centre.
+	local bannerWho = Style.text("Meta", "", { LayoutOrder = 2, TextColor3 = Theme.Color.TextMuted })
+	local bannerClaim = Style.text("Heading", "", {
+		LayoutOrder = 3,
+		TextSize = 20,
+		TextColor3 = Theme.Color.GoldSoft,
+	})
+	local bannerTurn = Style.text("Button", "", {
+		LayoutOrder = 4,
+		TextSize = 15,
+		TextColor3 = Theme.Color.Text,
+	})
+	Chunky.ink(bannerClaim, 2)
+	Chunky.ink(bannerTurn, 1.5)
 	-- The House Prize: what the last player standing gets (Table Chips, from the house).
 	local prize = Create("TextLabel", {
 		Name = "Prize",
-		LayoutOrder = 0,
-		Size = UDim2.fromOffset(0, 28),
+		LayoutOrder = 1,
+		Size = UDim2.fromOffset(0, 24),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundColor3 = Theme.Color.Purple,
 		TextColor3 = Theme.Color.Text,
 		FontFace = Theme.Font.Button,
-		TextSize = 14,
+		TextSize = 13,
 		Text = "",
 		Children = {
 			Style.corner(8),
 			Chunky.outline(2),
 			Chunky.rim(Theme.Color.PurpleSoft, 0, 1.5),
 			Chunky.ink(nil),
-			Style.padding(0, 12, 0, 12),
+			Style.padding(0, 10, 0, 10),
 			Create("UIScale", { Name = "Pop" }),
 		},
 	})
 	local timerFill: Frame = Create("Frame", {
+		Name = "Timer",
 		BackgroundColor3 = GOLD,
-		Size = UDim2.fromScale(1, 1),
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -4),
+		Size = UDim2.new(0, 0, 0, 3),
 		Children = { Style.corner(Theme.Radius.Pill) },
+	})
+	local bannerRow: Frame = Create("Frame", {
+		Name = "Row",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(0, 1),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Children = {
+			Style.padding(0, 14, 2, 14),
+			Style.list(
+				Enum.FillDirection.Horizontal,
+				10,
+				Enum.HorizontalAlignment.Center,
+				Enum.VerticalAlignment.Center
+			),
+			prize,
+			bannerWho,
+			bannerClaim,
+			bannerTurn,
+		},
 	})
 	local banner: Frame = Create("Frame", {
 		Name = "BluffBanner",
 		BackgroundColor3 = Theme.Color.Panel,
+		BackgroundTransparency = Theme.Transparency.Panel,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, CENTER_OFFSET, 0, 74),
-		Size = UDim2.fromOffset(0, 0),
-		AutomaticSize = Enum.AutomaticSize.XY,
+		Position = UDim2.new(0.5, CENTER_OFFSET, 0, STRIP_TOP),
+		Size = UDim2.fromOffset(0, STRIP_H),
+		AutomaticSize = Enum.AutomaticSize.X,
 		Visible = false,
 		Children = {
-			Style.corner(Theme.Radius.Panel),
+			Style.corner(Theme.Radius.Card),
 			Chunky.outline(),
 			Chunky.rim(GOLD),
-			Style.padding(12, 22, 12, 22),
-			Style.list(Enum.FillDirection.Vertical, 4, Enum.HorizontalAlignment.Center),
-			prize,
-			bannerWho,
-			bannerClaim,
-			Create("Frame", {
-				Name = "Timer",
-				BackgroundColor3 = Theme.Color.Base,
-				Size = UDim2.fromOffset(220, 8),
-				LayoutOrder = 3,
-				Children = { Style.corner(Theme.Radius.Pill), Chunky.outline(2), timerFill },
-			}),
+			bannerRow,
+			timerFill,
 		},
 		Parent = main,
 	})
@@ -404,15 +445,27 @@ local function build()
 		ZIndex = 60,
 		Parent = hand,
 	})
+	local forfeit: TextButton = Create("TextButton", {
+		Text = "Tag out",
+		TextSize = 13,
+		FontFace = Theme.Font.Label,
+		TextColor3 = Theme.Color.TextMuted,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(150, 20),
+		LayoutOrder = 2,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Children = { Chunky.ink(nil) },
+	})
 	local tools: Frame = Create("Frame", {
 		Name = "Tools",
 		BackgroundTransparency = 1,
 		-- Same width as the move panel so the hand sits exactly in the middle.
-		Size = UDim2.fromOffset(196, 40),
+		Size = UDim2.fromOffset(196, 66),
 		LayoutOrder = 1,
 		Children = {
 			Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Right),
 			pill("Sort", 1, sortHand),
+			forfeit,
 		},
 		Parent = dock,
 	})
@@ -483,29 +536,27 @@ local function build()
 		Button.new({ text = "Raise", variant = "primary", layoutOrder = 1, width = UDim.new(0, 166) })
 	local call =
 		Button.new({ text = "Call Bluff!", variant = "danger", layoutOrder = 2, width = UDim.new(0, 166) })
-	local forfeit: TextButton = Create("TextButton", {
-		Text = "Tag out",
-		TextSize = 13,
-		FontFace = Theme.Font.Label,
-		TextColor3 = Theme.Color.TextMuted,
+	-- The slot keeps its width while the panel is hidden, so the hand stays centred.
+	local slot: Frame = Create("Frame", {
+		Name = "MoveSlot",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(150, 18),
-		LayoutOrder = 5,
+		Size = UDim2.fromOffset(196, HAND_H),
+		LayoutOrder = 3,
+		Parent = dock,
 	})
-	local waiting = Style.text("Meta", "", { LayoutOrder = 0, TextColor3 = Theme.Color.TextMuted })
 	local panel: Frame = Create("Frame", {
 		Name = "BluffMove",
 		BackgroundColor3 = Theme.Color.Panel,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
 		Size = UDim2.fromOffset(196, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = 3,
 		Children = {
 			Style.corner(Theme.Radius.Panel),
 			Chunky.outline(),
 			Chunky.rim(GOLD),
-			Style.padding(14, 12, 10, 12),
-			Style.list(Enum.FillDirection.Vertical, 10, Enum.HorizontalAlignment.Center),
-			waiting,
+			Style.padding(10, 12, 10, 12),
+			Style.list(Enum.FillDirection.Vertical, 8, Enum.HorizontalAlignment.Center),
 			Create("Frame", {
 				BackgroundTransparency = 1,
 				Size = UDim2.fromOffset(0, 40),
@@ -530,14 +581,13 @@ local function build()
 				AutomaticSize = Enum.AutomaticSize.Y,
 				LayoutOrder = 3,
 				Children = {
-					Style.list(Enum.FillDirection.Vertical, 10, Enum.HorizontalAlignment.Center),
+					Style.list(Enum.FillDirection.Vertical, 8, Enum.HorizontalAlignment.Center),
 					raise.Instance,
 					call.Instance,
 				},
 			}),
-			forfeit,
 		},
-		Parent = dock,
+		Parent = slot,
 	})
 	raise.Activated:Connect(function()
 		invoke("Bluff_Act", { kind = "raise", count = pickCount, rank = pickRank })
@@ -561,55 +611,27 @@ local function build()
 		end
 	end)
 
-	-- Big centre text for reveals and wins.
+	-- Reveals and wins: under the strip, above the table.
 	local slam = Create("TextLabel", {
 		Name = "BluffSlam",
 		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, CENTER_OFFSET, 0.38, 0),
-		Size = UDim2.fromOffset(700, 120),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, CENTER_OFFSET, 0, STRIP_TOP + STRIP_H + 8),
+		Size = UDim2.fromOffset(360, 58),
 		TextScaled = true,
 		FontFace = Font.fromName("Montserrat", Enum.FontWeight.Heavy),
 		Text = "",
 		Visible = false,
 		ZIndex = 80,
 		Children = {
-			Create("UIStroke", { Color = Color3.fromRGB(20, 10, 28), Thickness = 6 }),
+			Create("UIStroke", { Color = Color3.fromRGB(20, 10, 28), Thickness = 4 }),
 			Create("UIScale", { Name = "Pop" }),
 		},
 		Parent = main,
 	})
-	local tally = Create("TextLabel", {
-		Name = "BluffTally",
-		BackgroundColor3 = Color3.fromRGB(12, 8, 18),
-		BackgroundTransparency = 0.2,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, CENTER_OFFSET, 0.38, 80),
-		Size = UDim2.fromOffset(0, 44),
-		AutomaticSize = Enum.AutomaticSize.X,
-		TextSize = 26,
-		FontFace = Font.fromName("Montserrat", Enum.FontWeight.Bold),
-		TextColor3 = Theme.Color.Text,
-		Text = "",
-		Visible = false,
-		ZIndex = 80,
-		Children = {
-			Style.corner(Theme.Radius.Card),
-			Chunky.outline(),
-			Create("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }),
-			Create("UIStroke", {
-				Color = GOLD,
-				Thickness = 1.5,
-				Transparency = 0.4,
-				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			}),
-		},
-		Parent = main,
-	})
-
 	-- Tag in: for people at the table who aren't playing, while AI players are in.
-	local tagIn = Button.new({ text = "Tag in", variant = "primary", art = "players", layoutOrder = 4 })
-	tagIn.Instance.Parent = banner
+	local tagIn = Button.new({ text = "Tag in", variant = "primary", art = "players", layoutOrder = 5 })
+	tagIn.Instance.Parent = bannerRow
 	tagIn.Activated:Connect(function()
 		invoke("Bluff_TagIn")
 	end)
@@ -620,6 +642,7 @@ local function build()
 		banner = banner,
 		bannerWho = bannerWho,
 		bannerClaim = bannerClaim,
+		bannerTurn = bannerTurn,
 		prize = prize,
 		timer = timerFill,
 		hand = hand,
@@ -629,14 +652,12 @@ local function build()
 		streak = streakLabel,
 		tools = tools,
 		panel = panel,
-		waiting = waiting,
 		count = count,
 		rankButtons = rankButtons,
 		raise = raise,
 		call = call,
 		forfeit = forfeit,
 		slam = slam,
-		tally = tally,
 	}
 
 	local t = 0
@@ -683,7 +704,7 @@ local function pop(label: TextLabel, text: string, color: Color3, hold: number)
 	end
 	local s = label:FindFirstChild("Pop") :: UIScale?
 	if s then
-		s.Scale = 2.6
+		s.Scale = 1.8
 		TweenService
 			:Create(s, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
 			:Play()
@@ -706,21 +727,13 @@ end
 
 local function shake(strength: number)
 	task.spawn(function()
-		local frames = { ui.dock, ui.banner }
-		local base = {}
-		for i, f in frames do
-			base[i] = f.Position
-		end
+		local base = ui.dock.Position
 		for k = 1, 10 do
 			local a = strength * (1 - k / 10)
-			for i, f in frames do
-				f.Position = base[i] + UDim2.fromOffset(math.random(-a, a), math.random(-a, a))
-			end
+			ui.dock.Position = base + UDim2.fromOffset(math.random(-a, a), math.random(-a, a))
 			task.wait(0.03)
 		end
-		for i, f in frames do
-			f.Position = base[i]
-		end
+		ui.dock.Position = base
 	end)
 end
 
@@ -747,32 +760,57 @@ local function confetti()
 	end
 end
 
--- Called with the server's reveal: slam, count-up, streak.
+-- Called with the server's reveal: slam, count-up and result in the strip, streak.
 function BluffHud.onReveal(data, you: number?)
 	if not built then
 		return
 	end
 	local claim = data.claim
 	local truth = data.actual >= claim.count
-	pop(ui.slam, if truth then "TRUE!" else "BLUFF!", if truth then GOLD else Theme.Color.Danger, 2.2)
+	pop(ui.slam, if truth then "TRUE!" else "BLUFF!", if truth then GOLD else Theme.Color.Danger, 1.3)
 	shake(if truth then 6 else 12)
-	-- Count the matching cards up, one tick at a time.
-	ui.tally.Visible = true
-	ui.tally.TextTransparency = 0
-	ui.tally.BackgroundTransparency = 0.2
+	revealToken += 1
+	local token = revealToken
+	local function say(who: string, text: string, color: Color3)
+		revealLine = { who = who, text = text, color = color }
+		BluffHud.render(current)
+	end
+	local function name(index: number): string
+		return if index == you then "You" else data.names[index] or "?"
+	end
 	task.spawn(function()
-		local name = CalledBluff.RANKS[claim.rank]
+		-- Count the matching cards up, one tick at a time.
+		local rank = CalledBluff.RANKS[claim.rank]
 		for n = 0, data.actual do
-			ui.tally.Text = `{n} {name}{if n == 1 then "" else "s"} on the table · claimed {claim.count}`
-			ui.tally.TextColor3 = if n >= claim.count then Theme.Color.GoldSoft else Color3.new(1, 1, 1)
+			if revealToken ~= token then
+				return
+			end
+			say(
+				`CLAIMED {claim.count}`,
+				`{n} {rank}{if n == 1 then "" else "s"} on the table`,
+				if n >= claim.count then Theme.Color.GoldSoft else Theme.Color.Text
+			)
 			task.wait(0.16)
 		end
-		task.wait(1.6)
-		TweenService
-			:Create(ui.tally, TweenInfo.new(0.4), { TextTransparency = 1, BackgroundTransparency = 1 })
-			:Play()
-		task.wait(0.45)
-		ui.tally.Visible = false
+		task.wait(1.2)
+		if revealToken ~= token then
+			return
+		end
+		local lost = if data.loser == you then "You lose a chip" else `{name(data.loser)} loses a chip`
+		local out = if not data.eliminated
+			then ""
+			elseif data.loser == you then " and are out"
+			else " and is out"
+		say(
+			if truth then "THE CLAIM WAS TRUE" else "IT WAS A BLUFF",
+			`{lost} to {if data.taker == you then "you" else name(data.taker)}{out}`,
+			Theme.Color.GoldSoft
+		)
+		task.wait(2)
+		if revealToken == token then
+			revealLine = nil
+			BluffHud.render(current)
+		end
 	end)
 	if you then
 		if data.taker == you then
@@ -820,19 +858,28 @@ function BluffHud.render(state)
 	ui.tagIn.Instance.Visible = active and state.you == nil and atTable and botSpot
 	local playing = active and state.you ~= nil and (state.players[state.you].lives > 0)
 	ui.dock.Visible = playing
-	ui.panel.Visible = state.phase == "claim"
+	local header = ui.main:FindFirstChild("RoomHeader")
+	local top = if header and header.Visible then STRIP_BELOW_HEADER else STRIP_TOP
+	local s = Layers.Scale:get()
+	ui.banner.Position = UDim2.new(0.5, CENTER_OFFSET, 0, top * s)
+	ui.slam.Position = UDim2.new(0.5, CENTER_OFFSET, 0, (top + STRIP_H + 8) * s)
+	-- Notices start lower while a spectator has both the header and the strip.
+	Toast.setTop(if active and top == STRIP_BELOW_HEADER then 184 else nil)
 	if not active then
 		handKey = ""
 		streak = 0
 		wasOver = false
+		wasMyTurn = false
+		revealLine = nil
+		revealToken += 1
 		return
 	end
 
 	-- The House Prize pill (pops when it grows; gold on a lucky round).
 	local amount = state.prize or 0
 	local text = if state.lucky
-		then `✦ LUCKY GAME · HOUSE PRIZE {BluffHud.commas(amount)} ✦`
-		else `HOUSE PRIZE · {BluffHud.commas(amount)} CHIPS`
+		then `✦ LUCKY · PRIZE {BluffHud.commas(amount)} ✦`
+		else `PRIZE {BluffHud.commas(amount)}`
 	ui.prize.Visible = amount > 0
 	if ui.prize.Text ~= text then
 		ui.prize.Text = text
@@ -849,39 +896,51 @@ function BluffHud.render(state)
 	end
 
 	local claim = state.claim
-	if state.phase == "over" then
+	local over = state.phase == "over"
+	local myTurn = state.you ~= nil and state.turn == state.you and not over and not state.revealing
+	local claimColor = Theme.Color.GoldSoft
+	if over and not wasOver then
+		wasOver = true
+		if state.winner and state.winner == state.you then
+			pop(ui.slam, "WINNER!", GOLD, 3)
+			confetti()
+		end
+	end
+	if revealLine then
+		ui.bannerWho.Text = revealLine.who
+		ui.bannerClaim.Text = revealLine.text
+		claimColor = revealLine.color
+	elseif over then
 		local w = state.winner
 		ui.bannerWho.Text = "MATCH OVER"
 		ui.bannerClaim.Text = if w then `{nameOf(state, w)} won!` else "Thanks for playing"
-		if not wasOver then
-			wasOver = true
-			if w and w == state.you then
-				pop(ui.slam, "WINNER!", GOLD, 3)
-				confetti()
-			end
-		end
 	elseif claim then
-		ui.bannerWho.Text = `{string.upper(nameOf(state, claim.by))} CLAIMS AT LEAST`
+		ui.bannerWho.Text = `{string.upper(nameOf(state, claim.by))} CLAIMED AT LEAST`
 		ui.bannerClaim.Text = BluffHud.claimText(claim)
 	else
-		ui.bannerWho.Text = `ROUND {state.round} · {state.cardsInPlay} CARDS IN PLAY`
-		ui.bannerClaim.Text = if state.turn == state.you
-			then "Make the first claim"
-			else "Waiting for the first claim"
+		ui.bannerWho.Text = `ROUND {state.round} · {state.cardsInPlay} CARDS`
+		ui.bannerClaim.Text = if myTurn then "Make the first claim" else "No claim yet"
 	end
+	ui.bannerClaim.TextColor3 = claimColor
+	ui.bannerTurn.Visible = not over and not state.revealing and revealLine == nil
+	ui.bannerTurn.Text = if myTurn then "Your turn" else `{nameOf(state, state.turn)}'s turn`
+	ui.bannerWho.TextColor3 = if myTurn then Theme.Color.Text else Theme.Color.TextMuted
+	ui.banner.BackgroundColor3 = if myTurn then Theme.Color.Purple else Theme.Color.Panel
 	local left = math.max(0, (state.deadline or 0) - workspace:GetServerTimeNow())
-	local myTurn = state.you ~= nil
-		and state.turn == state.you
-		and state.phase == "claim"
-		and not state.revealing
-	ui.timer.Size = UDim2.fromScale(if myTurn then math.clamp(left / TURN_SECONDS, 0, 1) else 0, 1)
+	local share = if myTurn then math.clamp(left / TURN_SECONDS, 0, 1) else 0
+	ui.timer.Size = UDim2.new(share, -28 * share, 0, 3)
+	ui.timer.Visible = share > 0
 	if myTurn and not wasMyTurn then
-		pop(ui.slam, "YOUR TURN", Theme.Color.GoldSoft, 0.9)
 		for _, v in views do
 			v.y -= 28 -- the hand hops
 		end
 	end
 	wasMyTurn = myTurn
+	tucked = not myTurn
+	ui.panel.Visible = myTurn
+	ui.forfeit.Visible = not over
+	-- Nothing to sort while the cards are face up on the table.
+	ui.tools.Button.Visible = state.hand ~= nil and #state.hand > 0
 
 	-- Hand (rebuilt only when a new hand is dealt).
 	local dealKey = if state.deal then tostring(state.deal.start) else ""
@@ -907,8 +966,6 @@ function BluffHud.render(state)
 	end
 
 	-- Move panel.
-	ui.waiting.Visible = not myTurn
-	ui.waiting.Text = if state.revealing then "Cards up!" else `{nameOf(state, state.turn)}'s turn`
 	if myTurn then
 		local minimum = CalledBluff.minimumCount(claim, pickRank, state.cardsInPlay)
 		if minimum and pickCount < minimum then
