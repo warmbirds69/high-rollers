@@ -31,6 +31,13 @@ export type LayerSet = {
 -- Combined UI scale (viewport base scale x the player's Interface Size).
 Layers.Scale = Value.new(1)
 
+-- How many pixels a docked element may move outward past the Main layer's left (X) and right
+-- (Y) side. Phones keep the same margin on both sides for the camera, though only one side
+-- has it. 0 on everything else.
+Layers.Edge = Value.new(Vector2.zero)
+local EDGE_MARGIN = 10 -- left free on the side without the camera, for the rounded corners
+local CAMERA = 50 -- how far the camera reaches in from the edge, at most
+
 local created: LayerSet? = nil
 
 local function userScale(): number
@@ -80,16 +87,46 @@ function Layers.get(): LayerSet
 		Overlay = makeLayer("HR_Overlay", 30, Enum.ScreenInsets.DeviceSafeInsets, true),
 	}
 
+	-- Lets docked elements use Layers.Edge.
+	set.Main.ClipToDeviceSafeArea = false
+
 	local function rescale()
 		Layers.Scale:set(Viewport.BaseScale:get() * userScale())
 	end
 	Viewport.BaseScale.Changed:Connect(rescale)
+
+	local function measureEdge()
+		if not Viewport.isPhone() then
+			Layers.Edge:set(Vector2.zero)
+			return
+		end
+		local left = set.Main.AbsolutePosition.X - set.Dim.AbsolutePosition.X
+		local right = set.Dim.AbsoluteSize.X - set.Main.AbsoluteSize.X - left
+		-- LandscapeLeft has the top of the phone, and so the camera, on the right.
+		local orientation = playerGui.CurrentScreenOrientation
+		local function room(inset: number, free: boolean): number
+			return math.max(0, inset - (if free then EDGE_MARGIN else CAMERA))
+		end
+		Layers.Edge:set(
+			Vector2.new(
+				room(left, orientation == Enum.ScreenOrientation.LandscapeLeft),
+				room(right, orientation == Enum.ScreenOrientation.LandscapeRight)
+			)
+		)
+	end
+	for _, gui in { set.Main, set.Dim } do
+		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(measureEdge)
+		gui:GetPropertyChangedSignal("AbsolutePosition"):Connect(measureEdge)
+	end
+	playerGui:GetPropertyChangedSignal("CurrentScreenOrientation"):Connect(measureEdge)
+	Viewport.Breakpoint.Changed:Connect(measureEdge)
 	player:GetAttributeChangedSignal("HR_UiScale"):Connect(rescale)
 	rescale()
 
 	for _, gui in { set.TopBar, set.Main, set.Dim, set.Panels, set.Overlay } do
 		gui.Parent = playerGui
 	end
+	measureEdge()
 	created = set
 	return set
 end
@@ -153,7 +190,9 @@ function Layers.applyScale(
 	update()
 	local connections = { Layers.Scale.Changed:Connect(update) }
 	if limit then
-		table.insert(connections, Viewport.Size.Changed:Connect(update))
+		-- The ScreenGui's own size: it settles later than the camera's.
+		local gui = object:FindFirstAncestorWhichIsA("ScreenGui") or Layers.get().Main
+		table.insert(connections, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update) :: any)
 		table.insert(connections, object:GetPropertyChangedSignal("AbsoluteSize"):Connect(update) :: any)
 	end
 	object.Destroying:Connect(function()

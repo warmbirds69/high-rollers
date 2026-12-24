@@ -45,7 +45,9 @@ function BluffBoard.layOut()
 	grid.FillDirectionMaxCells = columns
 	frame.Size = UDim2.fromOffset(columns * (width + GAP), 0)
 	frame.AnchorPoint = Vector2.new(0, if phone then 0 else 0.5)
-	frame.Position = if phone then UDim2.fromOffset(66, TOP) else UDim2.new(0, 70, 0.55, 0)
+	frame.Position = if phone
+		then UDim2.fromOffset(60 - Layers.Edge:get().X, TOP)
+		else UDim2.new(0, 70, 0.55, 0)
 end
 
 local function build()
@@ -69,6 +71,7 @@ local function build()
 	end)
 	root = frame
 	Viewport.Breakpoint.Changed:Connect(BluffBoard.layOut)
+	Layers.Edge.Changed:Connect(BluffBoard.layOut)
 	RunService.RenderStepped:Connect(function(dt)
 		if not frame.Visible then
 			return

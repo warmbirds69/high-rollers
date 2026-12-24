@@ -46,6 +46,7 @@ local INFO_H = 26 -- the line under the strip that says what's at stake
 local STRIP_TOP = 4 -- in a match the room header hides and the strip takes its place
 local STRIP_BELOW_HEADER = 70 -- spectators keep the header, so the strip goes under it
 local PHONE_HAND = 0.86 -- of the normal scale, so the move panel fits beside the hand
+local PHONE_MOVE = 1.1 -- the move panel stays easy to hit
 local PHONE_INFO_W = 420 -- the explanation line wraps at this width
 local TURN_SECONDS = 10 -- matches the server (CalledBluffService)
 local GOLD = Theme.Color.Gold
@@ -472,7 +473,7 @@ local function build()
 		FontFace = Theme.Font.Label,
 		TextColor3 = Theme.Color.TextMuted,
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(150, 24),
+		Size = UDim2.fromOffset(150, 34),
 		LayoutOrder = 2,
 		BackgroundColor3 = Theme.Color.ButtonDark,
 		TextXAlignment = Enum.TextXAlignment.Right,
@@ -484,7 +485,7 @@ local function build()
 		Name = "Tools",
 		BackgroundTransparency = 1,
 		-- Same width as the move panel so the hand sits exactly in the middle.
-		Size = UDim2.fromOffset(196, 70),
+		Size = UDim2.fromOffset(196, 80),
 		LayoutOrder = 1,
 		Children = {
 			toolsList,
@@ -634,32 +635,39 @@ local function build()
 	local function layOut()
 		local phone = Viewport.isPhone()
 		local base = Layers.Scale:get()
+		local edge = Layers.Edge:get()
 		handScale.Scale = if phone then base * PHONE_HAND else base
 		toolsScale.Scale = if phone then base else 1
-		panelScale.Scale = if phone then base else 1
+		panelScale.Scale = if phone then base * PHONE_MOVE else 1
 		slot.Visible = not phone
 		tools.Parent = if phone then main else dock
 		tools.AnchorPoint = Vector2.new(0, 1)
-		tools.Position = UDim2.new(0, 66, 1, -8)
-		tools.Size = if phone then UDim2.fromOffset(84, 86) else UDim2.fromOffset(196, 70)
+		tools.Position = UDim2.new(0, 60 - edge.X, 1, -8)
+		tools.Size = if phone then UDim2.fromOffset(84, 86) else UDim2.fromOffset(196, 80)
 		toolsList.HorizontalAlignment = if phone
 			then Enum.HorizontalAlignment.Left
 			else Enum.HorizontalAlignment.Right
 		-- The same words as text on a computer, a button to tap on a phone.
-		forfeit.Size = if phone then UDim2.fromOffset(84, 40) else UDim2.fromOffset(150, 24)
+		forfeit.Size = if phone then UDim2.fromOffset(84, 40) else UDim2.fromOffset(150, 34)
 		forfeit.BackgroundTransparency = if phone then 0.2 else 1
 		forfeit.TextXAlignment = if phone then Enum.TextXAlignment.Center else Enum.TextXAlignment.Right
 		forfeit.TextWrapped = phone
+		forfeit.TextColor3 = if phone then Theme.Color.Text else Theme.Color.TextMuted
+		rankRow.Size = UDim2.fromOffset(0, if phone then 50 else 44)
+		for _, entry in rankButtons do
+			entry.button.Size = UDim2.fromOffset(37, if phone then 50 else 44)
+		end
 		panel.Parent = if phone then main else slot
 		panel.ZIndex = if phone then 3 else 1
 		panel.AnchorPoint = Vector2.new(if phone then 1 else 0, 1)
-		panel.Position = if phone then UDim2.new(1, -8, 1, -8) else UDim2.fromScale(0, 1)
+		panel.Position = if phone then UDim2.new(1, edge.Y - 4, 1, -8) else UDim2.fromScale(0, 1)
 		risk.Visible = not phone -- the line under the strip says it too
 		info.TextWrapped = phone
 		infoWidth.MaxSize = Vector2.new(if phone then PHONE_INFO_W else math.huge, math.huge)
 		info.AutomaticSize = if phone then Enum.AutomaticSize.XY else Enum.AutomaticSize.X
 	end
 	Layers.Scale.Changed:Connect(layOut)
+	Layers.Edge.Changed:Connect(layOut)
 	Viewport.Breakpoint.Changed:Connect(layOut)
 	layOut()
 
@@ -680,7 +688,7 @@ local function build()
 			forfeit.TextColor3 = Theme.Color.Danger
 			task.delay(3, function()
 				forfeit.Text = "Tag out"
-				forfeit.TextColor3 = Theme.Color.TextMuted
+				forfeit.TextColor3 = if Viewport.isPhone() then Theme.Color.Text else Theme.Color.TextMuted
 			end)
 		end
 	end)

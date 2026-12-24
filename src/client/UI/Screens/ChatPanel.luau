@@ -39,15 +39,15 @@ local ProfileCard = require(script.Parent.ProfileCard)
 local ChatPanel = {}
 
 local WIDTH = 380
+local PHONE_WIDTH = 280
 local TOP_OFFSET = 8
+local PHONE_TOP_OFFSET = 50 -- starts under the room bar, so its buttons stay usable
 local BOTTOM_OFFSET = 8
 local SCROLLBAR = 4
 local ROW_PAD_X = 8
 local AVATAR = 32
 local GUTTER = AVATAR + 10 -- avatar column, text starts here
 local EDGE = 3 -- keeps the gold border of a reply inside the scrolling frame, which clips
-local ROW_W = WIDTH - SCROLLBAR - EDGE * 2
-local TEXT_W = ROW_W - ROW_PAD_X * 2 - GUTTER
 local INPUT_H = 46
 local BANNER_H = 30
 local MAX_ROWS = 120
@@ -108,6 +108,9 @@ function ChatPanel.new(): ChatPanel
 	local visibilityChanged = Signal.new() :: Signal.Signal<boolean>
 	local received = Signal.new() :: Signal.Signal<>
 	local touchOnly = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+	local width = if Viewport.isPhone() then PHONE_WIDTH else WIDTH
+	local ROW_W = width - SCROLLBAR - EDGE * 2
+	local TEXT_W = ROW_W - ROW_PAD_X * 2 - GUTTER
 
 	-- The rows stack from the top of a column that sits at the bottom of the list while there
 	-- are few of them. (A bottom-aligned list straight inside a scrolling frame looks the
@@ -156,7 +159,7 @@ function ChatPanel.new(): ChatPanel
 		Size = UDim2.new(1, -62, 1, 0),
 	})
 	local send =
-		IconButton.new({ icon = "chevron-right", accessibleName = "Send", variant = "active", size = 32 })
+		IconButton.new({ icon = "chevron-right", accessibleName = "Send", variant = "active", size = 36 })
 	send.Instance.AnchorPoint = Vector2.new(1, 0.5)
 	send.Instance.Position = UDim2.new(1, -6, 0.5, 0)
 	local arrow = send.Instance:FindFirstChild("Icon")
@@ -200,7 +203,6 @@ function ChatPanel.new(): ChatPanel
 	local root: Frame = Create("Frame", {
 		Name = "Chat",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -Theme.Space.M, 1, -BOTTOM_OFFSET),
 		BackgroundTransparency = 1,
 		Children = { list, banner, inputBar },
 		Parent = Layers.get().Main,
@@ -212,24 +214,29 @@ function ChatPanel.new(): ChatPanel
 		Name = "Backing",
 		Visible = false,
 		BackgroundColor3 = Theme.Color.Base,
-		BackgroundTransparency = 0.2,
-		Position = UDim2.fromOffset(-8, -8),
-		Size = UDim2.new(1, 16, 1, 16),
+		BackgroundTransparency = 0.3,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, -6, 1, 6),
 		ZIndex = 0,
 		Active = true, -- taps between messages don't reach the buttons underneath
 		Children = { Style.corner(Theme.Radius.Panel) },
 		Parent = root,
 	})
-	-- On a phone the open column lies over the game's own buttons, so it gets a backing.
+	-- On a phone the open column lies over the table, so it gets a backing, only as tall
+	-- as the messages (see `fit`).
 	local function layOut()
 		local scale = Layers.Scale:get()
 		local phone = Viewport.isPhone()
-		root.Size = UDim2.new(0, WIDTH, 1 / scale, -(TOP_OFFSET + BOTTOM_OFFSET) / scale)
+		local top = if phone then PHONE_TOP_OFFSET else TOP_OFFSET
+		root.Size = UDim2.new(0, width, 1 / scale, -(top + BOTTOM_OFFSET) / scale)
+		root.Position =
+			UDim2.new(1, Layers.Edge:get().Y - (if phone then 4 else Theme.Space.M), 1, -BOTTOM_OFFSET)
 		root.ZIndex = if phone then 5 else 1
 		backing.Visible = phone
-		ScreenState.ChatWidth:set(if root.Visible and not phone then WIDTH * scale + Theme.Space.M else 0)
+		ScreenState.ChatWidth:set(if root.Visible and not phone then width * scale + Theme.Space.M else 0)
 	end
 	Layers.Scale.Changed:Connect(layOut)
+	Layers.Edge.Changed:Connect(layOut)
 	Viewport.Breakpoint.Changed:Connect(layOut)
 	root:GetPropertyChangedSignal("Visible"):Connect(layOut)
 	layOut()
@@ -255,6 +262,8 @@ function ChatPanel.new(): ChatPanel
 		local height, window = column.AbsoluteSize.Y, list.AbsoluteWindowSize.Y
 		column.Position = UDim2.fromOffset(0, math.max(0, window - height) / scale)
 		list.CanvasSize = UDim2.fromOffset(0, height / scale)
+		local below = root.AbsoluteSize.Y - list.AbsoluteSize.Y -- input bar and reply banner
+		backing.Size = UDim2.new(1, 12, 0, (math.min(height, window) + below) / scale + 12)
 		stick = wasStuck
 		follow()
 	end

@@ -13,6 +13,7 @@ local Style = require(script.Parent.Parent.Core.Style)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
 local ScreenState = require(script.Parent.Parent.Core.ScreenState)
+local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
 local CosmeticStyle = require(script.Parent.Parent.Core.CosmeticStyle)
 local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
@@ -65,7 +66,6 @@ function SeatRow.new(options: Options)
 		Name = "SeatRow",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -Theme.Space.M),
 		Size = UDim2.fromOffset(0, 0),
 		AutomaticSize = Enum.AutomaticSize.XY,
 		Children = {
@@ -84,6 +84,11 @@ function SeatRow.new(options: Options)
 		local side = math.max(SIDE, ScreenState.ChatWidth:get() + Theme.Space.S)
 		return Vector2.new(screen.X - side * 2, math.huge)
 	end)
+	local function place()
+		root.Position = UDim2.new(0.5, 0, 1, if Viewport.isPhone() then -2 else -Theme.Space.M)
+	end
+	Viewport.Breakpoint.Changed:Connect(place)
+	place()
 	ScreenState.ChatWidth.Changed:Connect(refit)
 
 	-- Live voice state on the avatars: green ring while talking, mic-off badge when muted.

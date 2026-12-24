@@ -6,6 +6,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Create = require(script.Parent.Create)
 local Icons = require(script.Parent.Icons)
+local Viewport = require(script.Parent.Viewport)
+
+local PHONE_MIN_TEXT = 13
 
 local Style = {}
 
@@ -90,6 +93,10 @@ function Style.text(kind: TextKind, text: string, props: Create.Props?): TextLab
 		for key, value in props do
 			base[key] = value
 		end
+	end
+	-- Everything is drawn smaller on a phone (see Viewport), so small print starts bigger.
+	if Viewport.isPhone() then
+		base.TextSize = math.max(base.TextSize :: number, PHONE_MIN_TEXT)
 	end
 	return Create("TextLabel", base)
 end

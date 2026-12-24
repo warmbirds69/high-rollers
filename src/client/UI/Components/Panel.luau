@@ -2,7 +2,8 @@
 -- Centred panel shell used by every screen (browser, create room, settings, host actions).
 -- Header: a purple title bar with an optional art icon, back arrow, title, one-line subtitle, close button.
 -- Body: a scrolling column; add content to `Body`.
--- Height fits the content, up to maxHeight and 82% of the screen; beyond that the body scrolls.
+-- Height fits the content, up to maxHeight and 82% of the screen (72% on a phone); beyond that the body scrolls.
+-- On a phone it sits a little lower, clear of the top bar's buttons.
 -- open()/close() fade and rise using CanvasGroup transparency (instant with Reduce Motion).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -38,6 +39,9 @@ export type Panel = {
 }
 
 local HEADER_HEIGHT = 76
+local PHONE_TOP = 62 -- the top bar's row
+local PHONE_BOTTOM = 8
+local PHONE_HEIGHT = 0.72 -- of the screen, so the game stays visible around it
 
 local Panel = {}
 
@@ -191,12 +195,22 @@ function Panel.new(props: Props): Panel
 		local desired = HEADER_HEIGHT + BODY_PADDING_TOP + content + BODY_PADDING_BOTTOM
 		local parent = root.Parent
 		local screenHeight = if parent and parent:IsA("LayerCollector") then parent.AbsoluteSize.Y else 1080
-		local screenLimit = screenHeight * 0.82 / scale
+		local screenLimit = if Viewport.isPhone()
+			then math.min(screenHeight * PHONE_HEIGHT, screenHeight - PHONE_TOP - PHONE_BOTTOM) / scale
+			else screenHeight * 0.82 / scale
 		root.Size = UDim2.fromOffset(width, math.floor(math.min(desired, maxHeight, screenLimit)))
+	end
+	local function restingY(): number
+		return if Viewport.isPhone() then (PHONE_TOP - PHONE_BOTTOM) / 2 else 0
 	end
 	bodyLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
 	root:GetPropertyChangedSignal("Parent"):Connect(fit)
 	Viewport.Size.Changed:Connect(fit)
+	Viewport.Breakpoint.Changed:Connect(function()
+		if opened then
+			root.Position = UDim2.new(0.5, 0, 0.5, restingY())
+		end
+	end)
 	root.ChildAdded:Connect(function(child)
 		if child:IsA("UIScale") then
 			child:GetPropertyChangedSignal("Scale"):Connect(fit)
@@ -217,7 +231,7 @@ function Panel.new(props: Props): Panel
 		root.Visible = true
 		Motion.play(root, "Panel", {
 			GroupTransparency = 0,
-			Position = UDim2.new(0.5, 0, 0.5, 0),
+			Position = UDim2.new(0.5, 0, 0.5, restingY()),
 		})
 	end
 
@@ -225,7 +239,7 @@ function Panel.new(props: Props): Panel
 		opened = false
 		local tween = Motion.play(root, "Panel", {
 			GroupTransparency = 1,
-			Position = UDim2.new(0.5, 0, 0.5, Theme.PanelRise),
+			Position = UDim2.new(0.5, 0, 0.5, restingY() + Theme.PanelRise),
 		})
 		local function finish()
 			if not opened then

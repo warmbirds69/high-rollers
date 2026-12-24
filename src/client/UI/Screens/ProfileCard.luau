@@ -155,7 +155,9 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		Name = "Catcher",
 		Text = "",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
+		-- Bigger than its layer, which leaves out the sides of a phone.
+		Position = UDim2.fromOffset(-200, -200),
+		Size = UDim2.new(1, 400, 1, 400),
 		Selectable = false,
 		Parent = holder,
 	})
@@ -167,7 +169,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		art = "close",
 		accessibleName = "Close",
 		variant = "danger",
-		size = 28,
+		size = 34,
 	})
 	closeButton.Instance.AnchorPoint = Vector2.new(1, 0)
 	closeButton.Instance.Position = UDim2.new(1, 0, 0, 0)
