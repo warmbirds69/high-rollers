@@ -16,7 +16,7 @@ local GraphicsController = {}
 local ATTRIBUTE = "HR_PotatoMode"
 
 -- Stands in for the fill lights and shadows that are switched off.
-local AMBIENT_BOOST = 1.45
+local AMBIENT_BOOST = 2.3
 
 type Change = { was: any, now: any }
 

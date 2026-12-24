@@ -945,6 +945,7 @@ spawn.Neutral = true
 ---------------------------------------------------------------- potato mode
 -- Small decorations that only cost speed: the client hides them in potato mode.
 local DETAIL = {
+	HaloBody = true, -- the glowing rings stay
 	CrystalRods = true,
 	CrystalCaps = true,
 	Coupe = true,
