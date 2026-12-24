@@ -13,6 +13,7 @@ local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Layers = require(script.Parent.Parent.Core.Layers)
+local ScreenState = require(script.Parent.Parent.Core.ScreenState)
 local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Button = require(script.Parent.Parent.Components.Button)
@@ -282,7 +283,7 @@ function RoomHeader.new(options: Options)
 		changeSeat.Instance.Visible = hostId ~= 0 and hostId == player.UserId and not inMatch
 		leave.Instance.Visible = not inMatch
 		-- Players in a match get the slim match strip here instead (BluffHud).
-		root.Visible = not inMatch
+		root.Visible = not inMatch and not ScreenState.HideRoomHeader:get()
 	end
 
 	leaveTable.Activated:Connect(function()
@@ -318,6 +319,7 @@ function RoomHeader.new(options: Options)
 		end
 	end
 	player:GetAttributeChangedSignal("HR_InMatch"):Connect(refresh)
+	ScreenState.HideRoomHeader.Changed:Connect(refresh)
 	Viewport.Breakpoint.Changed:Connect(refresh)
 	for _, name in { "RoomName", "JoinCode", "Private", "HostUserId" } do
 		folder:GetAttributeChangedSignal(name):Connect(refresh)

@@ -16,6 +16,7 @@ local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
+local ScreenState = require(script.Parent.Parent.Core.ScreenState)
 local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Button = require(script.Parent.Parent.Components.Button)
 local Toast = require(script.Parent.Parent.Components.Toast)
@@ -394,10 +395,7 @@ function BallHud.render(state, round, me: number?)
 			if seatRow then
 				seatRow.Visible = true
 			end
-			local header = ui.main:FindFirstChild("RoomHeader")
-			if header then
-				header.Visible = true
-			end
+			ScreenState.HideRoomHeader:set(false)
 			Toast.setTop(nil)
 		end
 		return
@@ -407,11 +405,8 @@ function BallHud.render(state, round, me: number?)
 	end
 	local scale = Layers.Scale:get()
 	-- In the game: no room header, so there is more room for the wheel. Watching: it stays.
-	local header = ui.main:FindFirstChild("RoomHeader")
 	local playing = me ~= nil
-	if header then
-		header.Visible = not playing
-	end
+	ScreenState.HideRoomHeader:set(playing)
 	local top = if playing then STRIP_TOP else STRIP_BELOW_HEADER
 	stripBottom = (top + STRIP_H) * scale
 	ui.strip.Position = UDim2.new(0.5, 0, 0, top * scale)
