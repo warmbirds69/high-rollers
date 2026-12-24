@@ -22,6 +22,7 @@ local function apply(player: Player, settings: Settings)
 	player:SetAttribute("HR_ReducedMotion", settings.reducedMotion)
 	player:SetAttribute("HR_FollowSpeakers", settings.followSpeakers)
 	player:SetAttribute("HR_RoomSound", settings.roomSound)
+	player:SetAttribute("HR_PotatoMode", settings.potatoMode)
 end
 
 function PlayerSettingsService.get(player: Player): Settings
@@ -30,11 +31,13 @@ function PlayerSettingsService.get(player: Player): Settings
 	local reduced = player:GetAttribute("HR_ReducedMotion")
 	local follow = player:GetAttribute("HR_FollowSpeakers")
 	local sound = player:GetAttribute("HR_RoomSound")
+	local potato = player:GetAttribute("HR_PotatoMode")
 	return {
 		uiScale = if type(scale) == "number" then scale else defaults.uiScale,
 		reducedMotion = if type(reduced) == "boolean" then reduced else defaults.reducedMotion,
 		followSpeakers = if type(follow) == "boolean" then follow else defaults.followSpeakers,
 		roomSound = if type(sound) == "boolean" then sound else defaults.roomSound,
+		potatoMode = if type(potato) == "boolean" then potato else defaults.potatoMode,
 	}
 end
 
@@ -46,6 +49,7 @@ function PlayerSettingsService.init()
 			reducedMotion = settings.reducedMotion,
 			followSpeakers = settings.followSpeakers,
 			roomSound = settings.roomSound,
+			potatoMode = settings.potatoMode,
 		}
 		apply(player, clean)
 		NetServer.fire("Settings_Changed", player, PlayerSettingsService.get(player))

@@ -22,7 +22,7 @@ return function()
 				visits = -4,
 				playSeconds = 0 / 0,
 				roomsCreated = 3.7,
-				settings = { uiScale = 3, reducedMotion = "yes" },
+				settings = { uiScale = 3, reducedMotion = "yes", potatoMode = 1 },
 				hacked = true,
 			}, NOW)
 			assert(profile, "profile")
@@ -32,6 +32,7 @@ return function()
 			H.equal(profile.roomsCreated, 3, "floored")
 			H.equal(profile.settings.uiScale, 1, "invalid uiScale")
 			H.equal(profile.settings.reducedMotion, false, "invalid reducedMotion")
+			H.equal(profile.settings.potatoMode, false, "invalid potatoMode")
 			H.equal((profile :: any).hacked, nil, "unknown key")
 		end)
 
@@ -44,7 +45,7 @@ return function()
 				playSeconds = 3600,
 				roomsCreated = 2,
 				roomsVisited = 9,
-				settings = { uiScale = 1.25, reducedMotion = true },
+				settings = { uiScale = 1.25, reducedMotion = true, potatoMode = true },
 			}, NOW)
 			assert(profile, "profile")
 			H.equal(profile.createdAt, NOW - 100, "createdAt")
@@ -52,6 +53,7 @@ return function()
 			H.equal(profile.roomsVisited, 9, "roomsVisited")
 			H.equal(profile.settings.uiScale, 1.25, "uiScale")
 			H.equal(profile.settings.reducedMotion, true, "reducedMotion")
+			H.equal(profile.settings.potatoMode, true, "potatoMode")
 			H.equal(profile.chipsEarned, 0, "chipsEarned defaults to 0 for older saves")
 			H.equal(profile.economy.credits, 0, "credits default")
 			H.equal(profile.economy.vault.lastDay, 0, "vault default")
