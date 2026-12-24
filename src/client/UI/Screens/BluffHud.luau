@@ -30,6 +30,7 @@ local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Button = require(script.Parent.Parent.Components.Button)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local PlayingCard = require(script.Parent.Parent.Components.PlayingCard)
+local Sfx = require(script.Parent.Parent.Parent.Controllers.Sfx)
 
 local BluffHud = {}
 
@@ -247,11 +248,7 @@ local function stepHand(dt: number)
 			v.button.Visible = true
 			v.y = -180
 			v.scale.Scale = 1.25
-			local tick = Instance.new("Sound")
-			tick.SoundId = "rbxasset://sounds/clickfast.wav"
-			tick.Volume = 0.4
-			tick.PlaybackSpeed = 1.1 + math.random() * 0.2
-			game:GetService("SoundService"):PlayLocalSound(tick)
+			Sfx.play("cardHand")
 		end
 	end
 	for i, v in views do

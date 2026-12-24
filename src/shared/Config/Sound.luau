@@ -1,0 +1,76 @@
+--!strict
+-- Every sound level and sound id in one place (ayds 2026-12-24: everything a little
+-- quieter). A sound plays at MASTER x its group's level x its own volume, so one number
+-- here turns a whole group up or down. Games (Called Bluff, Stop the Ball, ...) take their
+-- levels from here too.
+--
+-- Ids are Roblox's licensed Pro Sound Effects library on the Creator Store (checked
+-- 2026-12-24). A sound with several ids picks one at random each time, so repeats don't
+-- sound mechanical.
+
+local Sound = {}
+
+Sound.MASTER = 0.7
+
+Sound.LEVELS = {
+	music = 0.7, -- the lounge jazz
+	ambience = 0.7, -- room tone and the chips/glasses now and then
+	cards = 0.8,
+	chips = 0.9,
+	ui = 0.6, -- clicks, chimes
+	games = 0.8, -- game effects that aren't cards or chips
+}
+
+export type Def = { group: string, ids: { number }, volume: number, speed: NumberRange? }
+
+Sound.SOUNDS = {
+	-- One card leaving the dealer's hand and landing.
+	cardDeal = {
+		group = "cards",
+		ids = { 9114035590, 9114035710, 9114035864 }, -- Deck Of Cards 6, 9, 11
+		volume = 0.35,
+		speed = NumberRange.new(0.95, 1.12),
+	},
+	-- The dealer's riffle shuffle.
+	cardShuffle = {
+		group = "cards",
+		ids = { 9114035348, 9114035979, 9114036134 }, -- Deck Of Cards 2, 13, 16
+		volume = 0.45,
+		speed = NumberRange.new(0.95, 1.05),
+	},
+	-- A card dropping into your hand on screen.
+	cardHand = {
+		group = "cards",
+		ids = { 9114035710 },
+		volume = 0.2,
+		speed = NumberRange.new(1.1, 1.3),
+	},
+	-- Chips hitting the felt hard (a slam): a sharp clack.
+	chipClack = {
+		group = "chips",
+		ids = { 9114125746, 9114125864, 9114125867, 9114125979, 9114126036 }, -- Dominoes Smack 2, 6, 5, 7, 9
+		volume = 0.6,
+		speed = NumberRange.new(0.95, 1.1),
+	},
+	-- A handful of chips landing or settling.
+	chipClatter = {
+		group = "chips",
+		ids = { 9114551884, 9114551970 }, -- Gambling Chips 1, 2
+		volume = 0.5,
+		speed = NumberRange.new(0.95, 1.08),
+	},
+	-- One chip dropping onto a stack.
+	chipTick = {
+		group = "chips",
+		ids = { 9114125746, 9114125979 },
+		volume = 0.18,
+		speed = NumberRange.new(1.15, 1.35),
+	},
+} :: { [string]: Def }
+
+-- The level a sound in `group` plays at (MASTER included).
+function Sound.level(group: string): number
+	return Sound.MASTER * (Sound.LEVELS[group] or 1)
+end
+
+return Sound
