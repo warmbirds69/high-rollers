@@ -57,6 +57,10 @@ function Panel.new(props: Props): Panel
 	local subtitleLabel = Style.text("Meta", props.subtitle or "", {
 		Name = "Subtitle",
 		LayoutOrder = 2,
+		-- Wraps before the close button.
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		TextWrapped = true,
 		TextColor3 = Theme.Color.Text,
 		Visible = props.subtitle ~= nil,
 	})
