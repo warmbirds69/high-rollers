@@ -53,6 +53,9 @@ type Match = {
 	moves: { [number]: number }, -- moves each human made in their current spot
 	settled: { [number]: boolean }, -- humans already rewarded / released
 	lastReveal: any?,
+	deal: { start: number, shuffle: boolean, first: number }?, -- the dealer's latest deal
+	dealing: boolean, -- cards are still landing (no moves yet)
+	handsHidden: boolean, -- the next hands are dealt in the rules but not yet by the dealer
 	prize: number, -- this match's House Prize (Table Chips)
 	lucky: boolean, -- a lucky match
 }
@@ -75,7 +78,7 @@ local function view(m: Match, forIndex: number?): { [string]: any }
 			bot = p.bot,
 			seat = p.seat,
 			lives = p.lives,
-			cards = #p.hand,
+			cards = if m.handsHidden then 0 else #p.hand,
 		}
 	end
 	local claim = s.claim
@@ -90,8 +93,10 @@ local function view(m: Match, forIndex: number?): { [string]: any }
 		deadline = m.deadline,
 		revealing = m.revealing,
 		you = forIndex,
-		hand = if forIndex then table.clone(s.players[forIndex].hand) else nil,
+		hand = if forIndex and not m.handsHidden then table.clone(s.players[forIndex].hand) else nil,
 		winner = s.winner,
+		deal = m.deal,
+		dealing = m.dealing,
 		chipValue = CalledBluff.CHIP_VALUE,
 		prize = m.prize,
 		lucky = m.lucky,
@@ -119,6 +124,29 @@ local function broadcast()
 end
 
 local schedule: () -> ()
+
+-- The dealer deals the new hands (shuffling first at the start of a match). Everyone
+-- sees it from the same server time; the first turn starts once the last card lands.
+local function deal(m: Match, shuffle: boolean)
+	local s = m.state
+	local count = 0
+	for _, p in s.players do
+		count += #p.hand
+	end
+	m.handsHidden = false
+	m.deal = { start = workspace:GetServerTimeNow() + 0.4, shuffle = shuffle, first = s.turn }
+	m.dealing = true
+	m.token += 1
+	local token = m.token
+	broadcast()
+	task.delay(0.4 + CalledBluff.dealTime(count, shuffle), function()
+		if match ~= m or m.token ~= token then
+			return
+		end
+		m.dealing = false
+		schedule()
+	end)
+end
 
 -- True if a solo player can still be paid a prize this hour (and counts it).
 local function takeSoloPrize(player: Player): boolean
@@ -232,6 +260,7 @@ local function act(m: Match, action: CalledBluff.Action): string?
 		end
 		m.revealing = true
 		m.lastReveal = reveal
+		m.handsHidden = s.phase ~= "over" -- the dealer deals the new hands after the reveal
 		NetServer.fireAll("Bluff_Reveal", {
 			claim = { count = reveal.claim.count, rank = reveal.claim.rank, by = reveal.claim.by },
 			caller = reveal.caller,
@@ -268,7 +297,7 @@ local function act(m: Match, action: CalledBluff.Action): string?
 			elseif not humansLeft(m) then
 				stopEarly(m)
 			else
-				schedule()
+				deal(m, false)
 			end
 		end)
 	else
@@ -280,7 +309,7 @@ end
 -- Starts the timer for whoever's turn it is (AI think time, or the human turn clock).
 schedule = function()
 	local m = match
-	if not m or m.state.phase ~= "claim" then
+	if not m or m.state.phase ~= "claim" or m.dealing then
 		return
 	end
 	local s = m.state
@@ -388,6 +417,7 @@ local function start(player: Player): Result
 		humanCount += 1
 		h:SetAttribute("HR_InMatch", true)
 	end
+	local lucky = rng:NextNumber() < CalledBluff.LUCKY_CHANCE
 	match = {
 		state = CalledBluff.newMatch(list, first, rng),
 		styles = styles,
@@ -398,15 +428,14 @@ local function start(player: Player): Result
 		solo = humanCount <= 1,
 		settled = {},
 		moves = {},
-		prize = 0,
-		lucky = false,
+		dealing = true,
+		handsHidden = false,
+		prize = CalledBluff.prizeFor(matchesWon, lucky),
+		lucky = lucky,
 	}
-	local lucky = rng:NextNumber() < CalledBluff.LUCKY_CHANCE
-	local m = match :: Match
-	m.lucky = lucky
-	m.prize = CalledBluff.prizeFor(matchesWon, lucky)
+
 	Log.info("Bluff", `{player.Name} started a match: {#list} players ({#botIds} AI)`)
-	schedule()
+	deal(match :: any, true)
 	return { ok = true }
 end
 
@@ -419,7 +448,7 @@ local function onAct(player: Player, request: { kind: string, count: number?, ra
 	if not index then
 		return { ok = false, message = "You're not playing in this match." }
 	end
-	if m.revealing or m.state.turn ~= index then
+	if m.revealing or m.dealing or m.state.turn ~= index then
 		return { ok = false, message = "It isn't your turn." }
 	end
 	local action: CalledBluff.Action

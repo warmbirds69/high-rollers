@@ -55,6 +55,9 @@ type CardView = {
 	y: number,
 	rot: number,
 	hover: boolean,
+	sheen: UIGradient?, -- the card's reflective band
+	shown: boolean, -- false until the dealer's card lands
+	revealAt: number?,
 }
 local views: { CardView } = {}
 local handKey = ""
@@ -111,7 +114,9 @@ local function rest(i: number, n: number): (number, number, number)
 	return d * SPACING, -24 + d * d * 4, d * 5
 end
 
-local function rebuildHand(hand: { number })
+-- `revealAt[i]`: server time card i lands in front of you (the dealer's deal); until
+-- then it stays hidden, then pops into your hand.
+local function rebuildHand(hand: { number }, revealAt: { number }?)
 	for _, v in views do
 		v.button:Destroy()
 	end
@@ -147,8 +152,24 @@ local function rebuildHand(hand: { number })
 			Parent = button,
 		})
 		face.ZIndex = 1
-		local view: CardView =
-			{ card = card, button = button, scale = s, x = 0, y = 220, rot = 0, hover = false }
+		local band = face:FindFirstChild("Sheen")
+		local view: CardView = {
+			card = card,
+			button = button,
+			scale = s,
+			x = 0,
+			y = 220,
+			rot = 0,
+			hover = false,
+			sheen = band and band:FindFirstChild("Band") :: UIGradient?,
+			shown = true,
+		}
+		local at = revealAt and revealAt[i]
+		if at and workspace:GetServerTimeNow() < at then
+			view.shown = false
+			view.revealAt = at
+			button.Visible = false
+		end
 		button.MouseEnter:Connect(function()
 			view.hover = true
 		end)
@@ -197,6 +218,21 @@ local function stepHand(dt: number)
 		end
 	end
 	local k = 1 - math.exp(-dt * 14)
+	local now = workspace:GetServerTimeNow()
+	for _, v in views do
+		if not v.shown and v.revealAt and now >= v.revealAt then
+			-- The dealer's card just landed: it drops into your hand.
+			v.shown = true
+			v.button.Visible = true
+			v.y = -180
+			v.scale.Scale = 1.25
+			local tick = Instance.new("Sound")
+			tick.SoundId = "rbxasset://sounds/clickfast.wav"
+			tick.Volume = 0.4
+			tick.PlaybackSpeed = 1.1 + math.random() * 0.2
+			game:GetService("SoundService"):PlayLocalSound(tick)
+		end
+	end
 	for i, v in views do
 		local tx, ty, tr = rest(i, n)
 		local lift = 0
@@ -227,6 +263,14 @@ local function stepHand(dt: number)
 		local z = if v == dragging then 50 else 10 + i
 		if v.button.ZIndex ~= z then
 			v.button.ZIndex = z
+		end
+		-- The light slides across the card as it tilts and as the mouse moves over it.
+		if v.sheen then
+			local b = v.button
+			local centre = b.AbsolutePosition.X + b.AbsoluteSize.X / 2
+			local towardMouse = (mouse().X - centre) / math.max(b.AbsoluteSize.X, 1)
+			local sx = math.clamp(towardMouse * 0.35 + v.rot / 22 + (v.x / SPACING) * 0.12, -1.1, 1.1)
+			v.sheen.Offset = Vector2.new(sx, 0)
 		end
 	end
 end
@@ -841,10 +885,26 @@ function BluffHud.render(state)
 	wasMyTurn = myTurn
 
 	-- Hand (rebuilt only when a new hand is dealt).
-	local key = if state.hand then `{state.round}:{table.concat(state.hand, ",")}` else ""
+	local dealKey = if state.deal then tostring(state.deal.start) else ""
+	local key = if state.hand then `{dealKey}:{state.round}:{table.concat(state.hand, ",")}` else ""
 	if key ~= handKey then
 		handKey = key
-		rebuildHand(state.hand or {})
+		local revealAt = nil
+		local d = state.deal
+		if d and d.start and state.you then
+			local counts = {}
+			for i, p in state.players do
+				counts[i] = p.cards
+			end
+			local mine = CalledBluff.landTimes(counts, d.first, d.shuffle)[state.you]
+			if mine then
+				revealAt = {}
+				for c, t in mine do
+					revealAt[c] = d.start + t
+				end
+			end
+		end
+		rebuildHand(state.hand or {}, revealAt)
 	end
 
 	-- Move panel.

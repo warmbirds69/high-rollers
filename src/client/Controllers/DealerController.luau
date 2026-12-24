@@ -306,6 +306,12 @@ local function currentSlot(now: number)
 	return if now >= slot.start then slot else nil
 end
 
+local function add(into: Pose, extra: Pose, scale: number)
+	for name, d in extra do
+		into[name] = (into[name] or Vector3.zero) + d * scale
+	end
+end
+
 local function smooth(x: number): number
 	x = math.clamp(x, 0, 1)
 	return x * x * (3 - 2 * x)
@@ -373,6 +379,139 @@ function DealerController.model(): Model?
 	return dealer
 end
 
+function DealerController.root(): BasePart?
+	return root
+end
+
+-- His hand part ("Right" or "Left"), for props that follow it.
+function DealerController.hand(side: string): BasePart?
+	local d = dealer
+	local h = d and d:FindFirstChild(`{side}Hand`)
+	return if h and h:IsA("BasePart") then h else nil
+end
+
+---------------------------------------------------------------- gameplay moves
+
+local function blend(a: Pose, b: Pose, f: number): Pose
+	local out: Pose = {}
+	f = smooth(f)
+	for _, name in JOINTS do
+		local pa = a[name] or Vector3.zero
+		local pb = b[name] or Vector3.zero
+		if pa ~= Vector3.zero or pb ~= Vector3.zero then
+			out[name] = pa:Lerp(pb, f)
+		end
+	end
+	return out
+end
+
+-- Plays a list of { until, pose } keys from rest; nil once past the last key.
+local function track(keys: { { number | Pose } }, t: number): Pose?
+	local fromT, fromPose = 0, {}
+	for _, key in keys do
+		local untilT, pose = key[1] :: number, key[2] :: Pose
+		if t <= untilT then
+			return blend(fromPose, pose, (t - fromT) / math.max(untilT - fromT, 1e-3))
+		end
+		fromT, fromPose = untilT, pose
+	end
+	return nil
+end
+
+local REACH: Pose = {
+	RightShoulder = v(40, 0, -8),
+	RightElbow = v(10),
+	LeftShoulder = v(40, 0, 8),
+	LeftElbow = v(10),
+	Waist = v(-12),
+	Neck = v(-14),
+}
+local TOGETHER: Pose = {
+	RightShoulder = v(48, 0, -6),
+	RightElbow = v(36),
+	LeftShoulder = v(48, 0, 6),
+	LeftElbow = v(36),
+	Waist = v(-6),
+	Neck = v(-18),
+}
+local APART: Pose = {
+	RightShoulder = v(48, 0, 14),
+	RightElbow = v(30),
+	LeftShoulder = v(48, 0, -14),
+	LeftElbow = v(30),
+	Waist = v(-6),
+	Neck = v(-16),
+}
+local SQUARE: Pose = {
+	RightShoulder = v(36, 0, -8),
+	RightElbow = v(18),
+	LeftShoulder = v(36, 0, 8),
+	LeftElbow = v(18),
+	Waist = v(-10),
+	Neck = v(-16),
+}
+
+-- The shuffle (CalledBluff.SHUFFLE_TIME long): reach for the deck, lift it, three
+-- riffles (hands apart, then together), square it on the table, back to rest.
+-- DealerController.SHUFFLE_KEYS tells the table when each part happens.
+DealerController.SHUFFLE_KEYS = {
+	lift = 0.55, -- deck leaves the table
+	riffles = { 0.55, 1.03, 1.51 }, -- each: 0.2 s apart, 0.28 s together
+	down = 2.25, -- deck back on the table
+	done = 2.6,
+}
+local SHUFFLE: { { number | Pose } } = {
+	{ 0.35, REACH },
+	{ 0.55, TOGETHER },
+	{ 0.75, APART },
+	{ 1.03, TOGETHER },
+	{ 1.23, APART },
+	{ 1.51, TOGETHER },
+	{ 1.71, APART },
+	{ 1.99, TOGETHER },
+	{ 2.25, SQUARE },
+	{ 2.6, {} },
+}
+DealerController.register("shuffle", function(t)
+	return track(SHUFFLE, t)
+end)
+
+-- Dealing: the left hand holds the deck; for each card the right hand goes to the deck,
+-- swings towards the player and lets go (at DEAL_RELEASE of the step), then comes back.
+-- data = { step, yaws = { degrees to each card's player, + = his left } }.
+local HOLD: Pose = { LeftShoulder = v(30, 0, 6), LeftElbow = v(32), Neck = v(-8) }
+DealerController.register("deal", function(t, data)
+	local step = data.step
+	local n = #data.yaws
+	if t > n * step + 0.35 then
+		return nil
+	end
+	local i = math.clamp(math.floor(t / step) + 1, 1, n)
+	local p = (t - (i - 1) * step) / step
+	local yaw = data.yaws[i]
+	local take: Pose = { RightShoulder = v(32, 0, -14), RightElbow = v(26), Waist = v(-6) }
+	local throw: Pose = {
+		RightShoulder = v(44, 0, math.clamp(-yaw * 0.5, -10, 35)),
+		RightElbow = v(-12),
+		Waist = v(-4, yaw * 0.45, 0),
+		Neck = v(-4, yaw * 0.35, 0),
+	}
+	local hand: Pose
+	if p < 0.4 then
+		hand = take
+	elseif p < 0.7 then
+		hand = blend(take, throw, (p - 0.4) / 0.3)
+	else
+		hand = blend(throw, take, (p - 0.7) / 0.3)
+	end
+	-- In and out of the deal smoothly.
+	local env = smooth(t / 0.25) * smooth((n * step + 0.35 - t) / 0.3)
+	local out: Pose = {}
+	add(out, HOLD, env)
+	add(out, hand, env)
+	return out
+end)
+
 local function apply(pose: Pose)
 	for _, name in JOINTS do
 		local motor = motors[name]
@@ -380,12 +519,6 @@ local function apply(pose: Pose)
 			local d = (REST[name] or Vector3.zero) + (pose[name] or Vector3.zero)
 			motor.Transform = CFrame.Angles(math.rad(d.X), math.rad(d.Y), math.rad(d.Z))
 		end
-	end
-end
-
-local function add(into: Pose, extra: Pose, scale: number)
-	for name, d in extra do
-		into[name] = (into[name] or Vector3.zero) + d * scale
 	end
 end
 

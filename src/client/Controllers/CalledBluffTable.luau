@@ -26,6 +26,8 @@ local BluffBoard = require(script.Parent.Parent.UI.Screens.BluffBoard)
 local CalledBluff = require(ReplicatedStorage.Shared.Games.CalledBluff)
 local ChipStacks = require(script.Parent.ChipStacks)
 local RoomCamera = require(script.Parent.RoomCamera)
+local Dealer = require(script.Parent.DealerController)
+local RunService = game:GetService("RunService")
 
 local CalledBluffTable = {}
 
@@ -146,6 +148,28 @@ local function lifeSlot(base: CFrame, l: number): CFrame
 	return base * CFrame.new(column * 0.85, 0.07 + level * 0.14, 0) * CFrame.Angles(0, 0, math.rad(90))
 end
 
+-- Where card c of `count` lies in a seat's card area.
+local function cardSlot(area: BasePart, c: number, count: number): CFrame
+	local top = area.CFrame * CFrame.new(0, area.Size.Y / 2 + CARD.Y / 2 + 0.005, 0.05)
+	local offset = c - (count + 1) / 2
+	return top
+		* CFrame.new(offset * 0.3, c * 0.004, math.abs(offset) * 0.03)
+		* CFrame.Angles(0, math.rad(-offset * 7), 0)
+end
+
+-- The current deal: when each player's cards land (server time). Cards not landed yet
+-- are drawn hidden and appear as the dealer's card arrives.
+local dealPlan: { key: number, landAt: { [number]: { number } } }? = nil
+
+local function hideCard(card: BasePart, hidden: boolean)
+	card.Transparency = if hidden then 1 else 0
+	local gui = card:FindFirstChildOfClass("SurfaceGui")
+	if gui then
+		gui.Enabled = not hidden
+	end
+	card:SetAttribute("HR_Hidden", hidden or nil)
+end
+
 -- Draws one player's spot: cards (face down, or face up with `faces`), life chips,
 -- a robot badge for AI, the claim bubble and the turn glow.
 local function drawSeat(state, index: number, faces: { number }?)
@@ -157,14 +181,17 @@ local function drawSeat(state, index: number, faces: { number }?)
 	end
 	local model = Instance.new("Model")
 	model.Name = `Bluff_{p.seat}`
-	local top = area.CFrame * CFrame.new(0, area.Size.Y / 2 + CARD.Y / 2 + 0.005, 0.05)
 	local count = if faces then #faces else p.cards
+	local lands = dealPlan and dealPlan.landAt[index]
+	local now = workspace:GetServerTimeNow()
 	for c = 1, count do
-		local offset = c - (count + 1) / 2
-		local cf = top
-			* CFrame.new(offset * 0.3, c * 0.004, math.abs(offset) * 0.03)
-			* CFrame.Angles(0, math.rad(-offset * 7), 0)
-		newCard(cf, faces and faces[c], model).Name = `Card{c}`
+		local card = newCard(cardSlot(area, c, count), faces and faces[c], model)
+		card.Name = `Card{c}`
+		local at = lands and lands[c]
+		if at and not faces and now < at then
+			hideCard(card, true)
+			card:SetAttribute("HR_LandAt", at)
+		end
 	end
 	-- Match chips: black and gold, in their own model so hovering outlines just them.
 	local base = lifeBase(area)
@@ -419,6 +446,327 @@ local function moveChip(fromSeat: number, toSeat: number)
 end
 
 local lastState = nil
+
+---------------------------------------------------------------- the dealer's deal
+
+local deck: { left: Model, right: Model, spot: CFrame }? = nil
+local DECK_CARDS = 5 -- cards drawn in each half of the deck prop
+
+local function deckHalf(name: string): Model
+	local m = Instance.new("Model")
+	m.Name = name
+	local root = part({
+		Name = "Root",
+		Size = Vector3.new(CARD.X, 0.02, CARD.Z),
+		Transparency = 1,
+		Parent = m,
+	})
+	m.PrimaryPart = root
+	for i = 1, DECK_CARDS do
+		local c = newCard(root.CFrame * CFrame.new(0, i * 0.022, 0), nil, m)
+		c.Name = "DeckCard"
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = root
+		weld.Part1 = c
+		weld.Parent = c
+		c.Anchored = false
+	end
+	return m
+end
+
+-- The deck sits on the rail in front of the dealer.
+local function deckSpot(): CFrame?
+	local root = Dealer.root()
+	if not root then
+		return nil
+	end
+	local ahead = root.Position + root.CFrame.LookVector * 1.45
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore: { Instance } = { folder }
+	local model = Dealer.model()
+	if model then
+		table.insert(ignore, model)
+	end
+	params.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(ahead + Vector3.new(0, 1, 0), Vector3.new(0, -6, 0), params)
+	local y = if hit then hit.Position.Y else ahead.Y - 1
+	local flat = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	return CFrame.lookAt(
+		Vector3.new(ahead.X, y + 0.01, ahead.Z),
+		Vector3.new(ahead.X, y + 0.01, ahead.Z) + flat
+	)
+end
+
+local function ensureDeck(): boolean
+	if deck and deck.left.Parent then
+		return true
+	end
+	local spot = deckSpot()
+	if not spot then
+		return false
+	end
+	local left, right = deckHalf("DeckLeft"), deckHalf("DeckRight")
+	left.Parent = folder
+	right.Parent = folder
+	deck = { left = left, right = right, spot = spot }
+	left:PivotTo(spot)
+	right:PivotTo(spot * CFrame.new(0, DECK_CARDS * 0.022, 0))
+	return true
+end
+
+local function placeHalf(half: Model, at: CFrame)
+	if half.PrimaryPart then
+		half.PrimaryPart.Anchored = true
+		half:PivotTo(at)
+	end
+end
+
+-- A card flies from the dealer's hand to its place: spinning, then a little slide.
+local function flyCard(from: Vector3, goal: CFrame, onLand: () -> ())
+	local card = newCard(CFrame.new(from), nil, folder)
+	card.Name = "Flying"
+	local spin = math.random(1, 2) == 1
+	local value = Instance.new("NumberValue")
+	local short = goal * CFrame.new(0, 0.04, -0.25)
+	local start = CFrame.new(from) * goal.Rotation
+	value.Changed:Connect(function(f)
+		local pos = start.Position:Lerp(short.Position, f) + Vector3.new(0, math.sin(f * math.pi) * 0.5, 0)
+		local turn = (1 - f) * math.pi * (if spin then 4 else -4)
+		card.CFrame = CFrame.new(pos) * goal.Rotation * CFrame.Angles(0, turn, 0)
+	end)
+	local tween = TweenService:Create(
+		value,
+		TweenInfo.new(CalledBluff.DEAL_FLIGHT, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Value = 1 }
+	)
+	tween:Play()
+	tween.Completed:Once(function()
+		value:Destroy()
+		-- The landing slide.
+		local slide = TweenService:Create(
+			card,
+			TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ CFrame = goal }
+		)
+		slide:Play()
+		slide.Completed:Once(function()
+			card:Destroy()
+			onLand()
+		end)
+	end)
+	return card
+end
+
+local runningDeal = 0
+
+-- Plays the dealer's deal for this state: shuffle (with the camera on him at the start
+-- of a match), then one card at a time to each player. Everyone runs it from the same
+-- server times, so it matches the server's real deal.
+local function runDeal(state)
+	local d = state.deal
+	if not d or not d.start or (dealPlan and dealPlan.key == d.start) then
+		return
+	end
+	local counts = {}
+	for i, p in state.players do
+		counts[i] = p.cards
+	end
+	local landAt: { [number]: { number } } = {}
+	for i, times in CalledBluff.landTimes(counts, d.first, d.shuffle) do
+		landAt[i] = {}
+		for c, t in times do
+			landAt[i][c] = d.start + t
+		end
+	end
+	dealPlan = { key = d.start, landAt = landAt }
+	runningDeal += 1
+	local token = runningDeal
+	if not ensureDeck() or not deck then
+		return
+	end
+	local theDeck = deck
+	local root = Dealer.root()
+	local order = CalledBluff.dealOrder(counts, d.first)
+	local lead = if d.shuffle then CalledBluff.SHUFFLE_TIME else 0
+	-- Who gets each card and where it lands.
+	local targets = {}
+	local yaws = {}
+	local dealt: { [number]: number } = {}
+	for k, i in order do
+		local p = state.players[i]
+		local area = marker(`CardArea_{p.seat}`)
+		dealt[i] = (dealt[i] or 0) + 1
+		local goal = if area then cardSlot(area, dealt[i], counts[i]) else theDeck.spot
+		targets[k] = { index = i, c = dealt[i], goal = goal }
+		local yaw = 0
+		if root then
+			local rel = root.CFrame:PointToObjectSpace(goal.Position)
+			yaw = math.clamp(math.deg(math.atan2(-rel.X, -rel.Z)), -60, 60)
+		end
+		yaws[k] = yaw
+	end
+	if d.shuffle then
+		Dealer.perform("shuffle", d.start)
+	end
+	Dealer.perform("deal", d.start + lead, { step = CalledBluff.DEAL_STEP, yaws = yaws })
+
+	-- The camera (only at the start of a match): low on the table looking up at his
+	-- hands shuffling, then it follows the first card out, then back to normal.
+	local firstCard: BasePart? = nil
+	if d.shuffle then
+		local spot = theDeck.spot
+		RoomCamera.setShot({
+			get = function()
+				local at = spot.Position + Vector3.new(0, 0.9, 0)
+				return CFrame.lookAt(spot.Position + spot.LookVector * 3.4 + Vector3.new(0, 0.45, 0), at)
+			end,
+			fov = 46,
+			ease = 8,
+		})
+	end
+
+	local keys = Dealer.SHUFFLE_KEYS
+	local sprays = {}
+	local conn
+	conn = RunService.RenderStepped:Connect(function()
+		if runningDeal ~= token or not theDeck.left.Parent then
+			conn:Disconnect()
+			return
+		end
+		local t = workspace:GetServerTimeNow() - d.start
+		local left, right = Dealer.hand("Left"), Dealer.hand("Right")
+		local flat = theDeck.spot.Rotation
+		if d.shuffle and t >= keys.lift and t < keys.down and left and right then
+			-- The two halves ride in his hands.
+			placeHalf(
+				theDeck.left,
+				CFrame.new(left.Position - Vector3.new(0, 0.12, 0))
+					* flat
+					* CFrame.Angles(0, 0, math.rad(-14))
+			)
+			placeHalf(
+				theDeck.right,
+				CFrame.new(right.Position - Vector3.new(0, 0.12, 0))
+					* flat
+					* CFrame.Angles(0, 0, math.rad(14))
+			)
+			-- Each riffle: cards spray from both halves into the middle.
+			for r, at in keys.riffles do
+				if t >= at + 0.2 and not sprays[r] then
+					sprays[r] = true
+					local mid = (left.Position + right.Position) / 2
+					for j = 1, 6 do
+						local fromHand = if j % 2 == 0 then left else right
+						local bit = newCard(CFrame.new(fromHand.Position) * flat, nil, folder)
+						bit.Name = "Riffle"
+						TweenService:Create(
+							bit,
+							TweenInfo.new(
+								0.22,
+								Enum.EasingStyle.Quad,
+								Enum.EasingDirection.In,
+								0,
+								false,
+								j * 0.025
+							),
+							{ CFrame = CFrame.new(mid - Vector3.new(0, 0.1, 0)) * flat }
+						):Play()
+						task.delay(0.3 + j * 0.025, function()
+							bit:Destroy()
+						end)
+					end
+				end
+			end
+		elseif t >= lead and t < lead + #order * CalledBluff.DEAL_STEP + 0.2 and left then
+			-- Dealing: the deck sits in his left hand.
+			local held = CFrame.new(left.Position - Vector3.new(0, 0.1, 0)) * flat
+			placeHalf(theDeck.left, held)
+			placeHalf(theDeck.right, held * CFrame.new(0, DECK_CARDS * 0.022, 0))
+		else
+			placeHalf(theDeck.left, theDeck.spot)
+			placeHalf(theDeck.right, theDeck.spot * CFrame.new(0, DECK_CARDS * 0.022, 0))
+		end
+		if t > lead + #order * CalledBluff.DEAL_STEP + 0.6 then
+			conn:Disconnect()
+		end
+	end)
+
+	-- Each card leaves his right hand at its release time.
+	for k, target in targets do
+		local release = d.start + lead + (k - 1 + CalledBluff.DEAL_RELEASE) * CalledBluff.DEAL_STEP
+		task.delay(math.max(0, release - workspace:GetServerTimeNow()), function()
+			if runningDeal ~= token then
+				return
+			end
+			local hand = Dealer.hand("Right")
+			local from = if hand then hand.Position else theDeck.spot.Position
+			local card = flyCard(from, target.goal, function()
+				local p = lastState and lastState.players[target.index]
+				local model = p and seats[p.seat]
+				local real = model and model:FindFirstChild(`Card{target.c}`)
+				if real and real:GetAttribute("HR_Hidden") then
+					hideCard(real :: BasePart, false)
+				end
+				if k == 1 and d.shuffle then
+					RoomCamera.kick(0.12, 0.2)
+					task.delay(0.45, function()
+						if runningDeal == token then
+							RoomCamera.setShot(nil)
+						end
+					end)
+				end
+			end)
+			if k == 1 and d.shuffle then
+				firstCard = card
+				shot(function()
+					return if firstCard and firstCard.Parent then firstCard.Position else target.goal.Position
+				end, 3.6, 1.8, 48, 12)
+			end
+		end)
+	end
+end
+
+-- Cards whose land time has passed show up (if their flying card was missed).
+RunService.Heartbeat:Connect(function()
+	if not dealPlan then
+		return
+	end
+	local now = workspace:GetServerTimeNow()
+	for _, model in seats do
+		for _, card in model:GetChildren() do
+			local at = card:GetAttribute("HR_LandAt")
+			if at and now > at + 0.3 and card:GetAttribute("HR_Hidden") then
+				hideCard(card :: BasePart, false)
+			end
+		end
+	end
+end)
+
+-- The cards on the felt catch the light as the camera moves (their Sheen band slides
+-- with the viewing angle).
+local sheenClock = 0
+RunService.RenderStepped:Connect(function(dt)
+	sheenClock += dt
+	if sheenClock < 1 / 30 then
+		return
+	end
+	sheenClock = 0
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local eye = camera.CFrame.Position
+	for _, model in seats do
+		for _, card in model:GetChildren() do
+			if card:IsA("BasePart") and string.sub(card.Name, 1, 4) == "Card" then
+				local toEye = (eye - card.Position).Unit
+				local x = toEye:Dot(card.CFrame.RightVector) * 1.6 + toEye:Dot(card.CFrame.LookVector) * 0.6
+				PlayingCard.setSheen(card, x)
+			end
+		end
+	end
+end)
 
 ---------------------------------------------------------------- House Prize pile
 
@@ -761,6 +1109,17 @@ function CalledBluffTable.start(roomMap: Model, context, rail)
 	NetClient.on("Bluff_State", function(state)
 		if type(state) ~= "table" then
 			return
+		end
+		if state.active then
+			runDeal(state)
+		else
+			dealPlan = nil
+			runningDeal += 1
+			if deck then
+				deck.left:Destroy()
+				deck.right:Destroy()
+				deck = nil
+			end
 		end
 		BluffHud.render(state)
 		BluffBoard.render(state)

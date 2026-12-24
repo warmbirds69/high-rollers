@@ -43,6 +43,55 @@ CalledBluff.PRIZE_MAX = 500
 CalledBluff.PRIZE_LUCKY = 1000
 CalledBluff.LUCKY_CHANCE = 0.05
 
+-- The dealer's timing (seconds). At the start of a match he shuffles first; every round
+-- he deals one card at a time round the table, starting with whoever plays first.
+CalledBluff.SHUFFLE_TIME = 2.6
+CalledBluff.DEAL_STEP = 0.24 -- between two cards
+CalledBluff.DEAL_RELEASE = 0.7 -- the card leaves his hand this far into its step
+CalledBluff.DEAL_FLIGHT = 0.4 -- in the air
+
+-- Who gets each card, in order: one card per player per pass, starting at `first`,
+-- skipping players who already have all their cards. counts[i] = cards for player i.
+function CalledBluff.dealOrder(counts: { number }, first: number): { number }
+	local order = {}
+	local n = #counts
+	local most = 0
+	for _, c in counts do
+		most = math.max(most, c)
+	end
+	for pass = 1, most do
+		for k = 0, n - 1 do
+			local i = ((first - 1 + k) % n) + 1
+			if counts[i] >= pass then
+				table.insert(order, i)
+			end
+		end
+	end
+	return order
+end
+
+-- Seconds from the deal's start until card number `step` (1-based) lands.
+function CalledBluff.landTime(step: number, shuffle: boolean): number
+	return (if shuffle then CalledBluff.SHUFFLE_TIME else 0)
+		+ (step - 1 + CalledBluff.DEAL_RELEASE) * CalledBluff.DEAL_STEP
+		+ CalledBluff.DEAL_FLIGHT
+end
+
+-- For each player, when each of their cards lands (seconds after the deal starts).
+function CalledBluff.landTimes(counts: { number }, first: number, shuffle: boolean): { [number]: { number } }
+	local out: { [number]: { number } } = {}
+	for step, i in CalledBluff.dealOrder(counts, first) do
+		out[i] = out[i] or {}
+		table.insert(out[i], CalledBluff.landTime(step, shuffle))
+	end
+	return out
+end
+
+-- How long a whole deal takes.
+function CalledBluff.dealTime(cards: number, shuffle: boolean): number
+	return CalledBluff.landTime(math.max(cards, 1), shuffle) + 0.3
+end
+
 function CalledBluff.chipsOf(lives: number): number
 	return lives * CalledBluff.CHIP_VALUE
 end

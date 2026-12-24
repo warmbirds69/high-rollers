@@ -65,3 +65,22 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
 5. Win the match: the pile slides to you, a toast says "+N chips", and your chip pill goes up.
 6. Multiplayer: Test tab, Clients and Servers, 2 players, Start. Both windows should show the dealer
    doing the same move at the same time.
+
+## Update 2 (2026-12-24): prize per game, new chips and cards, dealer shuffle and deal
+
+- The House Prize now grows **per finished game**: 100, 200, 300, 400, 500 (max). About 1 game in 20 is a
+  purple **Lucky game** worth 1,000, then it goes back to the normal amount. A game stopped early doesn't count.
+- The winner gets the prize **plus the match chips they won** (all the players' 50s), added to their own chips.
+- Your own chips: purple-to-blue crown chips with gold inserts; the colour drifts and the crown on top shines.
+- Match chips: black with gold inserts and a gold ring. No count tags: **hover or click** a stack to see it.
+- Cards: black and gold. The light slides across them as you move the mouse over your hand or move the camera.
+- When a game starts, the camera drops low in front of the dealer while he shuffles (3 riffles), then follows
+  the first card he throws and goes back to normal. Each round he deals one card at a time round the table.
+  Your hand stays empty and each card pops in as his card lands in front of you.
+
+### Check in Studio
+1. Start a game: the camera shows the shuffle, follows the first card, then returns.
+2. Your hand fills in one card at a time, in time with the 3D cards landing at your seat.
+3. After each call, the next round is dealt again (no camera this time).
+4. Win: the toast says "+N chips (House Prize ... + ... match chips)". The next game's prize is 100 higher.
+5. Hover a black chip stack: it outlines and shows whose chips and how many.

@@ -166,7 +166,9 @@ local function build(map: Model)
 	end
 	local root = dealer:FindFirstChild("HumanoidRootPart") :: BasePart
 	root.Anchored = true
-	local pos = spot.Position
+	-- A little closer than the marker, so his hands reach the deck on the rail.
+	local flat = Vector3.new(centre.X - spot.Position.X, 0, centre.Z - spot.Position.Z)
+	local pos = spot.Position + (if flat.Magnitude > 0.1 then flat.Unit * 0.6 else Vector3.zero)
 	local y = groundY(pos, { dealer, markers :: Instance }) + humanoid.HipHeight + root.Size.Y / 2
 	local at = Vector3.new(pos.X, y, pos.Z)
 	dealer:PivotTo(CFrame.lookAt(at, Vector3.new(centre.X, y, centre.Z)))
