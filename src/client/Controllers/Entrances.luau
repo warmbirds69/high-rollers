@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Seating = require(ReplicatedStorage.Shared.Room.Seating)
+local Sound = require(ReplicatedStorage.Shared.Config.Sound)
 
 local Entrances = {}
 
@@ -51,7 +52,7 @@ end
 local function chime(at: BasePart, speed: number)
 	local sound = Instance.new("Sound")
 	sound.SoundId = CHIME
-	sound.Volume = 0.7
+	sound.Volume = 0.7 * Sound.level("ui")
 	sound.PlaybackSpeed = speed
 	sound.RollOffMaxDistance = 150
 	sound.Parent = at

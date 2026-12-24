@@ -7,6 +7,9 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Sound = require(ReplicatedStorage.Shared.Config.Sound)
 
 local RoomAmbience = {}
 
@@ -18,9 +21,9 @@ local MUSIC = {
 	"rbxassetid://118638936958413", -- Midnight Chill Jazz (DistroKid)
 	"rbxassetid://88120440731435", -- Sunset Chill Jazz (DistroKid)
 }
-local MUSIC_VOLUME = 0.14
+local MUSIC_VOLUME = 0.14 * Sound.level("music")
 local ROOM_TONE = "rbxassetid://9112875348" -- Spago Bar Area 1 (Pro Sound Effects)
-local ROOM_TONE_VOLUME = 0.05
+local ROOM_TONE_VOLUME = 0.05 * Sound.level("ambience")
 -- Now and then: chips being handled, glasses touching.
 local MOMENTS = {
 	"rbxassetid://9114551970",
@@ -29,7 +32,7 @@ local MOMENTS = {
 	"rbxassetid://9114596664",
 	"rbxassetid://9114596148",
 }
-local MOMENT_VOLUME = 0.1
+local MOMENT_VOLUME = 0.1 * Sound.level("ambience")
 local MOMENT_GAP = NumberRange.new(7, 18)
 
 type Glow = { part: BasePart, color: Color3, phase: number }
