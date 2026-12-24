@@ -738,7 +738,7 @@ local function lights(model: Model)
 	spot.Face = Enum.NormalId.Front
 	spot.Angle = 45
 	spot.Range = 16
-	spot.Brightness = 2.4
+	spot.Brightness = 1.7
 	spot.Color = Color3.fromRGB(255, 226, 180)
 	spot.Shadows = true
 	spot.Parent = key
