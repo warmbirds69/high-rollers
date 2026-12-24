@@ -33,10 +33,11 @@ CalledBluff.MIN_PLAYERS = 3
 CalledBluff.CHIP_VALUE = 10
 CalledBluff.START_CHIPS = CalledBluff.LIVES * CalledBluff.CHIP_VALUE
 
--- The House Prize: Table Chips the house puts up (nobody pays in). It grows by
--- PRIZE_STEP every round up to PRIZE_MAX; now and then a lucky round shows
--- PRIZE_LUCKY for that round only, then it goes back to the normal amount. The last
--- player standing gets whatever it is when the match ends.
+-- The House Prize: Table Chips the house puts up (nobody pays in). It starts at
+-- PRIZE_STEP and grows by PRIZE_STEP every time a whole match is won at this table, up
+-- to PRIZE_MAX. Now and then a lucky match shows PRIZE_LUCKY for that match only, then
+-- it goes back to the normal amount. The last player standing gets it, and also keeps
+-- the match chips they won (added to their own chips).
 CalledBluff.PRIZE_STEP = 100
 CalledBluff.PRIZE_MAX = 500
 CalledBluff.PRIZE_LUCKY = 1000
@@ -46,12 +47,13 @@ function CalledBluff.chipsOf(lives: number): number
 	return lives * CalledBluff.CHIP_VALUE
 end
 
--- The prize in round `round` (1 = the first deal); lucky rounds show PRIZE_LUCKY.
-function CalledBluff.prizeFor(round: number, lucky: boolean): number
+-- The prize for the next match after `won` matches were won at this table; lucky
+-- matches show PRIZE_LUCKY.
+function CalledBluff.prizeFor(won: number, lucky: boolean): number
 	if lucky then
 		return CalledBluff.PRIZE_LUCKY
 	end
-	return math.clamp(round, 1, CalledBluff.PRIZE_MAX // CalledBluff.PRIZE_STEP) * CalledBluff.PRIZE_STEP
+	return math.min((won + 1) * CalledBluff.PRIZE_STEP, CalledBluff.PRIZE_MAX)
 end
 CalledBluff.MAX_PLAYERS = 8
 

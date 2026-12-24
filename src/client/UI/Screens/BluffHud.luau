@@ -787,7 +787,7 @@ function BluffHud.render(state)
 	-- The House Prize pill (pops when it grows; purple on a lucky round).
 	local amount = state.prize or 0
 	local text = if state.lucky
-		then `✦ LUCKY ROUND · HOUSE PRIZE {BluffHud.commas(amount)} ✦`
+		then `✦ LUCKY GAME · HOUSE PRIZE {BluffHud.commas(amount)} ✦`
 		else `HOUSE PRIZE · {BluffHud.commas(amount)} CHIPS`
 	ui.prize.Visible = amount > 0
 	if ui.prize.Text ~= text then

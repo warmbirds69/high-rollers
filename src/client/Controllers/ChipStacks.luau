@@ -30,22 +30,41 @@ local COLUMNS = 4
 local WOBBLE_FROM = 14 -- chips; taller towers sway
 local MAX_DROPS = 10 -- animate at most this many new chips at once
 
--- Chip colours by value: body, face inlay, edge spots. Your own Table Chips are all
--- gold (ayds): the value only changes the edge spots and the shade. Value 0 is the red
--- match chip used inside table games, so it never looks like your own chips.
-local GOLD_BODY = Color3.fromRGB(212, 175, 55)
-local GOLD_FACE = Color3.fromRGB(241, 216, 140)
-local STYLE: { [number]: { body: Color3, face: Color3, spot: Color3 } } = {
-	[1000] = { body = GOLD_BODY, face = GOLD_FACE, spot = Color3.fromRGB(24, 22, 28) },
-	[500] = { body = GOLD_BODY, face = GOLD_FACE, spot = Color3.fromRGB(123, 79, 224) },
-	[100] = { body = Color3.fromRGB(196, 158, 44), face = GOLD_FACE, spot = Color3.fromRGB(24, 22, 28) },
-	[25] = { body = Color3.fromRGB(196, 158, 44), face = GOLD_FACE, spot = Color3.fromRGB(245, 242, 236) },
-	[5] = { body = Color3.fromRGB(222, 188, 76), face = GOLD_FACE, spot = Color3.fromRGB(245, 242, 236) },
-	[1] = { body = Color3.fromRGB(230, 204, 110), face = Color3.fromRGB(250, 236, 180), spot = GOLD_BODY },
+-- Chip looks. Your own Table Chips (every value) are the HIGH ROLLERS crown chip:
+-- purple fading to blue (it shifts slowly, like an animated skin), gold edge inserts and
+-- a gold crown on the top chip of each tower. Value 0 is the match chip used inside
+-- table games: black with wide gold inserts and a gold ring, so it never looks like
+-- your own chips.
+type Look = {
+	body: Color3,
+	face: Color3,
+	spot: Color3,
+	ring: boolean?, -- gold ring round a black centre on the face
+	spotSize: Vector3?,
+	shimmer: boolean?, -- purple <-> blue colour drift + crown on top
+}
+local GOLD = Color3.fromRGB(226, 182, 64)
+local PURPLE = Color3.fromRGB(132, 72, 236)
+local BLUE = Color3.fromRGB(70, 120, 255)
+local CROWN_CHIP: Look = {
+	body = PURPLE,
+	face = Color3.fromRGB(152, 104, 246),
+	spot = GOLD,
+	shimmer = true,
+}
+local STYLE: { [number]: Look } = {
+	[1000] = CROWN_CHIP,
+	[500] = CROWN_CHIP,
+	[100] = CROWN_CHIP,
+	[25] = CROWN_CHIP,
+	[5] = CROWN_CHIP,
+	[1] = CROWN_CHIP,
 	[0] = {
-		body = Color3.fromRGB(184, 26, 40),
-		face = Color3.fromRGB(230, 88, 98),
-		spot = Color3.fromRGB(245, 242, 236),
+		body = Color3.fromRGB(18, 18, 22),
+		face = Color3.fromRGB(22, 22, 26),
+		spot = GOLD,
+		ring = true,
+		spotSize = Vector3.new(0, 0.1, 0.26),
 	},
 }
 
@@ -64,11 +83,19 @@ local root: Folder
 local map: Instance
 local context = nil
 
-local function detail(body: BasePart, size: Vector3, offset: CFrame, color: Color3, shape: Enum.PartType?)
+local function detail(
+	body: BasePart,
+	size: Vector3,
+	offset: CFrame,
+	color: Color3,
+	shape: Enum.PartType?,
+	shiny: boolean?
+)
 	local p = Instance.new("Part")
 	p.Size = size
 	p.Color = color
-	p.Material = Enum.Material.SmoothPlastic
+	p.Material = if shiny then Enum.Material.Metal else Enum.Material.SmoothPlastic
+	p.Reflectance = if shiny then 0.25 else 0
 	if shape then
 		p.Shape = shape
 	end
@@ -95,28 +122,55 @@ local function newPiece(value: number): BasePart
 	body.Size = Vector3.new(PIECE_H, PIECE_D, PIECE_D)
 	body.Color = style.body
 	body.Material = Enum.Material.SmoothPlastic
+	body.Reflectance = if style.shimmer then 0.12 else 0.05
+	if style.shimmer then
+		body:SetAttribute("HR_Shimmer", true)
+	end
 	body.Anchored = true
 	body.CanCollide = false
 	body.CanQuery = true -- so the mouse can find the pile (it never collides)
 	body.CanTouch = false
 	body.CastShadow = false
-	-- Face inlay: a lighter disc that shows on the top chip of each tower.
-	detail(
-		body,
-		Vector3.new(PIECE_H + 0.006, PIECE_D * 0.62, PIECE_D * 0.62),
-		CFrame.identity,
-		style.face,
-		Enum.PartType.Cylinder
-	)
-	-- Six edge spots around the rim.
-	for i = 0, 5 do
-		local angle = i * math.pi / 3
+	-- Face: a disc that shows on the top chip of each tower (a gold ring round a black
+	-- centre on match chips).
+	if style.ring then
+		detail(
+			body,
+			Vector3.new(PIECE_H + 0.006, PIECE_D * 0.68, PIECE_D * 0.68),
+			CFrame.identity,
+			GOLD,
+			Enum.PartType.Cylinder,
+			true
+		)
+		detail(
+			body,
+			Vector3.new(PIECE_H + 0.01, PIECE_D * 0.6, PIECE_D * 0.6),
+			CFrame.identity,
+			style.face,
+			Enum.PartType.Cylinder
+		)
+	else
+		detail(
+			body,
+			Vector3.new(PIECE_H + 0.006, PIECE_D * 0.62, PIECE_D * 0.62),
+			CFrame.identity,
+			style.face,
+			Enum.PartType.Cylinder
+		)
+	end
+	-- Edge inserts around the rim (gold, shiny).
+	local spot = style.spotSize or Vector3.new(0, 0.08, 0.16)
+	local count = if style.ring then 6 else 8
+	for i = 0, count - 1 do
+		local angle = i * math.pi * 2 / count
 		local r = PIECE_D / 2 - 0.02
 		detail(
 			body,
-			Vector3.new(PIECE_H + 0.004, 0.08, 0.16),
+			Vector3.new(PIECE_H + 0.004, spot.Y, spot.Z),
 			CFrame.Angles(angle, 0, 0) * CFrame.new(0, r, 0),
-			style.spot
+			style.spot,
+			nil,
+			true
 		)
 	end
 	return body
@@ -279,12 +333,74 @@ local function track(player: Player)
 	render(stack, false)
 end
 
+-- A gold crown on the top face of a crown chip (cylinder axis X points up, so the
+-- top is the Right face). Its shine sweeps across.
+local function crown(piece: BasePart)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Crown"
+	gui.Face = Enum.NormalId.Right
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 160
+	gui.LightInfluence = 0.2
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(0.5, 0.5)
+	label.Size = UDim2.fromScale(0.5, 0.5)
+	label.Text = "♛"
+	label.TextScaled = true
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.Font = Enum.Font.GothamBlack
+	label.Rotation = -90
+	local gradient = Instance.new("UIGradient")
+	gradient.Name = "Shine"
+	gradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(200, 140, 40)),
+		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 226, 130)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 235)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(255, 226, 130)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 140, 40)),
+	})
+	gradient.Rotation = 30
+	gradient.Parent = label
+	label.Parent = gui
+	gui.Parent = piece
+end
+
+-- The crown chips' "skin": colour drifts purple <-> blue up the tower, a crown sits on
+-- each tower's top chip, and its shine sweeps across.
+local function shimmer(now: number, tower: Tower, t: number, userId: number)
+	local pieces = tower.pieces
+	local n = #pieces
+	for level, piece in pieces do
+		if piece:GetAttribute("HR_Shimmer") then
+			local f = 0.5 + 0.5 * math.sin(now * 1.4 + level * 0.4 + t * 0.9 + userId % 5)
+			piece.Color = PURPLE:Lerp(BLUE, f)
+			local top = level == n
+			local gui = piece:FindFirstChild("Crown")
+			if top and not gui then
+				crown(piece)
+			elseif not top and gui then
+				gui:Destroy()
+			end
+		end
+	end
+	local top = pieces[n]
+	local gui = top and top:FindFirstChild("Crown")
+	local label = gui and gui:FindFirstChildOfClass("TextLabel")
+	local shine = label and label:FindFirstChild("Shine")
+	if shine then
+		(shine :: UIGradient).Offset = Vector2.new(((now * 0.6 + t * 0.3) % 2) - 1, 0)
+	end
+end
+
 -- Gentle sway on tall towers: each chip leans a little more the higher it is.
 local function wobble(now: number)
 	for _, stack in stacks do
 		local base = stack.base
 		if base then
 			for t, tower in stack.towers do
+				shimmer(now, tower, t, stack.userId)
 				local pieces = tower.pieces
 				local n = #pieces
 				if n < WOBBLE_FROM and stack.leaning[t] then
@@ -315,6 +431,7 @@ local hoverOutline: Highlight? = nil
 local hoverTag: BillboardGui? = nil
 local hoverLabel: TextLabel? = nil
 local hovered: Stack? = nil
+local hoveredExtra: Instance? = nil
 
 local function hoverParts()
 	if hoverOutline then
@@ -375,6 +492,7 @@ local function showHover(stack: Stack?)
 	local tag = hoverTag :: BillboardGui
 	local label = hoverLabel :: TextLabel
 	hovered = stack
+	hoveredExtra = nil
 	local top = stack and topPiece(stack)
 	if not stack or not top then
 		outline.Enabled = false
@@ -392,7 +510,12 @@ local function showHover(stack: Stack?)
 	tag.Enabled = true
 end
 
-local function stackAt(screen: Vector2): Stack?
+-- Other chip piles (match chips in table games) can be hovered the same way:
+-- ChipStacks.addHover(folder, resolve) where resolve(part) -> (model, topPart, text)?
+type Extra = { folder: Instance, resolve: (BasePart) -> (Instance?, BasePart?, string?) }
+local extras: { Extra } = {}
+
+local function stackAt(screen: Vector2): (Stack?, BasePart?)
 	local camera = workspace.CurrentCamera
 	if not camera then
 		return nil
@@ -400,7 +523,11 @@ local function stackAt(screen: Vector2): Stack?
 	local ray = camera:ViewportPointToRay(screen.X, screen.Y)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { root }
+	local include: { Instance } = { root }
+	for _, extra in extras do
+		table.insert(include, extra.folder)
+	end
+	params.FilterDescendantsInstances = include
 	local hit = workspace:Raycast(ray.Origin, ray.Direction * 300, params)
 	if not hit then
 		return nil
@@ -410,7 +537,39 @@ local function stackAt(screen: Vector2): Stack?
 			return stack
 		end
 	end
-	return nil
+	return nil, hit.Instance
+end
+
+-- Shows the hover look on another pile (or hides it).
+local function showExtra(part: BasePart?): boolean
+	hoverParts()
+	local outline = hoverOutline :: Highlight
+	local tag = hoverTag :: BillboardGui
+	local label = hoverLabel :: TextLabel
+	for _, extra in extras do
+		if part and part:IsDescendantOf(extra.folder) then
+			local model, top, text = extra.resolve(part)
+			if model and top and text then
+				hoveredExtra = model
+				label.Text = text
+				outline.Adornee = model
+				outline.Enabled = true
+				tag.Adornee = top
+				tag.Enabled = true
+				return true
+			end
+		end
+	end
+	if hoveredExtra then
+		hoveredExtra = nil
+		outline.Enabled = false
+		tag.Enabled = false
+	end
+	return false
+end
+
+function ChipStacks.addHover(folder: Instance, resolve: (BasePart) -> (Instance?, BasePart?, string?))
+	table.insert(extras, { folder = folder, resolve = resolve })
 end
 
 local function watchHover()
@@ -420,9 +579,35 @@ local function watchHover()
 		end
 		-- GetMouseLocation is in viewport space (it includes the top bar inset), which is
 		-- what ViewportPointToRay expects; input.Position is not.
-		local stack = if processed then nil else stackAt(UserInputService:GetMouseLocation())
-		if stack ~= hovered then
+		local stack, other = nil, nil
+		if not processed then
+			stack, other = stackAt(UserInputService:GetMouseLocation())
+		end
+		if stack ~= hovered or (stack == nil and hovered == nil) then
+			if stack or not showExtra(other) then
+				showHover(stack)
+			end
+		end
+	end)
+	-- Click or tap a pile to see it too (touch screens have no hover).
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if
+			processed
+			or (
+				input.UserInputType ~= Enum.UserInputType.MouseButton1
+				and input.UserInputType ~= Enum.UserInputType.Touch
+			)
+		then
+			return
+		end
+		local at = if input.UserInputType == Enum.UserInputType.Touch
+			then Vector2.new(input.Position.X, input.Position.Y) + game:GetService("GuiService"):GetGuiInset()
+			else UserInputService:GetMouseLocation()
+		local stack, other = stackAt(at)
+		if stack then
 			showHover(stack)
+		elseif showExtra(other) then
+			hovered = nil
 		end
 	end)
 	-- Keep the tag's number and position fresh while hovering.

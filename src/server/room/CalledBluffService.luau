@@ -39,6 +39,7 @@ local MIN_PLAYERS = CalledBluff.MIN_PLAYERS
 local MIN_MOVES_FOR_REWARD = 2
 local BOT_NAMES = { "Ace", "Vega", "Nova", "Rex", "Lux", "Juno", "Orion" }
 local SOLO_PRIZES_PER_HOUR = 3
+local matchesWon = 0 -- whole matches won at this table (the House Prize grows with it)
 local soloPrizes: { [number]: { number } } = {} -- UserId -> os.time() of solo prizes paid
 
 type Match = {
@@ -52,9 +53,8 @@ type Match = {
 	moves: { [number]: number }, -- moves each human made in their current spot
 	settled: { [number]: boolean }, -- humans already rewarded / released
 	lastReveal: any?,
-	prize: number, -- House Prize right now (Table Chips)
-	lucky: boolean, -- this round shows the lucky prize
-	prizeRound: number, -- the round the prize was last rolled for
+	prize: number, -- this match's House Prize (Table Chips)
+	lucky: boolean, -- a lucky match
 }
 
 local match: Match? = nil
@@ -120,17 +120,6 @@ end
 
 local schedule: () -> ()
 
--- A new round: the prize grows (or, now and then, this round is a lucky one).
-local function rollPrize(m: Match)
-	local round = m.state.round
-	if m.prizeRound == round then
-		return
-	end
-	m.prizeRound = round
-	m.lucky = round > 1 and rng:NextNumber() < CalledBluff.LUCKY_CHANCE
-	m.prize = CalledBluff.prizeFor(round, m.lucky)
-end
-
 -- True if a solo player can still be paid a prize this hour (and counts it).
 local function takeSoloPrize(player: Player): boolean
 	local now = os.time()
@@ -148,20 +137,25 @@ local function takeSoloPrize(player: Player): boolean
 	return true
 end
 
--- The last player standing gets the House Prize (Table Chips, from the house).
+-- The last player standing gets the House Prize (Table Chips, from the house) and
+-- keeps the match chips they won, added to their own chips. The prize grows for the
+-- next match.
 local function payPrize(m: Match, index: number)
 	local p = m.state.players[index]
 	local player = m.humans[index]
+	local kept = CalledBluff.chipsOf(p.lives)
 	local paid = false
 	if player and player.Parent and (m.moves[index] or 0) >= MIN_MOVES_FOR_REWARD then
 		if not m.solo or takeSoloPrize(player) then
-			ChipService.give(player, m.prize, "house prize")
+			ChipService.give(player, m.prize + kept, "house prize + match chips")
 			paid = true
 		end
 	end
+	matchesWon += 1
 	NetServer.fireAll("Bluff_Prize", {
 		seat = p.seat,
 		amount = m.prize,
+		kept = kept,
 		name = p.name,
 		paid = paid,
 		solo = m.solo,
@@ -290,7 +284,6 @@ schedule = function()
 		return
 	end
 	local s = m.state
-	rollPrize(m)
 	local turn = s.turn
 	local human = m.humans[turn]
 	local isBot = s.players[turn].bot or not (human and human.Parent)
@@ -407,8 +400,11 @@ local function start(player: Player): Result
 		moves = {},
 		prize = 0,
 		lucky = false,
-		prizeRound = 0,
 	}
+	local lucky = rng:NextNumber() < CalledBluff.LUCKY_CHANCE
+	local m = match :: Match
+	m.lucky = lucky
+	m.prize = CalledBluff.prizeFor(matchesWon, lucky)
 	Log.info("Bluff", `{player.Name} started a match: {#list} players ({#botIds} AI)`)
 	schedule()
 	return { ok = true }

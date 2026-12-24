@@ -6,11 +6,11 @@
 -- starts a match. Draws only what the server sends (Bluff_State / Bluff_Reveal /
 -- Bluff_Prize).
 --
--- Match chips are RED and sit beside the card area with their count; your own Table
--- Chips (gold towers) stay where they are, so nobody mixes them up. Each red chip on
--- the felt is one stack of CHIP_VALUE. The House Prize is a glowing gold pile in the
--- middle of the table: it slides in from the dealer's tray as each round starts and
--- slides to the winner when the match ends.
+-- Match chips are black and gold and sit beside the card area; your own Table Chips
+-- (purple crown towers) stay where they are, so nobody mixes them up. Each match chip
+-- on the felt is one stack of CHIP_VALUE. Hover or click a stack to see how many.
+-- The House Prize is a glowing pile in the middle of the table: it slides in from the
+-- dealer's tray when the match starts and slides to the winner when it ends.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -31,8 +31,7 @@ local CalledBluffTable = {}
 
 local CARD = Vector3.new(0.5, 0.02, 0.7) -- a real card's 5:7
 local CARD_PX = 200 -- SurfaceGui pixels per stud for the card art
-local LIFE_VALUE = 0 -- red match chips
-local MATCH_RED = Color3.fromRGB(214, 52, 66)
+local LIFE_VALUE = 0 -- black and gold match chips
 
 local map: Model
 local tableSeats: { BasePart }
@@ -167,32 +166,18 @@ local function drawSeat(state, index: number, faces: { number }?)
 			* CFrame.Angles(0, math.rad(-offset * 7), 0)
 		newCard(cf, faces and faces[c], model).Name = `Card{c}`
 	end
+	-- Match chips: black and gold, in their own model so hovering outlines just them.
 	local base = lifeBase(area)
-	local topChip = nil
+	local chips = Instance.new("Model")
+	chips.Name = "MatchChips"
+	chips:SetAttribute("HR_Seat", p.seat)
 	for l = 1, p.lives do
 		local chip = ChipStacks.newPiece(LIFE_VALUE)
 		chip.Name = `Life{l}`
-		chip.CanQuery = false
 		chip.CFrame = lifeSlot(base, l)
-		chip.Parent = model
-		topChip = chip
+		chip.Parent = chips
 	end
-	if topChip then
-		-- How many match chips: a small red tag over the stack.
-		local tag = badge(model, topChip, `{p.lives * (state.chipValue or 1)}`, 0.7, "MatchChips", false)
-		local label = tag:FindFirstChildOfClass("TextLabel")
-		if label then
-			label.BackgroundColor3 = MATCH_RED
-			label.TextSize = 13
-			label.Size = UDim2.fromOffset(24, 22)
-			local stroke = label:FindFirstChildOfClass("UIStroke")
-			if stroke then
-				stroke.Color = Color3.fromRGB(255, 170, 176)
-			end
-		end
-		tag.Size = UDim2.fromOffset(80, 24)
-		tag.MaxDistance = 60
-	end
+	chips.Parent = model
 	local anchor = tableSeats[p.seat]
 	if p.bot and anchor then
 		badge(model, anchor, BluffHud.BOT_EMOJI, 4.2, "Robot", false)
@@ -247,9 +232,25 @@ local function shot(focus: () -> Vector3, distance: number, height: number, fov:
 end
 
 -- Everything on the felt hops (cards and chips), then settles.
+-- A seat's pieces on the felt: its cards and its match chips.
+local function pieces(model: Model): { Instance }
+	local list = model:GetChildren()
+	local chips = model:FindFirstChild("MatchChips")
+	if chips then
+		for _, c in chips:GetChildren() do
+			table.insert(list, c)
+		end
+	end
+	return list
+end
+
+local function chipsOf(model: Model): Instance
+	return model:FindFirstChild("MatchChips") or model
+end
+
 local function tableJolt(except: Instance?)
 	for _, model in seats do
-		for _, piece in model:GetChildren() do
+		for _, piece in pieces(model) do
 			if piece:IsA("BasePart") and piece ~= except then
 				local home = piece.CFrame
 				local hop = home
@@ -277,7 +278,7 @@ end
 -- The taker's chips burst up and float back into their stack one by one.
 local function rebuild(model: Model)
 	local chips = {}
-	for _, piece in model:GetChildren() do
+	for _, piece in chipsOf(model):GetChildren() do
 		local level = tonumber(string.match(piece.Name, "^Life(%d+)$"))
 		if level and piece:IsA("BasePart") then
 			table.insert(chips, { part = piece, level = level, home = piece.CFrame })
@@ -322,7 +323,7 @@ local function moveChip(fromSeat: number, toSeat: number)
 		return
 	end
 	local top, topLevel = nil, 0
-	for _, child in model:GetChildren() do
+	for _, child in chipsOf(model):GetChildren() do
 		local level = tonumber(string.match(child.Name, "^Life(%d+)$"))
 		if level and level > topLevel then
 			top, topLevel = child, level
@@ -333,7 +334,7 @@ local function moveChip(fromSeat: number, toSeat: number)
 	end
 	local count = 0
 	if target then
-		for _, child in target:GetChildren() do
+		for _, child in chipsOf(target):GetChildren() do
 			if string.match(child.Name, "^Life%d+$") then
 				count += 1
 			end
@@ -403,7 +404,7 @@ local function moveChip(fromSeat: number, toSeat: number)
 	end)
 	if target and target.Parent then
 		chip.Name = `Life{count + 1}`
-		chip.Parent = target
+		chip.Parent = chipsOf(target)
 	else
 		chip:Destroy()
 	end
@@ -476,9 +477,9 @@ local function buildPile(at: CFrame, amount: number, lucky: boolean)
 		Parent = model,
 	})
 	model.PrimaryPart = root
-	local pieces = math.clamp(math.floor(amount / PRIZE_PER_PIECE), 2, 24)
-	local towers = math.clamp(math.ceil(pieces / 5), 1, 6)
-	for i = 1, pieces do
+	local count = math.clamp(math.floor(amount / PRIZE_PER_PIECE), 2, 24)
+	local towers = math.clamp(math.ceil(count / 5), 1, 6)
+	for i = 1, count do
 		local t = (i - 1) % towers
 		local level = (i - 1) // towers
 		local angle = t / towers * math.pi * 2
@@ -574,8 +575,8 @@ local function slidePile(from: CFrame, to: CFrame, duration: number)
 		:Play()
 end
 
--- Every state: keep the pile in the middle, rebuild it when the prize changes, and
--- slide it in from the tray when a new round starts.
+-- Every state: keep the pile in the middle, rebuild it if the prize changes, and slide
+-- it in from the tray when the match starts.
 local function updatePile(state)
 	if not (state and state.active) then
 		if pile and not pile:GetAttribute("Leaving") then
@@ -592,7 +593,7 @@ local function updatePile(state)
 	if not centre or amount <= 0 then
 		return
 	end
-	local newRound = state.round ~= shownRound
+	local newRound = shownRound == 0 -- the pile slides in once, when the match starts
 	if not newRound and pile and pileAmount == amount and pileLucky == (state.lucky == true) then
 		return
 	end
@@ -636,7 +637,11 @@ local function onPrize(data)
 	local me = lastState and lastState.you
 	local mine = lastState and me and lastState.players[me] and lastState.players[me].seat == data.seat
 	if mine and data.paid then
-		Toast.show(`You won the House Prize: +{data.amount} chips!`, "success", 5)
+		Toast.show(
+			`You won! +{data.amount + (data.kept or 0)} chips (House Prize {data.amount} + {data.kept or 0} match chips)`,
+			"success",
+			6
+		)
 	elseif mine and data.solo then
 		Toast.show("You won! Solo House Prizes are used up for this hour.", "info", 5)
 	elseif not mine then
@@ -768,6 +773,28 @@ function CalledBluffTable.start(roomMap: Model, context, rail)
 	end)
 	NetClient.on("Bluff_Reveal", onReveal)
 	NetClient.on("Bluff_Prize", onPrize)
+	-- Hover (or click) a player's match chips to see how many they have.
+	ChipStacks.addHover(folder, function(hit: BasePart)
+		local chips = hit:FindFirstAncestor("MatchChips")
+		if not (chips and lastState and lastState.players) then
+			return nil
+		end
+		local seat = chips:GetAttribute("HR_Seat")
+		for i, p in lastState.players do
+			if p.seat == seat then
+				local top, level = nil, 0
+				for _, c in chips:GetChildren() do
+					local l = tonumber(string.match(c.Name, "^Life(%d+)$"))
+					if l and l > level and c:IsA("BasePart") then
+						top, level = c, l
+					end
+				end
+				local whose = if lastState.you == i then "Your" else `{p.name}'s`
+				return chips, top, `{whose} match chips\n{p.lives * (lastState.chipValue or 1)}`
+			end
+		end
+		return nil
+	end)
 
 	if rail then
 		local button = rail:add("CalledBluff", "star", "Play Called Bluff (or tag in)", 4)
