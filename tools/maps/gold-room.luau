@@ -11,6 +11,7 @@
 --     Markers/CardArea_1..9     card area in front of each table seat
 --     Markers/ChipTray          the dealer's chip tray (middle of its front lane)
 --     Spawn                     hidden spawn; players are seated straight away
+--   Parts with an HR_Detail attribute are hidden in Settings > "Potato mode".
 --   Parts with an HR_Ambient attribute are brought to life by the client's RoomAmbience.
 -- Look: a contemporary private lounge. Curved furniture comes from meshes that
 -- tools/models/lounge.py makes; flat architecture is plain parts.
@@ -940,6 +941,34 @@ local spawn = part({
 })
 spawn.Duration = 0
 spawn.Neutral = true
+
+---------------------------------------------------------------- potato mode
+-- Small decorations that only cost speed: the client hides them in potato mode.
+local DETAIL = {
+	CrystalRods = true,
+	CrystalCaps = true,
+	Coupe = true,
+	Tumbler = true,
+	Drink = true,
+	DisplayPiece = true,
+	PlantLeaves = true,
+	PlantStems = true,
+	Planter = true,
+	VaseRound = true,
+	WallArt = true,
+	PianoBrass = true,
+	PianoWhite = true,
+	PianoBlack = true,
+	CityCool = true,
+	CityViolet = true,
+	Candle = true,
+	CandleFlame = true,
+}
+for _, item in Decor:GetDescendants() do
+	if DETAIL[item.Name] then
+		item:SetAttribute("HR_Detail", true)
+	end
+end
 
 fs.writeDir("assets/maps")
 fs.writeFile("assets/maps/GoldRoom.rbxm", roblox.serializeModel({ root }))
