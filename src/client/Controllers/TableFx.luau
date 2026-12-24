@@ -5,12 +5,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
+local Sound = require(ReplicatedStorage.Shared.Config.Sound)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 
 local TableFx = {}
 
--- Overall level of every sound played here, on top of each sound's own volume.
-TableFx.VOLUME = 0.35
+-- Overall level of every sound played here, on top of each sound's own volume. The level of
+-- all game sounds together is in Shared/Config/Sound.
+TableFx.VOLUME = 0.6
 
 function TableFx.sparkle(at: BasePart, count: number, color: Color3)
 	local burst = Instance.new("ParticleEmitter")
@@ -78,7 +80,7 @@ end
 function TableFx.sound(name: string, volume: number, speed: number)
 	local sound = Instance.new("Sound")
 	sound.SoundId = `rbxasset://sounds/{name}`
-	sound.Volume = volume * TableFx.VOLUME
+	sound.Volume = volume * TableFx.VOLUME * Sound.level("games")
 	sound.PlaybackSpeed = speed
 	sound.PlayOnRemove = false
 	sound.Parent = SoundService
@@ -86,16 +88,6 @@ function TableFx.sound(name: string, volume: number, speed: number)
 	task.delay(4, function()
 		sound:Destroy()
 	end)
-end
-
--- A handful of chips rattling: quick clicks, each at its own pitch, dying away.
-function TableFx.clatter(count: number, volume: number)
-	for i = 1, count do
-		task.delay(((i - 1) / count) ^ 1.6 * 0.6 + math.random() * 0.02, function()
-			local fade = 1 - (i - 1) / count * 0.7
-			TableFx.sound("clickfast.wav", volume * fade, 1.5 + math.random() * 0.9)
-		end)
-	end
 end
 
 return TableFx

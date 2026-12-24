@@ -22,6 +22,7 @@ local UserInputService = game:GetService("UserInputService")
 local ChipRules = require(ReplicatedStorage.Shared.Room.ChipRules)
 local TableFx = require(script.Parent.TableFx)
 local Seating = require(ReplicatedStorage.Shared.Room.Seating)
+local Sfx = require(script.Parent.Sfx)
 
 local ChipStacks = {}
 
@@ -356,6 +357,10 @@ local function render(stack: Stack, animate: boolean)
 					drops += 1
 					piece.CFrame = rest + Vector3.new(0, 2.2, 0)
 					piece.Parent = stack.folder
+					-- Each chip clicks onto the stack as it lands.
+					task.delay(0.12 + drops * 0.03, function()
+						Sfx.play("chipTick", { at = rest.Position })
+					end)
 					TweenService
 						:Create(
 							piece,

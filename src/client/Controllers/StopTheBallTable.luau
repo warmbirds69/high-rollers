@@ -18,6 +18,7 @@ local BallWheel = require(script.Parent.BallWheel)
 local ChipStacks = require(script.Parent.ChipStacks)
 local Dealer = require(script.Parent.DealerController)
 local RoomCamera = require(script.Parent.RoomCamera)
+local Sfx = require(script.Parent.Sfx)
 local TableFx = require(script.Parent.TableFx)
 local TableSpot = require(script.Parent.TableSpot)
 
@@ -39,6 +40,7 @@ local lastBump = 0
 local lastCount = 99
 local landed = false
 local roundAt = 0 -- server time braking opened in this round
+local ceiling = 60 -- the highest the camera may go, set by findCeiling
 local sweep = 0 -- eases the camera in on the target at the end of a round
 
 local function now(): number
@@ -66,7 +68,8 @@ end
 
 -- Looks down on the wheel from the room camera's side, as close as the screen allows, with
 -- the whole wheel between the strip at the top and the button at the bottom.
-local function wheelView(focus: Vector3, zoom: number): CFrame
+-- Never above the ceiling: where that is too close for the whole wheel, the lens gets wider.
+local function wheelView(focus: Vector3, zoom: number): (CFrame, number)
 	local r = rig :: BallWheel.Rig
 	local camera = workspace.CurrentCamera
 	local home = r.home.Position
@@ -79,32 +82,65 @@ local function wheelView(focus: Vector3, zoom: number): CFrame
 	local top, bottom = BallHud.clearArea(size.Y)
 	local pitch = math.rad(58)
 	-- 1.12: the near half of the wheel looks bigger than the far half.
-	local tall = radius * math.sin(pitch) * 1.12 / (half * (bottom - top))
-	local wide = radius * 1.08 / (half * size.X / math.max(size.Y, 1))
-	local distance = math.max(tall, wide)
+	local tall = radius * math.sin(pitch) * 1.12 / (bottom - top)
+	local wide = radius * 1.08 / (size.X / math.max(size.Y, 1))
+	local need = math.max(tall, wide) -- half the height of the view, at the wheel
+	local distance = math.min(need / half, (ceiling - home.Y) / math.sin(pitch))
+	half = need / distance
 	local offset = side * math.cos(pitch) + Vector3.new(0, math.sin(pitch), 0)
 	-- Tip the camera so the wheel sits in the middle of the clear area, not of the screen.
 	local tip = math.atan(half * (top + bottom - 1))
-	return CFrame.lookAt(focus + offset * distance * zoom, focus) * CFrame.Angles(tip, 0, 0)
+	return CFrame.lookAt(focus + offset * distance * zoom, focus) * CFrame.Angles(tip, 0, 0),
+		math.deg(math.atan(half)) * 2
+end
+
+-- How high the camera may go in this room: a little under whatever is over the table.
+local function findCeiling(r: BallWheel.Rig)
+	local home = r.home.Position
+	local from = marker("RoomCamera")
+	local start = if from then Vector3.new(from.Position.X, home.Y + 5, from.Position.Z) else home
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { map }
+	ceiling = home.Y + 60
+	-- Over the table and over the room camera; the lower one counts.
+	for _, at in { start, start:Lerp(home + Vector3.new(0, 5, 0), 0.5) } do
+		local hit = workspace:Raycast(at, Vector3.new(0, 60, 0), params)
+		if hit then
+			ceiling = math.min(ceiling, hit.Position.Y - 1.5)
+		end
+	end
+	ceiling = math.max(ceiling, home.Y + 5)
+end
+
+-- A shot whose lens can change as it goes.
+local function setWheelShot(ease: number, get: () -> (CFrame, number))
+	local shot: RoomCamera.Shot
+	shot = {
+		get = function()
+			if not rig then
+				return workspace.CurrentCamera.CFrame
+			end
+			local at, fov = get()
+			shot.fov = fov
+			return at
+		end,
+		fov = FOV,
+		ease = ease,
+	}
+	RoomCamera.setShot(shot)
 end
 
 local function followWheel()
-	RoomCamera.setShot({
-		get = function()
-			local r = rig
-			if not r then
-				return workspace.CurrentCamera.CFrame
-			end
-			local focus = r.home.Position
-			if round and sweep > 0 then
-				local target = r:point(StopTheBall.targetAt(round.params, math.huge), W.lanes[1], 0.5)
-				focus = focus:Lerp(target, sweep)
-			end
-			return wheelView(focus, 1 - 0.42 * sweep)
-		end,
-		fov = FOV,
-		ease = 4.5,
-	})
+	setWheelShot(4.5, function()
+		local r = rig :: BallWheel.Rig
+		local focus = r.home.Position
+		if round and sweep > 0 then
+			local target = r:point(StopTheBall.targetAt(round.params, math.huge), W.lanes[1], 0.5)
+			focus = focus:Lerp(target, sweep)
+		end
+		return wheelView(focus, 1 - 0.42 * sweep)
+	end)
 end
 
 ---------------------------------------------------------------- the dealer's slam
@@ -120,6 +156,7 @@ local function makeRig(): BallWheel.Rig?
 	local r = BallWheel.new(folder, spot)
 	r:setLights(false, 0, 1)
 	rig = r
+	findCeiling(r)
 	return r
 end
 
@@ -131,7 +168,10 @@ local function impact(r: BallWheel.Rig)
 	ChipStacks.jolt()
 	TableFx.sound("collide.wav", 0.8, 0.55)
 	TableFx.sound("bass.wav", 0.5, 0.8)
-	TableFx.clatter(14, 0.9)
+	-- Every chip on the table jumps and rattles back down.
+	Sfx.play("chipClack", { at = r.home.Position })
+	Sfx.play("chipClatter", { at = r.home.Position })
+	task.delay(0.22, Sfx.play, "chipClatter", { at = r.home.Position, volume = 0.6, speed = 1.12 })
 	task.delay(0.55, ChipStacks.setAway, true) -- nothing may stand in front of the wheel
 	local at = r.home.Position
 	TableFx.shockwave(folder, at + Vector3.new(0, 0.05, 0), W.outer * r.scale * 4.2)
@@ -233,7 +273,7 @@ local function startSlam(at: number)
 		get = function()
 			local root = Dealer.root()
 			if not root then
-				return wheelView(r.home.Position, 1)
+				return (wheelView(r.home.Position, 1))
 			end
 			local look = root.CFrame.LookVector
 			return CFrame.lookAt(
@@ -331,7 +371,7 @@ local function roundFrame(r: BallWheel.Rig, current: StopTheBall.Round, dt: numb
 	r:setMine(myIndex())
 	-- The target goes dark in a Lights out round, until everyone has stopped.
 	local dark = params.twist == "dark" and t > StopTheBall.DARK_AFTER and not current.done
-	r:setTarget(if dark then nil else StopTheBall.targetAt(params, t), clock)
+	r:setTarget(if dark then nil else StopTheBall.targetAt(params, t))
 	-- Where to tap: all through the first round, and after that while the balls are thrown
 	-- in, so everyone sees how far a ball slides before each round.
 	local showLine = if params.number == 1 then t < StopTheBall.WINDOW else t < 0
@@ -424,13 +464,9 @@ local function celebrate(r: BallWheel.Rig)
 	if rig ~= r then
 		return
 	end
-	RoomCamera.setShot({
-		get = function()
-			return wheelView(r.home.Position:Lerp(area.Position, 0.55), 0.85)
-		end,
-		fov = FOV,
-		ease = 3,
-	})
+	setWheelShot(3, function()
+		return wheelView(r.home.Position:Lerp(area.Position, 0.55), 0.85)
+	end)
 	local top = area.Position + Vector3.new(0, area.Size.Y / 2, 0)
 	for i, chip in r:setPrize(PRIZE_CHIPS) do
 		task.delay(i * 0.11, function()

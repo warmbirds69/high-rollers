@@ -40,7 +40,7 @@ export type Rig = {
 	setTrail: (self: Rig, index: number, on: boolean) -> (),
 	dropBalls: (self: Rig) -> (),
 	setMine: (self: Rig, index: number?) -> (),
-	setTarget: (self: Rig, angle: number?, clock: number) -> (),
+	setTarget: (self: Rig, angle: number?) -> (),
 	setBrakeLine: (self: Rig, angle: number?) -> (),
 	setLights: (self: Rig, on: boolean, clock: number, speed: number) -> (),
 	setPrize: (self: Rig, count: number) -> { BasePart },
@@ -72,13 +72,6 @@ function BallWheel.new(parent: Instance, spot: TableSpot.Spot): Rig
 	target:ScaleTo(scale)
 	model.Parent = parent
 
-	-- Hovers over the target, so it can be found at a glance.
-	local gem = plain({
-		Name = "TargetGem",
-		Size = Vector3.one * 0.42 * scale,
-		Color = Theme.Color.GoldBright,
-		Material = Enum.Material.Neon,
-	})
 	local line = plain({
 		Name = "BrakeLine",
 		Size = Vector3.new((W.outer - 6.1) * scale, 0.05, 0.2 * scale),
@@ -87,51 +80,47 @@ function BallWheel.new(parent: Instance, spot: TableSpot.Spot): Rig
 	})
 	local balls: { [number]: Part } = {}
 	local prize: { BasePart } = {}
-	-- A column of light over the target, so it can be seen from any side of the table.
-	local beam = plain({
-		Name = "TargetBeam",
-		Size = Vector3.new(2, 1.7, 0.5) * scale,
-		Color = Theme.Color.GoldBright,
-		Material = Enum.Material.Neon,
-	})
-	-- A small pill that floats above a part.
-	local function sign(name: string, text: string, fill: Color3, ink: Color3, width: number): BillboardGui
-		return Create("BillboardGui", {
+	-- This player's own ball: a black and a white disc behind it, always facing the camera,
+	-- draw a thick outline round it, and a tag floats above it.
+	local function disc(name: string, size: number, color: Color3): Part
+		return plain({
 			Name = name,
-			AlwaysOnTop = true,
-			Size = UDim2.fromOffset(width + 8, 30),
-			StudsOffsetWorldSpace = Vector3.new(0, 0.95 * scale, 0),
-			Children = {
-				Create("TextLabel", {
-					BackgroundColor3 = fill,
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.fromScale(0.5, 0.5),
-					Size = UDim2.fromOffset(width, 22),
-					Text = text,
-					TextSize = 13,
-					FontFace = Theme.Font.Button,
-					TextColor3 = ink,
-					Children = {
-						Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
-						Create("UIStroke", {
-							Color = Theme.Color.Outline,
-							Thickness = 2,
-							ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-						}),
-					},
-				}),
-			},
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.02, size, size),
+			Color = color,
+			Material = Enum.Material.Neon,
 		})
 	end
-	local black = Color3.new(0, 0, 0)
-	sign("StopHere", "STOP HERE", Theme.Color.Gold, Theme.Color.TextOnGold, 92).Parent = gem
-	sign("TapHere", "TAP HERE", Color3.new(1, 1, 1), black, 84).Parent = line
-	local tag = sign("You", "YOU", Theme.Color.PurpleBright, Color3.new(1, 1, 1), 46)
-	local halo: Highlight = Create("Highlight", {
-		Name = "MyBall",
-		FillTransparency = 1,
-		OutlineColor = Color3.new(1, 1, 1),
-		DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
+	local size = W.ball * 2 * scale
+	local outline = {
+		disc("MineBlack", size * 1.22, Color3.new(0, 0, 0)),
+		disc("MineWhite", size * 1.62, Color3.new(1, 1, 1)),
+	}
+	local tag: BillboardGui = Create("BillboardGui", {
+		Name = "You",
+		AlwaysOnTop = true,
+		Size = UDim2.fromOffset(64, 34),
+		StudsOffsetWorldSpace = Vector3.new(0, 0.95 * scale, 0),
+		Children = {
+			Create("TextLabel", {
+				BackgroundColor3 = Theme.Color.PurpleBright,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(54, 26),
+				Text = "YOU",
+				TextSize = 16,
+				FontFace = Theme.Font.Button,
+				TextColor3 = Color3.new(1, 1, 1),
+				Children = {
+					Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+					Create("UIStroke", {
+						Color = Color3.new(1, 1, 1),
+						Thickness = 2.5,
+						ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+					}),
+				},
+			}),
+		},
 	})
 
 	local self = { Model = model, scale = scale, home = spot.centre } :: Rig
@@ -206,28 +195,29 @@ function BallWheel.new(parent: Instance, spot: TableSpot.Spot): Rig
 		local ball = if index then balls[index] else nil
 		tag.Adornee = ball :: any
 		tag.Parent = (if ball then model else nil) :: any
-		halo.Adornee = ball :: any
-		halo.Parent = (if ball then model else nil) :: any
+		if ball then
+			local eye = workspace.CurrentCamera.CFrame.Position
+			for i, part in outline do
+				-- A cylinder's flat side points along X.
+				part.CFrame = CFrame.lookAt(ball.Position, eye)
+					* CFrame.new(0, 0, 0.03 * i)
+					* CFrame.Angles(0, math.rad(90), 0)
+				part.Parent = model
+			end
+		else
+			for _, part in outline do
+				part.Parent = nil
+			end
+		end
 	end
 
-	function self:setTarget(angle: number?, clock: number)
+	function self:setTarget(angle: number?)
 		if not angle then
 			target.Parent = nil
-			gem.Parent = nil
-			beam.Parent = nil
 			return
 		end
 		target:PivotTo(self.home * CFrame.Angles(0, -angle, 0))
 		target.Parent = model
-		gem.CFrame = CFrame.new(self:point(angle, W.lanes[1], 1.5 + math.sin(clock * 3) * 0.12))
-			* CFrame.Angles(0, clock * 2, 0)
-			* CFrame.Angles(math.rad(45), 0, math.rad(35.3))
-		gem.Parent = model
-		beam.CFrame = CFrame.new(self:point(angle, 4.94, 1.15))
-			* self.home.Rotation
-			* CFrame.Angles(0, -angle, 0)
-		beam.Transparency = 0.74 + math.sin(clock * 4) * 0.06
-		beam.Parent = model
 	end
 
 	function self:setBrakeLine(angle: number?)
@@ -277,9 +267,9 @@ function BallWheel.new(parent: Instance, spot: TableSpot.Spot): Rig
 	function self:destroy()
 		self:dropBalls()
 		target:Destroy()
-		gem:Destroy()
-		beam:Destroy()
-		halo:Destroy()
+		for _, part in outline do
+			part:Destroy()
+		end
 		line:Destroy()
 		tag:Destroy()
 		model:Destroy()

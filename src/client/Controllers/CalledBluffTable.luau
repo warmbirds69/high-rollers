@@ -28,6 +28,7 @@ local RoomCamera = require(script.Parent.RoomCamera)
 local Dealer = require(script.Parent.DealerController)
 local TableFx = require(script.Parent.TableFx)
 local TableSpot = require(script.Parent.TableSpot)
+local Sfx = require(script.Parent.Sfx)
 local RunService = game:GetService("RunService")
 
 local CalledBluffTable = {}
@@ -375,6 +376,8 @@ local function moveChip(fromSeat: number, toSeat: number)
 	)
 	slam:Play()
 	slam.Completed:Wait()
+	Sfx.play("chipClack", { at = landing.Position, volume = 1.3 })
+	Sfx.play("chipClatter", { at = landing.Position })
 	RoomCamera.kick(0.35, 0.45)
 	sparkle(chip, 30, Theme.Color.GoldSoft)
 	TableFx.shockwave(folder, landing.Position - Vector3.new(0, 0.06, 0), 5)
@@ -476,6 +479,7 @@ end
 
 -- A card flies from the dealer's hand to its place: spinning, then a little slide.
 local function flyCard(from: Vector3, goal: CFrame, onLand: () -> ())
+	Sfx.play("cardDeal", { at = from })
 	local card = newCard(CFrame.new(from), nil, folder)
 	card.Name = "Flying"
 	local spin = math.random(1, 2) == 1
@@ -618,6 +622,7 @@ local function runDeal(state)
 			for r, at in keys.riffles do
 				if t >= at + 0.2 and not sprays[r] then
 					sprays[r] = true
+					Sfx.play("cardShuffle", { at = (left.Position + right.Position) / 2 })
 					local mid = (left.Position + right.Position) / 2
 					for j = 1, 6 do
 						local fromHand = if j % 2 == 0 then left else right
@@ -918,6 +923,8 @@ function pushPile(at: number, centre: CFrame, amount: number, lucky: boolean)
 					TweenInfo.new(0.35, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out),
 					{ CFrame = centre }
 				):Play()
+				Sfx.play("chipClack", { at = pileRoot.Position })
+				Sfx.play("chipClatter", { at = pileRoot.Position, volume = 1.2 })
 				RoomCamera.kick(0.3, 0.3)
 				sparkle(pileRoot, 24, Theme.Color.GoldSoft)
 			end
@@ -998,6 +1005,8 @@ function slidePrize(_data, area: BasePart, centre: CFrame)
 		local root = model.PrimaryPart
 		if root then
 			sparkle(root, 40, Theme.Color.GoldSoft)
+			Sfx.play("chipClack", { at = root.Position })
+			Sfx.play("chipClatter", { at = root.Position, volume = 1.2 })
 		end
 		RoomCamera.kick(0.25, 0.3)
 		task.wait(2.2)

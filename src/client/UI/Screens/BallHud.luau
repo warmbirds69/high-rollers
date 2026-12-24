@@ -301,14 +301,16 @@ local function row(i: number)
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Children = { Chunky.ink(nil) },
 	})
+	-- Only on this player's own row.
+	local edge = Create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2.5, Enabled = false })
 	local frame = Create("Frame", {
 		Size = UDim2.new(1, 0, 0, ROW_H),
 		BackgroundColor3 = Theme.Color.Panel,
 		BackgroundTransparency = 0.25,
-		Children = { Style.corner(8), dot, who, far },
+		Children = { Style.corner(8), dot, who, far, edge },
 		Parent = ui.board,
 	})
-	rows[i] = { frame = frame, dot = dot, who = who, far = far }
+	rows[i] = { frame = frame, dot = dot, who = who, far = far, edge = edge }
 	return rows[i]
 end
 
@@ -321,10 +323,12 @@ local function paint(i: number, order: number, who: string, far: string, faded: 
 	end
 	r.key = key
 	r.frame.LayoutOrder = order
-	r.frame.BackgroundTransparency = if faded then 0.65 else 0.25
+	r.frame.BackgroundColor3 = if mine then Theme.Color.PurpleBright else Theme.Color.Panel
+	r.frame.BackgroundTransparency = if mine then (if faded then 0.4 else 0) elseif faded then 0.65 else 0.25
+	r.edge.Enabled = mine
+	r.edge.Transparency = if faded then 0.4 else 0
 	r.who.Text = who
 	r.who.TextTransparency = if faded then 0.45 else 0
-	r.who.TextColor3 = if mine then Theme.Color.GoldSoft else Theme.Color.Text
 	r.far.Text = far
 	r.far.TextColor3 = if far == "Out" then Theme.Color.DangerSoft else Theme.Color.Text
 	r.far.TextTransparency = if faded then 0.3 else 0
@@ -365,9 +369,9 @@ function BallHud.render(state, round, me: number?)
 		build()
 	end
 	local scale = Layers.Scale:get()
-	-- Playing: more room for the wheel. Knocked out or watching: the header (with Leave).
+	-- In the game: no room header, so there is more room for the wheel. Watching: it stays.
 	local header = ui.main:FindFirstChild("RoomHeader")
-	local playing = me ~= nil and not state.players[me].out
+	local playing = me ~= nil
 	if header then
 		header.Visible = not playing
 	end

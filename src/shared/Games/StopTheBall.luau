@@ -53,7 +53,7 @@ StopTheBall.TWISTS = table.freeze({
 	fast = table.freeze({ name = "Full speed", tip = "Everything is quicker" }),
 	back = table.freeze({ name = "Reverse", tip = "The balls go the other way" }),
 	dark = table.freeze({ name = "Lights out", tip = "The target goes dark. Remember where it was" }),
-	move = table.freeze({ name = "Moving target", tip = "It keeps moving until the clock runs out" }),
+	move = table.freeze({ name = "Moving target", tip = "It moves until time runs out" }),
 })
 StopTheBall.LATER_TWISTS = table.freeze({ "fast", "back", "dark", "move" } :: { Twist })
 StopTheBall.DARK_AFTER = 1.6 -- seconds into a Lights out round
