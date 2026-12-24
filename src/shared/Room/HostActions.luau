@@ -1,5 +1,6 @@
 --!strict
--- Host moderation actions in a room, and who may use them. Pure, unit-tested.
+-- Host actions in a room, and who may use them. Pure, unit-tested.
+-- Mods are people the host picked for this visit; all they can do is pick the table's game.
 -- The server checks every request with HostActions.check before doing anything.
 
 local HostActions = {}
@@ -11,6 +12,8 @@ export type Action =
 	| "voiceUnmute"
 	| "moveSeat"
 	| "toAudience"
+	| "modAdd"
+	| "modRemove"
 	| "remove"
 
 HostActions.ALL = table.freeze({
@@ -20,6 +23,8 @@ HostActions.ALL = table.freeze({
 	"voiceUnmute",
 	"moveSeat", -- needs a table seat number
 	"toAudience",
+	"modAdd",
+	"modRemove",
 	"remove",
 } :: { Action })
 
@@ -31,6 +36,8 @@ HostActions.NOTICE = table.freeze({
 	voiceUnmute = "The host unmuted your voice.",
 	moveSeat = "The host moved you to another seat.",
 	toAudience = "The host moved you to the audience.",
+	modAdd = "The host made you a mod: you can pick the table's game.",
+	modRemove = "You're no longer a mod in this room.",
 	remove = "The host removed you from the room.",
 } :: { [Action]: string })
 
@@ -56,6 +63,12 @@ function HostActions.check(
 		return false, "NotHere"
 	end
 	return true, nil
+end
+
+-- Who may pick the table's game: the host and the mods. With neither in the room anyone
+-- can, so the table never gets stuck.
+function HostActions.canPickGame(isHost: boolean, isMod: boolean, someoneInCharge: boolean): boolean
+	return isHost or isMod or not someoneInCharge
 end
 
 HostActions.REASON_TEXT = table.freeze({

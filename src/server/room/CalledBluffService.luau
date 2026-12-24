@@ -2,7 +2,7 @@
 -- Called Bluff at the room's table (Shared/Games/CalledBluff). Server-authoritative:
 -- the server deals, keeps every hand secret, runs the AI players and checks every move.
 --
--- Anyone seated at the table can start a match when none is running. Everyone at the
+-- The game picker starts it (GameService: host and mods). Everyone at the
 -- table plays; empty table seats are filled with AI players (robot badge over the
 -- seat, no avatar) up to at least MIN_PLAYERS. A human's turn lasts TURN_SECONDS; when
 -- it runs out (or they leave) a careful AI move is made for them.
@@ -13,9 +13,9 @@
 -- Everyone plays with START_CHIPS red match chips that only exist in the match (never
 -- their own Table Chips). The House Prize is put up by the house (nobody pays in): it
 -- grows every round and the last player standing gets it as Table Chips. Solo matches
--- pay it at most SOLO_PRIZES_PER_HOUR times an hour.
+-- pay it a few times an hour (TableGame.takeSoloPrize).
 --
--- Remotes: Bluff_Start / Bluff_Act (Functions), Bluff_State (each client's view:
+-- Remotes: Bluff_Act (Function), Bluff_State (each client's view:
 -- public table + only their own hand), Bluff_Reveal (everyone, when a claim is called),
 -- Bluff_Prize (everyone, when the prize goes to the winner).
 
@@ -30,6 +30,7 @@ local EconomyService = require(script.Parent.Parent.Common.EconomyService)
 local SeatService = require(script.Parent.SeatService)
 local ChipService = require(script.Parent.ChipService)
 local TableBots = require(script.Parent.TableBots)
+local TableGame = require(script.Parent.TableGame)
 
 local CalledBluffService = {}
 
@@ -39,9 +40,7 @@ local REVEAL_PAUSE = 5
 local MIN_PLAYERS = CalledBluff.MIN_PLAYERS
 local MIN_MOVES_FOR_REWARD = 2
 local BOT_NAMES = { "Ace", "Vega", "Nova", "Rex", "Lux", "Juno", "Orion" }
-local SOLO_PRIZES_PER_HOUR = 3
 local matchesWon = 0 -- whole matches won at this table (the House Prize grows with it)
-local soloPrizes: { [number]: { number } } = {} -- UserId -> os.time() of solo prizes paid
 
 type Match = {
 	state: CalledBluff.State,
@@ -167,23 +166,6 @@ local function deal(m: Match, shuffle: boolean)
 	end)
 end
 
--- True if a solo player can still be paid a prize this hour (and counts it).
-local function takeSoloPrize(player: Player): boolean
-	local now = os.time()
-	local list = soloPrizes[player.UserId] or {}
-	for i = #list, 1, -1 do
-		if now - list[i] >= 3600 then
-			table.remove(list, i)
-		end
-	end
-	soloPrizes[player.UserId] = list
-	if #list >= SOLO_PRIZES_PER_HOUR then
-		return false
-	end
-	table.insert(list, now)
-	return true
-end
-
 -- The last player standing gets the House Prize (Table Chips, from the house) and
 -- keeps the match chips they won, added to their own chips. The prize grows for the
 -- next match.
@@ -196,7 +178,7 @@ local function payPrize(m: Match, index: number, share: number)
 	local amount = math.floor(m.prize / share / CalledBluff.CHIP_VALUE) * CalledBluff.CHIP_VALUE
 	local paid = false
 	if player and player.Parent and (m.moves[index] or 0) >= MIN_MOVES_FOR_REWARD then
-		if not m.solo or takeSoloPrize(player) then
+		if not m.solo or TableGame.takeSoloPrize(player) then
 			ChipService.give(player, amount + kept, "house prize + match chips")
 			paid = true
 		end
@@ -253,6 +235,7 @@ local function finish(m: Match)
 		if match == m then
 			match = nil
 			broadcast()
+			TableGame.release("CalledBluff")
 		end
 	end)
 end
@@ -368,13 +351,11 @@ end
 
 type Result = { ok: boolean, message: string? }
 
-local function start(player: Player): Result
+-- Starts a match with everyone at the table. Whoever picked the game goes first if they
+-- are playing.
+function CalledBluffService.begin(player: Player): Result
 	if match then
 		return { ok = false, message = "A match is already running at the table." }
-	end
-	local mySeat = tableIndexOf(player)
-	if not mySeat then
-		return { ok = false, message = "Join the table to start a match." }
 	end
 	local list: { CalledBluff.Player } = {}
 	local humans: { Player } = {}
@@ -393,6 +374,9 @@ local function start(player: Player): Result
 			})
 			table.insert(humans, other)
 		end
+	end
+	if #humans == 0 then
+		return { ok = false, message = "Someone needs to sit at the table first." }
 	end
 	-- Fill empty table seats with AI players, spread around the table.
 	local free = {}
@@ -426,6 +410,9 @@ local function start(player: Player): Result
 	end
 	if #list < MIN_PLAYERS then
 		return { ok = false, message = "Not enough free seats for the AI players." }
+	end
+	if not TableGame.claim("CalledBluff") then
+		return { ok = false, message = "A game is already running at the table." }
 	end
 	-- Play goes round the table in seat order.
 	table.sort(list, function(a, b)
@@ -605,7 +592,6 @@ local function onTagIn(player: Player): Result
 end
 
 function CalledBluffService.init()
-	NetServer.handle("Bluff_Start", start)
 	NetServer.handle("Bluff_Act", onAct)
 	NetServer.handle("Bluff_TagOut", onTagOut)
 	NetServer.handle("Bluff_TagIn", onTagIn)

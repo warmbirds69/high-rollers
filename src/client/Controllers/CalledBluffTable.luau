@@ -2,8 +2,7 @@
 -- Called Bluff in the 3D room: for every player in the match, face-down cards and a
 -- stack of life chips at their seat's card area, a robot badge floating over the
 -- seats played by AI (no avatar, ayds), a gold claim bubble over whoever made the
--- last claim, and a cards-up reveal after a call. Also the left-rail button that
--- starts a match. Draws only what the server sends (Bluff_State / Bluff_Reveal /
+-- last claim, and a cards-up reveal after a call. Draws only what the server sends (Bluff_State / Bluff_Reveal /
 -- Bluff_Prize).
 --
 -- Match chips are black and gold and sit beside the card area; your own Table Chips
@@ -27,10 +26,13 @@ local CalledBluff = require(ReplicatedStorage.Shared.Games.CalledBluff)
 local ChipStacks = require(script.Parent.ChipStacks)
 local RoomCamera = require(script.Parent.RoomCamera)
 local Dealer = require(script.Parent.DealerController)
+local TableFx = require(script.Parent.TableFx)
+local TableSpot = require(script.Parent.TableSpot)
 local Sfx = require(script.Parent.Sfx)
 local RunService = game:GetService("RunService")
 
 local CalledBluffTable = {}
+local sparkle = TableFx.sparkle
 
 local CARD = Vector3.new(0.5, 0.02, 0.7) -- a real card's 5:7
 local CARD_PX = 200 -- SurfaceGui pixels per stud for the card art
@@ -226,23 +228,6 @@ end
 -- rips up and flies to the taker's stack (camera chasing it), SLAMS down with a big
 -- shake, everything on the table jumps, and the taker's chips float back up into their
 -- stack one by one, glowing.
-local function sparkle(at: BasePart, count: number, color: Color3)
-	local burst = Instance.new("ParticleEmitter")
-	burst.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	burst.Rate = 0
-	burst.Lifetime = NumberRange.new(0.4, 0.8)
-	burst.Speed = NumberRange.new(4, 9)
-	burst.SpreadAngle = Vector2.new(180, 180)
-	burst.Size = NumberSequence.new(0.4, 0)
-	burst.Color = ColorSequence.new(color)
-	burst.LightEmission = 1
-	burst.Parent = at
-	burst:Emit(count)
-	task.delay(1.2, function()
-		burst:Destroy()
-	end)
-end
-
 local function shot(focus: () -> Vector3, distance: number, height: number, fov: number, ease: number)
 	RoomCamera.setShot({
 		get = function()
@@ -277,24 +262,7 @@ local function tableJolt(except: Instance?)
 	for _, model in seats do
 		for _, piece in pieces(model) do
 			if piece:IsA("BasePart") and piece ~= except then
-				local home = piece.CFrame
-				local hop = home
-					* CFrame.new(
-						(math.random() - 0.5) * 0.08,
-						0.12 + math.random() * 0.15,
-						(math.random() - 0.5) * 0.08
-					)
-					* CFrame.Angles((math.random() - 0.5) * 0.25, 0, (math.random() - 0.5) * 0.25)
-				local up =
-					TweenService:Create(piece, TweenInfo.new(0.08, Enum.EasingStyle.Quad), { CFrame = hop })
-				up:Play()
-				up.Completed:Once(function()
-					TweenService:Create(
-						piece,
-						TweenInfo.new(0.35, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out),
-						{ CFrame = home }
-					):Play()
-				end)
+				TableFx.hop(piece, 1)
 			end
 		end
 	end
@@ -412,23 +380,7 @@ local function moveChip(fromSeat: number, toSeat: number)
 	Sfx.play("chipClatter", { at = landing.Position })
 	RoomCamera.kick(0.35, 0.45)
 	sparkle(chip, 30, Theme.Color.GoldSoft)
-	local ring = part({
-		Name = "Shockwave",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.02, 0.6, 0.6),
-		CFrame = CFrame.new(landing.Position - Vector3.new(0, 0.06, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Theme.Color.GoldSoft,
-		Material = Enum.Material.Neon,
-		Transparency = 0.2,
-		Parent = folder,
-	})
-	TweenService:Create(ring, TweenInfo.new(0.45, Enum.EasingStyle.Quad), {
-		Size = Vector3.new(0.02, 5, 5),
-		Transparency = 1,
-	}):Play()
-	task.delay(0.5, function()
-		ring:Destroy()
-	end)
+	TableFx.shockwave(folder, landing.Position - Vector3.new(0, 0.06, 0), 5)
 	if target and target.Parent then
 		chip.Name = `Life{count + 1}`
 		chip.Parent = chipsOf(target)
@@ -793,20 +745,8 @@ local pileLucky = false
 local shownRound = 0
 
 local function tableCentre(): CFrame?
-	local sum, n, y = Vector3.zero, 0, 0
-	for i = 1, 9 do
-		local area = marker(`CardArea_{i}`)
-		if area then
-			sum += area.Position
-			y = area.Position.Y + area.Size.Y / 2
-			n += 1
-		end
-	end
-	if n == 0 then
-		return nil
-	end
-	local c = sum / n
-	return CFrame.new(c.X, y, c.Z)
+	local spot = TableSpot.find(map)
+	return spot and spot.centre
 end
 
 local function clearPile()
@@ -1204,7 +1144,7 @@ local function onReveal(data)
 	end)
 end
 
-function CalledBluffTable.start(roomMap: Model, context, rail)
+function CalledBluffTable.start(roomMap: Model, context)
 	map = roomMap
 	tableSeats = context.tableSeats
 	folder = Instance.new("Folder")
@@ -1276,30 +1216,6 @@ function CalledBluffTable.start(roomMap: Model, context, rail)
 		end
 		return nil
 	end)
-
-	if rail then
-		local button = rail:add("CalledBluff", "cards", "Play", "Play Called Bluff (or tag in)", 4)
-		button.Activated:Connect(function()
-			local running = lastState and lastState.active
-			if running and lastState.you ~= nil then
-				Toast.show("You're already in this match.", "info", 3)
-				return
-			end
-			-- A match is on: tag in for an AI player. Otherwise start one.
-			local ok, result = pcall(NetClient.invoke, if running then "Bluff_TagIn" else "Bluff_Start")
-			if not (ok and type(result) == "table" and result.ok) then
-				Toast.show(
-					if ok
-							and type(result) == "table"
-							and result.message
-						then result.message
-						else "Couldn't start a match.",
-					"error",
-					4
-				)
-			end
-		end)
-	end
 end
 
 return CalledBluffTable

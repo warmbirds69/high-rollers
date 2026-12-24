@@ -1,0 +1,15 @@
+-- Mesh ids of assets/models/ball-wheel.glb, as uploaded to Roblox (Model 123026183335229).
+return {
+	BulbsA = 131047249116675,
+	BulbsB = 128153831072696,
+	Dish = 120050591965578,
+	Gold = 94181208840018,
+	LaneIn = 113068536752436,
+	LaneMid = 105239646201439,
+	LaneOut = 128791761243894,
+	Shell = 106322141951231,
+	Stand = 83434147383443,
+	TargetGlow = 85273358822550,
+	TargetLine = 113161413577051,
+	Track = 138541619302473,
+}
