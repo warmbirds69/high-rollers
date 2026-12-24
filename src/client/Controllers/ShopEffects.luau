@@ -30,8 +30,15 @@ end
 local shimmering: { [UIGradient]: boolean } = {}
 local pulsing: { [TextLabel]: boolean } = {}
 
--- VIP: a gold VIP badge with a slow shine, in front of the name.
-local function vipBadge(item): Frame
+-- VIP: a gold badge with a slow shine, in front of the name on every nameplate a VIP wears.
+local VIP_PLATE = "nameplate_vip"
+
+local function showsBadge(player: Player, item): boolean
+	return item.id == VIP_PLATE or player:GetAttribute("HR_VIP") == true
+end
+
+local function vipBadge(): Frame
+	local gold = hex(SessionShop.get(VIP_PLATE))
 	local badge = Instance.new("Frame")
 	badge.Name = "Badge"
 	badge.Size = UDim2.fromOffset(46, 24)
@@ -46,11 +53,11 @@ local function vipBadge(item): Frame
 	edge.Parent = badge
 	local shine = Instance.new("UIGradient")
 	shine.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, hex(item)),
-		ColorSequenceKeypoint.new(0.42, hex(item)),
+		ColorSequenceKeypoint.new(0, gold),
+		ColorSequenceKeypoint.new(0.42, gold),
 		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 248, 220)),
-		ColorSequenceKeypoint.new(0.58, hex(item)),
-		ColorSequenceKeypoint.new(1, hex(item)),
+		ColorSequenceKeypoint.new(0.58, gold),
+		ColorSequenceKeypoint.new(1, gold),
 	})
 	shine.Rotation = 20
 	shine.Parent = badge
@@ -96,7 +103,7 @@ local function buildNameplate(player: Player, item): BillboardGui
 	glow.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 	glow.Parent = label
 
-	if #item.colors >= 2 and item.id ~= "nameplate_vip" then -- the VIP name stays plain gold
+	if #item.colors >= 2 and item.id ~= VIP_PLATE then -- the VIP name stays plain gold
 		label.TextColor3 = Color3.new(1, 1, 1)
 		local gradient = Instance.new("UIGradient")
 		gradient.Color = ColorSequence.new({
@@ -116,12 +123,12 @@ local function buildNameplate(player: Player, item): BillboardGui
 			pulsing[label] = nil
 		end)
 	end
-	if item.id == "nameplate_vip" then
+	if showsBadge(player, item) then
 		gui.Size = UDim2.fromOffset(300, 34)
 		label.Size = UDim2.fromScale(0, 1)
 		label.AutomaticSize = Enum.AutomaticSize.X
 		label.LayoutOrder = 2
-		vipBadge(item).Parent = gui
+		vipBadge().Parent = gui
 		local row = Instance.new("UIListLayout")
 		row.FillDirection = Enum.FillDirection.Horizontal
 		row.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -158,22 +165,33 @@ local function apply(player: Player)
 
 	local plate = SessionShop.get(player:GetAttribute("HR_Nameplate"))
 	local oldPlate = head and head:FindFirstChild("HR_Nameplate")
-	if oldPlate and (not plate or oldPlate:GetAttribute("ItemId") ~= plate.id) then
+	local badge = plate ~= nil and showsBadge(player, plate)
+	if
+		oldPlate
+		and (
+			not plate
+			or oldPlate:GetAttribute("ItemId") ~= plate.id
+			or oldPlate:GetAttribute("Badge") ~= badge
+		)
+	then
 		oldPlate:Destroy()
 		oldPlate = nil
 	end
 	if plate and head and not oldPlate then
 		local gui = buildNameplate(player, plate)
 		gui:SetAttribute("ItemId", plate.id)
+		gui:SetAttribute("Badge", badge)
 		gui.Adornee = head
 		gui.Parent = head
 	end
 end
 
 local function track(player: Player)
-	player:GetAttributeChangedSignal("HR_Nameplate"):Connect(function()
-		apply(player)
-	end)
+	for _, name in { "HR_Nameplate", "HR_VIP" } do
+		player:GetAttributeChangedSignal(name):Connect(function()
+			apply(player)
+		end)
+	end
 	player.CharacterAdded:Connect(function(character)
 		character:WaitForChild("Head", 10)
 		apply(player)
