@@ -1,6 +1,6 @@
 --!nonstrict
 -- UI Gallery: every component in every state, plus live checks for scaling and remote safety.
--- Studio only (opened with F8 or the rail button). Used for the Milestone 1 test pass.
+-- Studio only (opened with F8). Used for the Milestone 1 test pass.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
