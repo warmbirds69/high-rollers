@@ -11,9 +11,9 @@
 --     Markers/CardArea_1..9     card area in front of each table seat
 --     Markers/ChipTray          the dealer's chip tray
 --     Spawn                     hidden spawn; players are seated straight away
--- Look: a clean room with chunky voxel pieces (wall bricks, stepped rings, table rail, tufted
--- chairs, lanterns, chandelier, crown). Flat areas that would only add parts stay as plain slabs:
--- voxel shapes are merged into rows (voxelDisc), so the whole room stays around 2,000 parts.
+-- Look: a modern luxury lounge in a stylized low-poly style: few, large, faceted pieces with
+-- stepped edges, one shadow-casting light, and no pieces that cross each other. Round shapes are
+-- cylinders or ring sectors (box + two wedges) that meet exactly at their edges.
 -- Positions: the table is centred at the origin, floor top at y = 0.2. The dealer side is -Z.
 
 local fs = require("@lune/fs")
@@ -36,21 +36,24 @@ local function lookAt(pos, target)
 end
 
 local C = {
-	Floor = Color3.fromRGB(38, 34, 44),
-	FloorAlt = Color3.fromRGB(46, 41, 53),
-	Wall = Color3.fromRGB(46, 39, 54),
-	WallDark = Color3.fromRGB(26, 22, 32),
+	Floor = Color3.fromRGB(30, 27, 35),
+	Wall = Color3.fromRGB(30, 26, 37),
+	Panel = Color3.fromRGB(44, 36, 56),
+	PanelFace = Color3.fromRGB(52, 42, 67),
 	Ceiling = Color3.fromRGB(20, 18, 24),
 	Gold = Color3.fromRGB(206, 152, 74),
 	GoldDark = Color3.fromRGB(120, 84, 44),
+	GoldTable = Color3.fromRGB(150, 106, 54), -- trim right under the table light
+	GoldFoot = Color3.fromRGB(140, 100, 52), -- chair posts, so 25 of them stay quiet
 	Glow = Color3.fromRGB(255, 176, 120),
 	Felt = Color3.fromRGB(54, 34, 104),
 	FeltLine = Color3.fromRGB(116, 84, 190), -- Purple, lifted for the lit felt
 	Leather = Color3.fromRGB(44, 37, 50),
 	LeatherRaised = Color3.fromRGB(56, 47, 64),
-	Carpet = Color3.fromRGB(60, 38, 84),
-	Velvet = Color3.fromRGB(70, 42, 92),
-	VelvetRaised = Color3.fromRGB(88, 56, 112),
+	Carpet = Color3.fromRGB(52, 34, 78),
+	Rug = Color3.fromRGB(36, 31, 43),
+	Velvet = Color3.fromRGB(78, 46, 108),
+	VelvetRaised = Color3.fromRGB(92, 56, 124),
 	HostLeather = Color3.fromRGB(104, 74, 36),
 	HostRaised = Color3.fromRGB(134, 98, 50),
 	Warm = Color3.fromRGB(255, 222, 184),
@@ -61,19 +64,6 @@ local PLASTIC = Enum.Material.SmoothPlastic
 -- Gold is plain plastic on purpose: Metal has nothing to reflect in a closed room and turns black.
 local GILT = Enum.Material.SmoothPlastic
 local NEON = Enum.Material.Neon
-
--- Same map every time it is generated.
-local seed = 7
-local function random(): number
-	seed = (seed * 16807) % 2147483647
-	return seed / 2147483647
-end
-
--- The colour a little lighter or darker, so neighbouring blocks read as separate blocks.
-local function shade(color, amount: number)
-	local k = 1 + (random() * 2 - 1) * amount
-	return Color3.new(math.min(color.R * k, 1), math.min(color.G * k, 1), math.min(color.B * k, 1))
-end
 
 local root = Instance.new("Model")
 root.Name = "GoldRoom"
@@ -139,43 +129,18 @@ local function block(name: string, size, cframe, color, material, parent, shadow
 	})
 end
 
--- A round shape made of square cells around the table, top at `topY`. colorAt(x, z, distance,
--- isEdge) returns a colour and a material, or nil for no cell. Neighbouring cells of one colour in
--- a row become a single part.
-local function voxelDisc(name: string, cell: number, radius: number, topY: number, h: number, parent, colorAt)
-	local n = math.ceil(radius / cell)
-	local function inside(i: number, j: number): boolean
-		return math.sqrt(i * i + j * j) * cell < radius
-	end
-	for j = -n, n do
-		local startI, runColor, runMaterial = nil, nil, nil
-		for i = -n, n + 1 do
-			local color, material = nil, nil
-			if inside(i, j) then
-				local edge = not (
-					inside(i - 1, j)
-					and inside(i + 1, j)
-					and inside(i, j - 1)
-					and inside(i, j + 1)
-				)
-				color, material = colorAt(i * cell, j * cell, math.sqrt(i * i + j * j) * cell, edge)
-			end
-			if color ~= runColor or material ~= runMaterial then
-				if runColor then
-					local count = i - startI
-					part({
-						name = name,
-						size = Vector3.new(count * cell, h, cell),
-						cframe = CFrame.new((startI + (count - 1) / 2) * cell, topY - h / 2, j * cell),
-						color = runColor,
-						material = runMaterial,
-						parent = parent,
-					})
-				end
-				startI, runColor, runMaterial = i, color, material
-			end
-		end
-	end
+-- A flat disc (cylinder lying on its side) of radius r, thickness h, top at y.
+local function disc(name, r, h, topY, color, material, parent, shadow: boolean?)
+	return part({
+		name = name,
+		shape = Enum.PartType.Cylinder,
+		size = Vector3.new(h, r * 2, r * 2),
+		cframe = CFrame.new(0, topY - h / 2, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		color = color,
+		material = material,
+		castShadow = shadow == true,
+		parent = parent,
+	})
 end
 
 local function marker(name, cframe, size)
@@ -206,6 +171,45 @@ local function around(angleDeg: number, radius: number, y: number)
 	return Vector3.new(math.sin(a) * radius, y, math.cos(a) * radius)
 end
 
+-- One straight facet of a ring around the table, from angle a0 to a1 (degrees) and radius r0 to
+-- r1: a box plus a wedge on each side, so neighbouring facets meet without crossing.
+local function sector(name, a0, a1, r0, r1, topY, h, color, material, parent, shadow: boolean?)
+	local half = math.rad((a1 - a0) / 2)
+	local inner, outer = r0 * math.cos(half), r1 * math.cos(half)
+	local depth = outer - inner
+	local width = 2 * r0 * math.sin(half)
+	local side = (2 * r1 * math.sin(half) - width) / 2
+	-- Frame: +Z points away from the table.
+	local frame = CFrame.Angles(0, math.rad((a0 + a1) / 2), 0)
+		* CFrame.new(0, topY - h / 2, (inner + outer) / 2)
+	part({
+		name = name,
+		size = Vector3.new(width, h, depth),
+		cframe = frame,
+		color = color,
+		material = material,
+		castShadow = shadow == true,
+		parent = parent,
+	})
+	for _, s in { -1, 1 } do
+		part({
+			class = "WedgePart",
+			name = name,
+			size = Vector3.new(h, side, depth),
+			cframe = frame * CFrame.fromMatrix(
+				Vector3.new(s * (width + side) / 2, 0, 0),
+				Vector3.new(0, -s, 0),
+				Vector3.new(s, 0, 0),
+				Vector3.new(0, 0, 1)
+			),
+			color = color,
+			material = material,
+			castShadow = shadow == true,
+			parent = parent,
+		})
+	end
+end
+
 ---------------------------------------------------------------- room shell
 local HALF_X, Z_MIN, Z_MAX, HEIGHT = 34, -30, 32, 26
 local MID_Z = (Z_MIN + Z_MAX) / 2
@@ -213,224 +217,199 @@ local MID_Z = (Z_MIN + Z_MAX) / 2
 part({
 	name = "Floor",
 	size = Vector3.new(HALF_X * 2, 1, Z_MAX - Z_MIN),
-	cframe = CFrame.new(0, FLOOR_Y - 0.56, MID_Z),
-	color = C.WallDark,
+	cframe = CFrame.new(0, FLOOR_Y - 0.5, MID_Z),
+	color = C.Floor,
+	castShadow = false,
 	parent = Structure,
-})
+}).Reflectance =
+	0.06
 part({
 	name = "Ceiling",
 	size = Vector3.new(HALF_X * 2, 1, Z_MAX - Z_MIN),
 	cframe = CFrame.new(0, FLOOR_Y + HEIGHT + 0.5, MID_Z),
 	color = C.Ceiling,
+	castShadow = false,
 	parent = Structure,
 })
--- Large polished tiles with a thin dark joint. Tiles fully under the carpet are left out.
-local TILE = 4
-for x = -HALF_X + TILE / 2, HALF_X - TILE / 2, TILE do
-	for z = Z_MIN + 1, Z_MAX - 1, TILE do
-		local depth = math.min(TILE, Z_MAX - z + TILE / 2)
-		if math.sqrt(x * x + z * z) > 23 then
-			local even = (math.floor(x / TILE) + math.floor(z / TILE)) % 2 == 0
-			part({
-				name = "Tile",
-				size = Vector3.new(TILE - 0.08, 0.2, depth - 0.08),
-				cframe = CFrame.new(x, FLOOR_Y - 0.1, math.min(z, Z_MAX - depth / 2)),
-				color = if even then C.Floor else C.FloorAlt,
-				castShadow = false,
-				parent = Structure,
-			})
-		end
-	end
-end
+-- A round ceiling tray with a violet glow round its edge.
+disc("CeilingGlow", 15, 0.3, FLOOR_Y + HEIGHT, C.Violet, NEON, Decor)
+disc("CeilingTray", 14.5, 0.6, FLOOR_Y + HEIGHT - 0.3, C.Panel, PLASTIC, Decor)
+disc("CeilingTrayInner", 11, 0.4, FLOOR_Y + HEIGHT - 0.9, C.Ceiling, PLASTIC, Decor)
 
--- Walls: a dark slab with voxel bricks in front, laid in a running bond, a few standing proud.
--- wallAt(t, y, out) is the point t along the wall, y up, `out` studs into the room.
-local BRICK_W, BRICK_H = 4, 2
-local BRICK_ROWS = 7 -- bricks up to the high trim at 14
+-- Walls: a dark slab with wide two-step panels. Between them stand gold fins and, every other
+-- gap, a tall warm light strip. The corners stay clear, so nothing from two walls meets there.
 local walls = {
 	{
 		name = "WallNorth",
 		length = HALF_X * 2,
-		size = Vector3.new(HALF_X * 2, HEIGHT, 1),
 		turn = math.pi,
 		origin = Vector3.new(0, 0, Z_MIN),
+		panels = 6,
 	},
-	{
-		name = "WallSouth",
-		length = HALF_X * 2,
-		size = Vector3.new(HALF_X * 2, HEIGHT, 1),
-		turn = 0,
-		origin = Vector3.new(0, 0, Z_MAX),
-	},
+	{ name = "WallSouth", length = HALF_X * 2, turn = 0, origin = Vector3.new(0, 0, Z_MAX), panels = 5 },
 	{
 		name = "WallWest",
 		length = Z_MAX - Z_MIN,
-		size = Vector3.new(Z_MAX - Z_MIN, HEIGHT, 1),
 		turn = -math.pi / 2,
 		origin = Vector3.new(-HALF_X, 0, MID_Z),
+		panels = 5,
 	},
 	{
 		name = "WallEast",
 		length = Z_MAX - Z_MIN,
-		size = Vector3.new(Z_MAX - Z_MIN, HEIGHT, 1),
 		turn = math.pi / 2,
 		origin = Vector3.new(HALF_X, 0, MID_Z),
+		panels = 5,
 	},
 }
-
--- A lantern like a voxel street lamp: dark gold caps and a glowing block, with its own warm light.
-local function lantern(at)
-	block("LanternTop", Vector3.new(1.3, 0.35, 1.3), at * CFrame.new(0, 0.85, 0), C.GoldDark, GILT, Decor)
-	block("LanternTip", Vector3.new(0.7, 0.3, 0.7), at * CFrame.new(0, 1.15, 0), C.Gold, GILT, Decor)
-	block("LanternBase", Vector3.new(1.3, 0.35, 1.3), at * CFrame.new(0, -0.85, 0), C.GoldDark, GILT, Decor)
-	block("LanternFoot", Vector3.new(0.7, 0.5, 0.7), at * CFrame.new(0, -1.25, 0), C.Gold, GILT, Decor)
-	block("LanternArm", Vector3.new(0.4, 0.4, 1), at * CFrame.new(0, -1.25, 0.6), C.Gold, GILT, Decor)
-	local glow = block("Sconce", Vector3.new(0.9, 1.4, 0.9), at, C.Glow, NEON, Decor)
-	light(glow, "PointLight", { Color = C.Warm, Brightness = 1, Range = 17, Shadows = false })
-end
-
 for _, w in walls do
 	-- Wall frame: +Z points out of the room, X runs along the wall.
 	local frame = CFrame.new(w.origin) * CFrame.Angles(0, w.turn, 0)
-	local function wallAt(t: number, y: number, out: number)
-		return frame * CFrame.new(t, FLOOR_Y + y, -out)
-	end
-	part({
-		name = w.name,
-		size = w.size,
-		cframe = wallAt(0, HEIGHT / 2, -0.5),
-		color = C.WallDark,
-		parent = Structure,
-	})
-	local half = w.length / 2
-	for row = 0, BRICK_ROWS - 1 do
-		local left = -half - (if row % 2 == 1 then BRICK_W / 2 else 0)
-		while left < half do
-			local a, b = math.max(left, -half), math.min(left + BRICK_W, half)
-			local proud = if random() < 0.16 then 0.42 else 0.25
-			if b - a > 0.5 then
-				block(
-					w.name .. "Brick",
-					Vector3.new(b - a - 0.1, BRICK_H - 0.1, proud),
-					wallAt((a + b) / 2, row * BRICK_H + BRICK_H / 2, proud / 2),
-					shade(C.Wall, 0.1),
-					PLASTIC,
-					Decor
-				)
-			end
-			left += BRICK_W
-		end
-	end
-	local function strip(name: string, y: number, h: number, depth: number, color, material)
-		block(
-			w.name .. name,
-			Vector3.new(w.length, h, depth),
-			wallAt(0, y, depth / 2),
+	-- A piece `out` studs off the wall face, `depth` thick.
+	local function piece(
+		name: string,
+		t: number,
+		y: number,
+		width: number,
+		h: number,
+		out: number,
+		depth: number,
+		color,
+		material
+	)
+		return block(
+			name,
+			Vector3.new(width, h, depth),
+			frame * CFrame.new(t, FLOOR_Y + y, -(out + depth / 2)),
 			color,
 			material,
 			Decor
 		)
 	end
-	strip("Skirting", 0.5, 1, 0.6, C.WallDark, PLASTIC)
-	strip("LowTrim", 1.1, 0.2, 0.7, C.Gold, GILT)
-	strip("HighTrim", 14.2, 0.4, 0.8, C.Gold, GILT)
-	strip("Cove", 14.5, 0.12, 0.4, C.Violet, NEON)
-	strip("Cornice", HEIGHT - 0.4, 0.8, 0.8, C.GoldDark, GILT)
-
-	-- Pillars every ~12 studs with a lantern on each; the south wall leaves room for the crown.
-	local count = math.floor(w.length / 12)
-	for i = 0, count do
-		local t = -half + i / count * w.length
-		local corner = i == 0 or i == count
-		local out = if corner then 0.9 else 1
-		block("Pillar", Vector3.new(1.8, HEIGHT, 1.8), wallAt(t, HEIGHT / 2, out), C.Leather, PLASTIC, Decor)
-		for _, cap in { { 0.7, 1.4 }, { 14.2, 1 }, { HEIGHT - 0.7, 1.4 } } do
-			block("PillarCap", Vector3.new(2.5, cap[2], 2.5), wallAt(t, cap[1], out), C.Gold, GILT, Decor)
+	part({
+		name = w.name,
+		size = Vector3.new(w.length, HEIGHT, 1),
+		cframe = frame * CFrame.new(0, HEIGHT / 2, 0.5) + Vector3.new(0, FLOOR_Y, 0),
+		color = C.Wall,
+		castShadow = false,
+		parent = Structure,
+	})
+	local span = w.length - 3 -- clear of the corners
+	piece("Skirting", 0, 0.7, span, 1.4, 0, 0.8, C.Leather, PLASTIC)
+	piece("SkirtingGold", 0, 1.5, span, 0.2, 0, 0.6, C.Gold, GILT)
+	piece("TopGold", 0, 18.1, span, 0.2, 0, 0.6, C.Gold, GILT)
+	piece("Cove", 0, 18.4, span, 0.2, 0, 0.3, C.Violet, NEON)
+	local pitch = span / w.panels
+	for i = 1, w.panels do
+		local t = -span / 2 + (i - 0.5) * pitch
+		piece("Panel", t, 9.8, pitch - 1.4, 15.2, 0, 0.35, C.Panel, PLASTIC)
+		-- The face is folded: two wedges meeting in a raised ridge, so each half catches the light
+		-- differently.
+		local fold = (pitch - 2.6) / 2
+		for _, side in { -1, 1 } do
+			part({
+				class = "WedgePart",
+				name = "PanelFace",
+				size = Vector3.new(14, 0.6, fold),
+				cframe = frame * CFrame.new(t + side * fold / 2, FLOOR_Y + 9.8, -0.65) * CFrame.fromMatrix(
+					Vector3.zero,
+					Vector3.new(0, -side, 0),
+					Vector3.new(0, 0, -1),
+					Vector3.new(-side, 0, 0)
+				),
+				color = C.PanelFace,
+				canCollide = false,
+				noQuery = true,
+				castShadow = false,
+				parent = Decor,
+			})
 		end
-		if not corner then
-			lantern(wallAt(t, 9.6, 2.7))
+		if i < w.panels then
+			local edge = t + pitch / 2
+			if i % 2 == 0 or w.panels == 5 then
+				piece("LightStrip", edge, 9.8, 0.35, 13, 0, 0.3, C.Glow, NEON)
+				for _, side in { -1, 1 } do
+					piece("Fin", edge + side * 0.4, 9.8, 0.2, 15.2, 0, 0.7, C.Gold, GILT)
+				end
+			else
+				piece("Fin", edge, 9.8, 0.3, 15.2, 0, 0.7, C.Gold, GILT)
+			end
 		end
 	end
 end
 
--- The crown on the wall behind the host, facing the room camera.
-local CROWN = {
-	"#.....#.....#",
-	"##...###...##",
-	"###.#####.###",
-	"#############",
-	"##o###o###o##",
-	".###########.",
-	"#############",
-}
-for row, line in CROWN do
-	for col = 1, #line do
-		local ch = string.sub(line, col, col)
-		if ch ~= "." then
-			local gem = ch == "o"
-			block(
-				if gem then "CrownGem" else "Crown",
-				Vector3.new(0.68, 0.68, if gem then 0.9 else 0.7),
-				CFrame.new((7 - col) * 0.72, FLOOR_Y + 13.2 - row * 0.72, Z_MAX - 0.7),
-				if gem then C.Violet else shade(C.Gold, 0.08),
-				if gem then NEON else GILT,
-				Decor
-			)
-		end
-	end
+-- A faceted gold crown on a glowing disc, on the wall behind the host.
+local crownAt = CFrame.new(0, FLOOR_Y + 12, Z_MAX - 0.97)
+local function wallDisc(name, r, depth, out, color, material)
+	part({
+		name = name,
+		shape = Enum.PartType.Cylinder,
+		size = Vector3.new(depth, r * 2, r * 2),
+		cframe = crownAt * CFrame.new(0, 0, -(out + depth / 2)) * CFrame.Angles(0, math.rad(90), 0),
+		color = color,
+		material = material,
+		canCollide = false,
+		noQuery = true,
+		castShadow = false,
+		parent = Decor,
+	})
 end
-local crownGlow = marker("CrownGlow", CFrame.new(0, FLOOR_Y + 10, Z_MAX - 4))
-crownGlow.Parent = Decor
-light(crownGlow, "PointLight", { Color = C.Warm, Brightness = 0.9, Range = 11, Shadows = false })
+wallDisc("CrownGlow", 4.2, 0.15, 0, C.Violet, NEON)
+wallDisc("CrownPlate", 3.95, 0.3, 0.15, C.Wall, PLASTIC)
+block("Crown", Vector3.new(4.4, 0.7, 0.5), crownAt * CFrame.new(0, -1.5, -0.7), C.Gold, GILT, Decor)
+for _, point in { { -1.6, 1.2, 2 }, { 0, 1.5, 2.8 }, { 1.6, 1.2, 2 } } do
+	local x, width, h = point[1], point[2], point[3]
+	-- Each point is two wedges back to back.
+	for _, s in { -1, 1 } do
+		part({
+			class = "WedgePart",
+			name = "Crown",
+			size = Vector3.new(0.5, h, width / 2),
+			cframe = crownAt * CFrame.new(x + s * width / 4, -1.05 + h / 2, -0.7) * CFrame.fromMatrix(
+				Vector3.zero,
+				Vector3.new(0, 0, s),
+				Vector3.new(0, 1, 0),
+				Vector3.new(-s, 0, 0)
+			),
+			color = C.Gold,
+			material = GILT,
+			canCollide = false,
+			noQuery = true,
+			castShadow = false,
+			parent = Decor,
+		})
+	end
+	block(
+		"CrownGem",
+		Vector3.new(0.5, 0.5, 0.4),
+		crownAt * CFrame.new(x, -0.7 + h, -0.7) * CFrame.Angles(0, 0, math.rad(45)),
+		C.Violet,
+		NEON,
+		Decor
+	)
+end
 
 ---------------------------------------------------------------- carpet and inlay
-voxelDisc("Carpet", 2, 27, FLOOR_Y + 0.1, 0.4, Structure, function(_, _, d, edge)
-	if edge then
-		return C.Gold, GILT
-	elseif d < 12 then
-		return nil -- under the rug
-	end
-	return C.Carpet, PLASTIC
-end)
-voxelDisc("TableRug", 1, 15.4, FLOOR_Y + 0.16, 0.4, Structure, function(x, z, d, edge)
-	if edge then
-		return C.Gold, GILT
-	elseif d < 1 then
-		return C.Floor, PLASTIC
-	end
-	return (if (math.floor(x / 3) + math.floor(z / 3)) % 2 == 0 then C.Floor else C.FloorAlt), PLASTIC
-end)
+disc("CarpetTrim", 27.4, 0.06, FLOOR_Y + 0.06, C.Gold, GILT, Decor)
+disc("Carpet", 27, 0.12, FLOOR_Y + 0.12, C.Carpet, PLASTIC, Structure)
+disc("TableRugTrim", 15.3, 0.18, FLOOR_Y + 0.18, C.Gold, GILT, Decor)
+disc("TableRug", 15, 0.24, FLOOR_Y + 0.24, C.Rug, PLASTIC, Structure)
+local RUG_Y = FLOOR_Y + 0.24
 
 ---------------------------------------------------------------- the table
 local TABLE_TOP = FLOOR_Y + 3.3
-local function solid(color, material)
-	return function()
-		return color, material
-	end
-end
-voxelDisc("Base", 1, 5.2, FLOOR_Y + 0.5, 0.4, TableModel, solid(C.Gold, GILT))
-voxelDisc("Pedestal", 1, 4.2, FLOOR_Y + 2.1, 1.6, TableModel, solid(C.Leather, PLASTIC))
-voxelDisc("Underside", 1, 8.4, FLOOR_Y + 2.5, 0.5, TableModel, solid(C.WallDark, PLASTIC))
-voxelDisc("GoldBand", 1, 9.6, FLOOR_Y + 2.75, 0.3, TableModel, solid(C.Gold, GILT))
--- The felt is flat (cards lie on it); only its ring is drawn in cells.
-voxelDisc("Felt", 0.5, 8.6, TABLE_TOP + 0.02, 0.56, TableModel, function(_, _, d)
-	return (if d >= 5.9 and d < 6.4 then C.FeltLine else C.Felt), PLASTIC
-end)
--- Padded rail: one block per cell, so it reads as chunky leather blocks.
-for x = -9, 9 do
-	for z = -9, 9 do
-		local d = math.sqrt(x * x + z * z)
-		if d >= 8.2 and d < 9.6 then
-			part({
-				name = "Rail",
-				size = Vector3.new(0.94, 0.72, 0.94),
-				cframe = CFrame.new(x, TABLE_TOP - 0.22, z),
-				color = shade(C.LeatherRaised, 0.08),
-				parent = TableModel,
-			})
-		end
-	end
-end
+disc("Base", 4.6, 0.3, RUG_Y + 0.3, C.Gold, GILT, TableModel)
+disc("Foot", 4.2, 0.3, RUG_Y + 0.6, C.Leather, PLASTIC, TableModel)
+disc("Pedestal", 2.8, 1.26, RUG_Y + 1.86, C.LeatherRaised, PLASTIC, TableModel)
+disc("Underside", 8.4, 0.3, TABLE_TOP - 0.9, C.Leather, PLASTIC, TableModel)
+disc("UnderGlow", 9, 0.12, TABLE_TOP - 0.78, C.Violet, NEON, TableModel)
+disc("GoldBand", 9.6, 0.2, TABLE_TOP - 0.58, C.Gold, GILT, TableModel)
+disc("RailSide", 9.5, 0.4, TABLE_TOP - 0.18, C.Leather, PLASTIC, TableModel, true)
+disc("Rail", 9.25, 0.16, TABLE_TOP - 0.02, C.LeatherRaised, PLASTIC, TableModel)
+disc("FeltTrim", 8.35, 0.02, TABLE_TOP, C.GoldTable, GILT, TableModel)
+disc("Felt", 8.2, 0.02, TABLE_TOP + 0.02, C.Felt, PLASTIC, TableModel)
+disc("FeltRing", 5.9, 0.01, TABLE_TOP + 0.03, C.FeltLine, PLASTIC, TableModel)
+disc("FeltCentre", 5.65, 0.01, TABLE_TOP + 0.04, C.Felt, PLASTIC, TableModel)
 
 ---------------------------------------------------------------- seats
 local function chair(parentFolder, name: string, seatPos: Vector3, facing: Vector3, opts)
@@ -446,72 +425,69 @@ local function chair(parentFolder, name: string, seatPos: Vector3, facing: Vecto
 	-- Players can't walk, so sitting only happens through the server.
 	seat.Disabled = false
 	local h = opts.backHeight
-	local back = part({
-		name = "Back",
-		size = Vector3.new(2.6, h, 0.5),
-		cframe = look * CFrame.new(0, h / 2 + 0.3, 1.2),
-		color = opts.leather,
-		parent = seat,
-	})
-	-- Tufting: raised blocks on the front of the back.
-	local rows = math.floor(h / 0.8)
-	local pitch = h / rows
-	for row = 1, rows do
-		for col = -1, 1 do
-			block(
-				"Tuft",
-				Vector3.new(0.76, pitch - 0.12, 0.2),
-				look * CFrame.new(col * 0.85, 0.3 + (row - 0.5) * pitch, 0.88),
-				opts.raised,
-				PLASTIC,
-				seat
-			)
+	-- A backrest of three facets, wrapped slightly round the player; they meet at their inner edges.
+	local bend = math.rad(20)
+	local function facet(side: number)
+		if side == 0 then
+			return look * CFrame.new(0, 0, 1.58)
 		end
+		return look
+			* CFrame.new(side * 0.8, 0, 1.38)
+			* CFrame.Angles(0, side * bend, 0)
+			* CFrame.new(side * 0.4, 0, 0.2)
 	end
-	block("BackTrim", Vector3.new(2.8, 0.25, 0.7), look * CFrame.new(0, h + 0.42, 1.2), C.Gold, GILT, seat)
-	-- Gold corner blocks; the host chair gets a crown of three.
-	for _, x in if opts.host then { -1.15, 0, 1.15 } else { -1.15, 1.15 } do
-		local tall = if opts.host then (if x == 0 then 0.8 else 0.55) else 0.35
-		block(
-			"Finial",
-			Vector3.new(0.45, tall, 0.5),
-			look * CFrame.new(x, h + 0.54 + tall / 2, 1.2),
-			C.Gold,
-			GILT,
-			seat
-		)
-	end
-	for _, side in { -1, 1 } do
-		block(
-			"Arm",
-			Vector3.new(0.34, 0.34, 1.5),
-			look * CFrame.new(side * 1.45, 0.95, 0.5),
-			opts.raised,
-			PLASTIC,
-			seat
-		)
-		block(
-			"ArmPost",
-			Vector3.new(0.28, 0.7, 0.28),
-			look * CFrame.new(side * 1.45, 0.5, -0.05),
-			C.Gold,
-			GILT,
-			seat
-		)
-	end
-	block("SeatTrim", Vector3.new(2.7, 0.2, 2.5), look * CFrame.new(0, -0.36, 0), C.Gold, GILT, seat)
-	local legHeight = seatPos.Y - FLOOR_Y - (opts.riser or 0) - 0.46
-	for _, x in { -1, 1 } do
-		for _, z in { -0.95, 0.95 } do
+	local back
+	for _, side in { 0, -1, 1 } do
+		local tall = if side == 0 then h else h - 0.5
+		local width = if side == 0 then 1.6 else 0.8
+		local panel = part({
+			name = if side == 0 then "Back" else "BackWing",
+			size = Vector3.new(width, tall, 0.4),
+			cframe = facet(side) * CFrame.new(0, tall / 2 - 0.3, 0),
+			color = if side == 0 then opts.raised else opts.leather,
+			castShadow = side == 0,
+			parent = seat,
+		})
+		back = back or panel
+		if side == 0 or not opts.simple then
 			block(
-				"Leg",
-				Vector3.new(0.38, legHeight, 0.38),
-				look * CFrame.new(x, -0.46 - legHeight / 2, z),
+				"BackTrim",
+				Vector3.new(width, 0.14, 0.4),
+				facet(side) * CFrame.new(0, tall - 0.23, 0),
 				C.Gold,
 				GILT,
 				seat
 			)
 		end
+	end
+	if opts.host then
+		for _, x in { -0.55, 0, 0.55 } do
+			block(
+				"Finial",
+				Vector3.new(0.34, 0.34, 0.34),
+				facet(0) * CFrame.new(x, h + 0.08, 0) * CFrame.Angles(0, 0, math.rad(45)),
+				C.Gold,
+				GILT,
+				seat
+			)
+		end
+	end
+	-- A gold post on a round foot. SeatStyles keeps every part named "Leg" under shop chairs.
+	local legHeight = seatPos.Y - 0.3 - opts.groundY
+	for _, leg in { { 0.12, 2, 0 }, { legHeight - 0.12, 0.6, 0.12 } } do
+		part({
+			name = "Leg",
+			shape = Enum.PartType.Cylinder,
+			size = Vector3.new(leg[1], leg[2], leg[2]),
+			cframe = CFrame.new(seatPos.X, opts.groundY + leg[3] + leg[1] / 2, seatPos.Z)
+				* CFrame.Angles(0, 0, math.rad(90)),
+			color = C.GoldFoot,
+			material = GILT,
+			canCollide = false,
+			noQuery = true,
+			castShadow = false,
+			parent = seat,
+		})
 	end
 	back.CanTouch = false
 	return seat
@@ -528,6 +504,7 @@ for i = 1, 9 do
 		leather = if isHost then C.HostLeather else C.Leather,
 		raised = if isHost then C.HostRaised else C.LeatherRaised,
 		host = isHost,
+		groundY = RUG_Y,
 		backHeight = if isHost then 4.2 else 3.2,
 	})
 	seat:SetAttribute("HR_Index", i)
@@ -538,29 +515,17 @@ for i = 1, 9 do
 	local cardPos = around(angle, 6.9, TABLE_TOP + 0.045)
 	local cardLook = lookAt(cardPos, Vector3.new(0, cardPos.Y, 0))
 	marker(`CardArea_{i}`, cardLook, Vector3.new(2.2, 0.05, 1.4))
-	part({
-		name = `CardOutline_{i}`,
-		size = Vector3.new(2.2, 0.02, 1.4),
-		cframe = cardLook,
-		color = C.Gold,
-		material = PLASTIC,
-		transparency = 0.2,
-		canCollide = false,
-		noQuery = true,
-		castShadow = false,
-		parent = TableModel,
-	})
-	part({
-		name = `CardInner_{i}`,
-		size = Vector3.new(2.0, 0.025, 1.2),
-		cframe = cardLook,
-		color = C.Felt,
-		material = PLASTIC,
-		canCollide = false,
-		noQuery = true,
-		castShadow = false,
-		parent = TableModel,
-	})
+	-- A gold frame of four strips lying on the felt (one sheet under another would flicker).
+	for _, side in { -1, 1 } do
+		for _, strip in
+			{
+				{ Vector3.new(2.2, 0.02, 0.07), Vector3.new(0, 0, side * 0.665) },
+				{ Vector3.new(0.07, 0.02, 1.26), Vector3.new(side * 1.065, 0, 0) },
+			}
+		do
+			block("CardOutline", strip[1], cardLook * CFrame.new(strip[2]), C.GoldTable, GILT, TableModel)
+		end
+	end
 end
 
 -- Dealer spot and chip tray on the dealer side.
@@ -569,7 +534,7 @@ marker("DealerSpot", lookAt(dealerPos, Vector3.new(0, FLOOR_Y, 0)), Vector3.new(
 part({
 	name = "DealerStep",
 	size = Vector3.new(4, 0.3, 3),
-	cframe = lookAt(dealerPos + Vector3.new(0, 0.15, 0), Vector3.new(0, FLOOR_Y + 0.15, 0)),
+	cframe = lookAt(dealerPos + Vector3.new(0, 0.39, 0), Vector3.new(0, FLOOR_Y + 0.39, 0)),
 	color = C.Leather,
 	parent = TableModel,
 })
@@ -579,43 +544,66 @@ marker("ChipTray", trayLook, Vector3.new(4.4, 0.3, 1.2))
 part({
 	name = "ChipTray",
 	size = Vector3.new(4.4, 0.3, 1.2),
-	cframe = trayLook,
+	cframe = trayLook * CFrame.new(0, 0.1, 0),
 	color = C.Leather,
 	parent = TableModel,
 })
 part({
 	name = "ChipTrayTrim",
 	size = Vector3.new(4.6, 0.12, 1.4),
-	cframe = trayLook * CFrame.new(0, -0.12, 0),
-	color = C.Gold,
+	cframe = trayLook * CFrame.new(0, -0.11, 0),
+	color = C.GoldTable,
 	material = GILT,
 	parent = TableModel,
 })
 
 -- Audience: two tiers of 8 armchairs facing the table, behind the host seat.
--- Stepped blocks with a thin gold nosing along the front. The top is flat, the front follows the voxel grid.
-local function riser(name, inner, outer, height)
-	voxelDisc(name, 1, outer, FLOOR_Y + height, height, Structure, function(x, z, d)
-		if d < inner or math.abs(math.deg(math.atan2(x, z))) > 63 then
-			return nil
-		end
-		return C.Leather, PLASTIC
-	end)
-	voxelDisc(name .. "Edge", 1, inner + 1, FLOOR_Y + height + 0.06, 0.18, Decor, function(x, z, d)
-		if d < inner or math.abs(math.deg(math.atan2(x, z))) > 63 then
-			return nil
-		end
-		return C.Gold, GILT
-	end)
+-- Two faceted steps. Each has a gold nosing on top of its front edge and a violet strip below it.
+local function riser(name, inner, outer, height, foot)
+	for k = -4, 3 do
+		local a0, a1 = k * 15, (k + 1) * 15
+		sector(
+			name,
+			a0,
+			a1,
+			inner,
+			outer,
+			FLOOR_Y + height,
+			height - foot,
+			C.Leather,
+			PLASTIC,
+			Structure,
+			true
+		)
+		local half = math.rad(7.5)
+		local front = CFrame.Angles(0, math.rad((a0 + a1) / 2), 0) * CFrame.new(0, 0, inner * math.cos(half))
+		local width = 2 * inner * math.sin(half)
+		block(
+			name .. "Edge",
+			Vector3.new(width, 0.08, 0.3),
+			front * CFrame.new(0, FLOOR_Y + height + 0.04, 0.15),
+			C.Gold,
+			GILT,
+			Decor
+		)
+		block(
+			name .. "Glow",
+			Vector3.new(width - 0.4, 0.12, 0.08),
+			front * CFrame.new(0, FLOOR_Y + height - 0.3, -0.04),
+			C.Violet,
+			NEON,
+			Decor
+		)
+	end
 end
-riser("RiserFront", 17, 21, 0.8)
-riser("RiserBack", 21, 26.5, 2.2)
+riser("RiserFront", 17, 21, 0.8, 0.12)
+riser("RiserBack", 21, 26.5, 2.2, 0.12)
 
 local spot = 0
 for row, spec in
 	{
-		{ radius = 19, riser = 0.8, y = FLOOR_Y + 0.8 + 1.8 },
-		{ radius = 23.5, riser = 2.2, y = FLOOR_Y + 2.2 + 1.8 },
+		{ radius = 19, y = FLOOR_Y + 0.8 + 1.8 },
+		{ radius = 23.5, y = FLOOR_Y + 2.2 + 1.8 },
 	}
 do
 	for k = 0, 7 do
@@ -625,7 +613,8 @@ do
 			leather = C.Velvet,
 			raised = C.VelvetRaised,
 			backHeight = 2.8,
-			riser = spec.riser,
+			simple = true,
+			groundY = spec.y - 1.8,
 		})
 		seat:SetAttribute("HR_Index", spot)
 		seat:SetAttribute("HR_Row", row)
@@ -634,68 +623,43 @@ end
 
 ---------------------------------------------------------------- chandelier and lights
 local chandelierY = FLOOR_Y + HEIGHT - 6
--- Two stepped gold rings with glowing blocks hanging under them.
-voxelDisc("Chandelier", 1, 5.6, chandelierY, 0.7, Decor, function(_, _, d)
-	if d >= 4.4 then
-		return C.Gold, GILT
-	end
-	return nil
-end)
-voxelDisc("ChandelierTop", 1, 2.6, chandelierY + 1.8, 0.7, Decor, function(_, _, d)
-	if d >= 1.5 then
-		return C.Gold, GILT
-	end
-	return nil
-end)
-for x = -5, 5 do
-	for z = -5, 5 do
-		local d = math.sqrt(x * x + z * z)
-		if d >= 4.4 and d < 5.6 and (x + z) % 2 == 0 then
+-- Two faceted gold rings with a warm light band underneath, hung on thin rods.
+for _, ring in { { 5.6, 12, 0 }, { 3.2, 8, 1.6 } } do
+	local r, sides, lift = ring[1], ring[2], ring[3]
+	local step = 360 / sides
+	-- Facets are as long as their inner edge, so neighbours touch there and never cross.
+	local width = 2 * (r - 0.3) * math.tan(math.rad(step / 2))
+	for i = 1, sides do
+		local at = CFrame.Angles(0, math.rad(i * step), 0) * CFrame.new(0, chandelierY + lift, r)
+		block("Chandelier", Vector3.new(width, 0.5, 0.6), at, C.Gold, GILT, Decor)
+		block(
+			"ChandelierGlow",
+			Vector3.new(width - 0.1, 0.2, 0.4),
+			at * CFrame.new(0, -0.35, 0),
+			C.Glow,
+			NEON,
+			Decor
+		)
+		if i % 4 == 0 then
+			local top = FLOOR_Y + HEIGHT - 1.3
+			local bottom = chandelierY + lift + 0.25
 			block(
-				"ChandelierGlow",
-				Vector3.new(0.6, 1.1, 0.6),
-				CFrame.new(x, chandelierY - 1.25, z),
-				C.Glow,
-				NEON,
-				Decor
-			)
-			block(
-				"ChandelierTip",
-				Vector3.new(0.36, 0.3, 0.36),
-				CFrame.new(x, chandelierY - 1.95, z),
-				C.Gold,
+				"ChandelierRod",
+				Vector3.new(0.12, top - bottom, 0.12),
+				CFrame.Angles(0, math.rad(i * step), 0) * CFrame.new(0, (top + bottom) / 2, r),
+				C.GoldDark,
 				GILT,
-				Decor
-			)
-		elseif d >= 1.5 and d < 2.6 and (x + z) % 2 == 0 then
-			block(
-				"ChandelierGlow",
-				Vector3.new(0.6, 0.9, 0.6),
-				CFrame.new(x, chandelierY + 0.65, z),
-				C.Glow,
-				NEON,
 				Decor
 			)
 		end
 	end
 end
-for _, turn in { 0, math.pi / 2 } do
-	block(
-		"ChandelierBar",
-		Vector3.new(9, 0.4, 0.6),
-		CFrame.new(0, chandelierY - 0.2, 0) * CFrame.Angles(0, turn, 0),
-		C.GoldDark,
-		GILT,
-		Decor
-	)
-end
-block("ChandelierRod", Vector3.new(0.6, 6, 0.6), CFrame.new(0, chandelierY + 3, 0), C.GoldDark, GILT, Decor)
--- The table's key light hangs below the chandelier, so its blocks don't shadow the table.
-local key = marker("TableKey", CFrame.new(0, chandelierY - 2.4, 0))
+-- The table's key light hangs below the chandelier, so the rings don't shadow the table.
+local key = marker("TableKey", CFrame.new(0, chandelierY - 1, 0))
 key.Parent = Decor
 light(key, "SpotLight", {
 	Color = C.Warm,
-	Brightness = 2.6,
+	Brightness = 2.1,
 	Range = 40,
 	Angle = 100,
 	Face = Enum.NormalId.Bottom,
@@ -703,9 +667,15 @@ light(key, "SpotLight", {
 })
 -- Purple accents from both sides, so dark leather and avatars separate from the walls.
 for _, side in { -1, 1 } do
-	local accent = marker("Accent", CFrame.new(side * 24, FLOOR_Y + 18, 4))
+	local accent = marker("Accent", CFrame.new(side * 24, FLOOR_Y + 16, 4))
 	accent.Parent = Decor
-	light(accent, "PointLight", { Color = C.Violet, Brightness = 0.35, Range = 30, Shadows = false })
+	light(accent, "PointLight", { Color = C.Violet, Brightness = 0.4, Range = 30, Shadows = false })
+end
+-- Warm wash on the walls, well away from them so it spreads evenly. A few wide lights instead of one per lamp keeps the room cheap to draw.
+for _, at in { { -19, 19 }, { 19, 19 }, { -19, -15 }, { 19, -15 }, { 0, 22 } } do
+	local wash = marker("Wash", CFrame.new(at[1], FLOOR_Y + 14, at[2]))
+	wash.Parent = Decor
+	light(wash, "PointLight", { Color = C.Warm, Brightness = 0.65, Range = 28, Shadows = false })
 end
 
 local fill = part({

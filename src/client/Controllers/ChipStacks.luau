@@ -30,6 +30,7 @@ local PIECE_D = 0.8
 local TOWER_GAP = 0.92
 local COLUMNS = 4
 local WOBBLE_FROM = 8 -- chips; taller towers sway
+local ANIMATE_WITHIN = 20 -- studs from the camera; towers further away stand still
 local MAX_DROPS = 10 -- animate at most this many new chips at once
 
 -- Chip looks. Your own Table Chips (every value) are the HIGH ROLLERS crown chip:
@@ -43,7 +44,7 @@ type Look = {
 	barWidth: number,
 	shimmer: boolean?, -- purple <-> violet colour drift + crown on top
 }
-local GOLD = Color3.fromRGB(214, 160, 78)
+local GOLD = Color3.fromRGB(186, 134, 62)
 local PURPLE = Color3.fromRGB(92, 40, 178)
 local VIOLET = Color3.fromRGB(70, 48, 200)
 local CROWN_CHIP: Look = {
@@ -114,8 +115,100 @@ local function detail(
 	return p
 end
 
--- One chip. Its CFrame is the chip's centre with the cylinder axis (X) pointing up.
-local function newPiece(value: number): BasePart
+-- The chip's face: a gold ring round an inlay, on both sides.
+local function addFace(body: BasePart, color: Color3)
+	local ring = PIECE_D * 0.7
+	local inlay = PIECE_D * 0.6
+	local rim =
+		detail(body, Vector3.new(BODY_H + 0.01, ring, ring), CFrame.identity, GOLD, Enum.PartType.Cylinder)
+	rim.Name = "Rim"
+	local face = detail(
+		body,
+		Vector3.new(BODY_H + 0.014, inlay, inlay),
+		CFrame.identity,
+		color,
+		Enum.PartType.Cylinder
+	)
+	face.Name = "Inlay"
+end
+
+-- The crown is drawn from blocks: Roblox's fonts have no crown character.
+local CROWN = {
+	"#...#...#",
+	"##.###.##",
+	"#########",
+	"#########",
+	".........",
+	"#########",
+}
+
+-- A gold crown on the inlay of a crown chip (cylinder axis X points up, so the top is the
+-- Right face). Its shine sweeps across.
+local function crown(piece: BasePart)
+	local inlay = piece:FindFirstChild("Inlay") or piece
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Crown"
+	gui.Face = Enum.NormalId.Right
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 160
+	gui.LightInfluence = 0.2
+	local mark = Instance.new("CanvasGroup") -- one group, so the shine sweeps over all blocks
+	mark.Name = "Mark"
+	mark.BackgroundTransparency = 1
+	mark.AnchorPoint = Vector2.new(0.5, 0.5)
+	mark.Position = UDim2.fromScale(0.5, 0.5)
+	mark.Size = UDim2.fromScale(0.62, 0.62 * #CROWN / #CROWN[1])
+	mark.Rotation = -90
+	for row, line in CROWN do
+		for first, run in string.gmatch(line, "()(#+)") do
+			local pixels = Instance.new("Frame")
+			pixels.BorderSizePixel = 0
+			pixels.BackgroundColor3 = Color3.fromRGB(255, 206, 104)
+			pixels.Position = UDim2.fromScale(((first :: any) - 1) / #line, (row - 1) / #CROWN)
+			pixels.Size = UDim2.fromScale(#(run :: any) / #line, 1 / #CROWN)
+			pixels.Parent = mark
+		end
+	end
+	local gradient = Instance.new("UIGradient")
+	gradient.Name = "Shine"
+	gradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(205, 205, 205)),
+		ColorSequenceKeypoint.new(0.4, Color3.fromRGB(205, 205, 205)),
+		ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.6, Color3.fromRGB(205, 205, 205)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(205, 205, 205)),
+	})
+	gradient.Rotation = 30
+	gradient.Parent = mark
+	mark.Parent = gui
+	gui.Parent = inlay
+end
+
+-- Only the top chip of a tower shows its face, so only that one gets it (and the crown).
+local function dressTop(tower: Tower)
+	local style = STYLE[tower.value] or STYLE[1]
+	for level, piece in tower.pieces do
+		local face = piece:FindFirstChild("Inlay")
+		if level == #tower.pieces then
+			if not face then
+				addFace(piece, style.face)
+				if style.shimmer then
+					crown(piece)
+				end
+			end
+		elseif face then
+			face:Destroy()
+			local rim = piece:FindFirstChild("Rim")
+			if rim then
+				rim:Destroy()
+			end
+		end
+	end
+end
+
+-- One chip. Its CFrame is the chip's centre with the cylinder axis (X) pointing up. A `bare`
+-- chip has no face (chips inside a tower).
+local function newPiece(value: number, bare: boolean?): BasePart
 	local style = STYLE[value] or STYLE[1]
 	local body = Instance.new("Part")
 	body.Name = `Chip_{value}`
@@ -140,18 +233,9 @@ local function newPiece(value: number): BasePart
 			GOLD
 		)
 	end
-	-- Face: a gold ring round the inlay, on both sides.
-	local ring = PIECE_D * 0.7
-	local inlay = PIECE_D * 0.6
-	detail(body, Vector3.new(BODY_H + 0.01, ring, ring), CFrame.identity, GOLD, Enum.PartType.Cylinder)
-	local face = detail(
-		body,
-		Vector3.new(BODY_H + 0.014, inlay, inlay),
-		CFrame.identity,
-		style.face,
-		Enum.PartType.Cylinder
-	)
-	face.Name = "Inlay"
+	if not bare then
+		addFace(body, style.face)
+	end
 	return body
 end
 
@@ -190,7 +274,9 @@ local function slot(base: CFrame, tower: number, level: number): CFrame
 	return base
 		* CFrame.new((col - (COLUMNS - 1) / 2) * TOWER_GAP, PIECE_H * (level - 0.5), -row * TOWER_GAP)
 		* CFrame.Angles(0, 0, math.rad(90))
-		* CFrame.Angles((tower * 0.7 + level * 1.3) % 6.28, 0, 0) -- chips never line up perfectly
+		-- Inserts line up into stripes, with a slight hand-stacked twist. Fully random turns read
+		-- as gold and purple noise from across the table.
+		* CFrame.Angles(tower * 0.7 + math.sin(level * 2.4 + tower) * 0.05, 0, 0)
 end
 
 local function clearStack(stack: Stack)
@@ -259,7 +345,7 @@ local function render(stack: Stack, animate: boolean)
 			-- Earned: chips drop on.
 			while #have.pieces < want.count do
 				local level = #have.pieces + 1
-				local piece = newPiece(want.value)
+				local piece = newPiece(want.value, true)
 				local rest = slot(at, t, level)
 				if animate and drops < MAX_DROPS then
 					drops += 1
@@ -282,6 +368,7 @@ local function render(stack: Stack, animate: boolean)
 				end
 				table.insert(have.pieces, piece)
 			end
+			dressTop(have)
 		end
 	end
 	-- Drop empty places at the end so the list stays dense.
@@ -312,60 +399,8 @@ local function track(player: Player)
 	render(stack, false)
 end
 
--- The crown is drawn from blocks: Roblox's fonts have no crown character.
-local CROWN = {
-	"#...#...#",
-	"##.###.##",
-	"#########",
-	"#########",
-	".........",
-	"#########",
-}
-
--- A gold crown on the inlay of a crown chip (cylinder axis X points up, so the top is the
--- Right face). Its shine sweeps across.
-local function crown(piece: BasePart)
-	local inlay = piece:FindFirstChild("Inlay") or piece
-	local gui = Instance.new("SurfaceGui")
-	gui.Name = "Crown"
-	gui.Face = Enum.NormalId.Right
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 160
-	gui.LightInfluence = 0.2
-	local mark = Instance.new("CanvasGroup") -- one group, so the shine sweeps over all blocks
-	mark.Name = "Mark"
-	mark.BackgroundTransparency = 1
-	mark.AnchorPoint = Vector2.new(0.5, 0.5)
-	mark.Position = UDim2.fromScale(0.5, 0.5)
-	mark.Size = UDim2.fromScale(0.62, 0.62 * #CROWN / #CROWN[1])
-	mark.Rotation = -90
-	for row, line in CROWN do
-		for first, run in string.gmatch(line, "()(#+)") do
-			local pixels = Instance.new("Frame")
-			pixels.BorderSizePixel = 0
-			pixels.BackgroundColor3 = Color3.fromRGB(255, 206, 104)
-			pixels.Position = UDim2.fromScale(((first :: any) - 1) / #line, (row - 1) / #CROWN)
-			pixels.Size = UDim2.fromScale(#(run :: any) / #line, 1 / #CROWN)
-			pixels.Parent = mark
-		end
-	end
-	local gradient = Instance.new("UIGradient")
-	gradient.Name = "Shine"
-	gradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(205, 205, 205)),
-		ColorSequenceKeypoint.new(0.4, Color3.fromRGB(205, 205, 205)),
-		ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)),
-		ColorSequenceKeypoint.new(0.6, Color3.fromRGB(205, 205, 205)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(205, 205, 205)),
-	})
-	gradient.Rotation = 30
-	gradient.Parent = mark
-	mark.Parent = gui
-	gui.Parent = inlay
-end
-
--- The crown chips' "skin": colour drifts purple <-> violet up the tower, a crown sits on
--- each tower's top chip, and its shine sweeps across.
+-- The crown chips' "skin": colour drifts purple <-> violet up the tower and the shine
+-- sweeps across the crown on its top chip.
 local function shimmer(now: number, tower: Tower, t: number, userId: number)
 	local pieces = tower.pieces
 	local n = #pieces
@@ -373,13 +408,6 @@ local function shimmer(now: number, tower: Tower, t: number, userId: number)
 		if piece:GetAttribute("HR_Shimmer") then
 			local f = 0.5 + 0.5 * math.sin(now * 1.4 + level * 0.4 + t * 0.9 + userId % 5)
 			piece.Color = PURPLE:Lerp(VIOLET, f)
-			local top = level == n
-			local gui = piece:FindFirstChild("Crown", true)
-			if top and not gui then
-				crown(piece)
-			elseif not top and gui then
-				gui:Destroy()
-			end
 		end
 	end
 	local top = pieces[n]
@@ -392,9 +420,12 @@ end
 
 -- Gentle sway on tall towers: each chip leans a little more the higher it is.
 local function wobble(now: number)
+	local camera = workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else Vector3.zero
 	for _, stack in stacks do
 		local base = stack.base
-		if base then
+		-- Too small to notice from the wide room view, where it would cost the most.
+		if base and (base.Position - eye).Magnitude < ANIMATE_WITHIN then
 			for t, tower in stack.towers do
 				shimmer(now, tower, t, stack.userId)
 				local pieces = tower.pieces
