@@ -162,10 +162,9 @@ local function impact(r: BallWheel.Rig)
 	r:setPrize(PRIZE_CHIPS)
 	RoomCamera.kick(0.9, 0.55)
 	ChipStacks.jolt()
-	TableFx.sound("collide.wav", 0.8, 0.55)
-	TableFx.sound("bass.wav", 0.5, 0.8)
+	Sfx.play("softThump", { at = r.home.Position })
 	-- Every chip on the table jumps and rattles back down.
-	Sfx.play("chipClack", { at = r.home.Position })
+	Sfx.play("chipClack", { at = r.home.Position, volume = 0.5 })
 	Sfx.play("chipClatter", { at = r.home.Position })
 	task.delay(0.22, Sfx.play, "chipClatter", { at = r.home.Position, volume = 0.6, speed = 1.12 })
 	task.delay(0.55, ChipStacks.setAway, true) -- nothing may stand in front of the wheel
