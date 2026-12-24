@@ -31,14 +31,15 @@ local SPOT_RADIUS = 5.9 -- the free space the sizes below are made for; other ta
 local CARD = Vector3.new(1.5, 0.03, 2.1) -- a card in the middle
 local DEALT = 1 / 3 -- how big a card still is in the dealer's hand
 local PICK = Vector3.new(0.9, 0.03, 1.26) -- a pick in front of a player
-local CANVAS = Vector2.new(300, 420)
+local DRAWN = Vector2.new(130, 182) -- a card face as it is laid out: text stops growing at 100...
+local SHARP = 2.4 -- ...so it is laid out small and enlarged this much
 local PER_ROW = 6
 local FOV = 44
-local PITCH = math.rad(50) -- how steeply the camera looks down on the table
+local PITCH = math.rad(44) -- how steeply the camera looks down on the table
 local HEAP_TOWERS = 5
-local HEAP_VALUE = 60 -- points for each chip in the pile
+local HEAP_VALUE = 40 -- points for each chip in the pile
 local HEAP_MOST = 45
-local BANK_VALUE = 200 -- points for each chip in front of a player
+local BANK_VALUE = 75 -- points for each chip in front of a player
 local BANK_MOST = 20
 local CHIP_H = 0.14
 local PRIZE_CHIPS = 9
@@ -200,7 +201,7 @@ end
 -- Everyone's place, the cards and the dealer.
 local function watchTable(ease: number?)
 	local s = stage :: any
-	local points = { s.frame * Vector3.new(0, 2.2, -8.6 * s.scale) }
+	local points = { s.frame * Vector3.new(0, 2.8, -9.6 * s.scale) }
 	for _, p in state.players do
 		local area = marker(`CardArea_{p.seat}`)
 		if area then
@@ -221,8 +222,8 @@ local function watchCards()
 		local points = {}
 		for _, card in row do
 			for _, x in { -1, 1 } do
-				table.insert(points, card.at * Vector3.new(x * CARD.X * 0.9, 0, CARD.Z * 0.7))
-				table.insert(points, card.at * Vector3.new(x * CARD.X * 0.9, 0.6, -CARD.Z * 0.7))
+				table.insert(points, card.at * Vector3.new(x * CARD.X * 1.2, 0, CARD.Z))
+				table.insert(points, card.at * Vector3.new(x * CARD.X * 1.2, 0.6, -CARD.Z))
 			end
 		end
 		return points
@@ -236,11 +237,18 @@ local function side(part: BasePart, face: Enum.NormalId, draw: (Frame) -> ())
 	gui.Name = face.Name
 	gui.Face = face
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	gui.CanvasSize = CANVAS
+	-- On top of a part the canvas runs along its Z, so the card is drawn turned a quarter.
+	gui.CanvasSize = Vector2.new(DRAWN.Y, DRAWN.X) * SHARP
 	gui.LightInfluence = 0.5
 	local holder = Instance.new("Frame")
-	holder.Size = UDim2.fromScale(1, 1)
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.5)
+	holder.Size = UDim2.fromOffset(DRAWN.X, DRAWN.Y)
+	holder.Rotation = 90
 	holder.BorderSizePixel = 0
+	local scale = Instance.new("UIScale")
+	scale.Scale = SHARP
+	scale.Parent = holder
 	holder.Parent = gui
 	draw(holder)
 	gui.Parent = part
@@ -333,13 +341,19 @@ local function sweep(card: Card, delay: number)
 	end)
 end
 
+-- How big the cards are drawn with `count` of them out: bigger while there are few.
+local function rowScale(count: number): number
+	return math.clamp(6.2 / count, 1, 1.6)
+end
+
 -- Where card `i` of `count` lies: rows of six, seven only when all twelve numbers are out.
 local function rowSlot(i: number, count: number): CFrame
 	local s = stage :: any
 	local per = if count > PER_ROW * 2 then PER_ROW + 1 else PER_ROW
 	local line, rows = (i - 1) // per, math.ceil(count / per)
 	local across = math.min(per, count - line * per)
-	local x = ((i - 1) % per - (across - 1) / 2) * CARD.X * (if per > PER_ROW then 1.04 else 1.12)
+	local gap = CARD.X * rowScale(count) * (if per > PER_ROW then 1.04 else 1.1)
+	local x = ((i - 1) % per - (across - 1) / 2) * gap
 	local z = if rows == 1 then 0.4 else -1.05 + line * CARD.Z * 1.08
 	return s.frame * CFrame.new(x * s.scale, CARD.Y / 2 + 0.01, z * s.scale)
 end
@@ -641,7 +655,7 @@ end
 -- Slides the cards already out into their places for a row of `count`.
 local function makeRoom(count: number)
 	for i, card in row do
-		move(card, 0.3, { to = rowSlot(i, count) })
+		move(card, 0.3, { to = rowSlot(i, count), scale = rowScale(count) })
 	end
 end
 
@@ -659,7 +673,7 @@ local function dealCard(value: number, slot: number, turnAt: number, turned: num
 		card.scale = DEALT
 		place(card)
 		card.part.Parent = folder
-		move(card, DealersRun.LAND - DEAL_RELEASE, { to = goal, scale = 1, hop = 0.7 })
+		move(card, DealersRun.LAND - DEAL_RELEASE, { to = goal, scale = rowScale(slot), hop = 0.7 })
 		Sfx.play("cardDeal", { at = from })
 	end)
 	at(turnAt, function()
@@ -938,7 +952,7 @@ local function setUp()
 	end
 	for i = 1, if state.phase == "shuffle" then 0 else shown do
 		local card = newRowCard(state.out[i], rowSlot(i, shown))
-		card.turn = 0
+		card.turn, card.scale = 0, rowScale(shown)
 		place(card)
 		row[i] = card
 	end
