@@ -1,4 +1,4 @@
--- Packs the chip shop's chairs into one file: src/shared/Models/Chairs.rbxm.
+-- Packs the chip shop's chairs and the VIP one into one file: src/shared/Models/Chairs.rbxm.
 --     lune run tools/models/chairs        (from the repo root)
 --
 -- A Folder with one Model per chair, named by its shop id; "_short" is the version for seats
@@ -20,11 +20,13 @@ local METAL, PLASTIC, LEATHER = Enum.Material.Metal, Enum.Material.SmoothPlastic
 -- { colour, material, reflectance }
 local GOLD = { rgb(214, 164, 62), METAL, 0.12 }
 local PALE = { rgb(255, 218, 122), METAL, 0.12 }
-local VELVET = { rgb(104, 52, 172), PLASTIC, 0 }
+local VELVET = { rgb(100, 45, 150), PLASTIC, 0 }
 local BLACK = { rgb(30, 27, 34), LEATHER, 0 }
-local JEWEL = { rgb(170, 90, 255), Enum.Material.Neon, 0 }
+local JEWEL = { rgb(140, 92, 255), Enum.Material.Neon, 0 }
 local PEARL = { rgb(250, 244, 232), PLASTIC, 0.15 }
-local GLOW = { rgb(255, 200, 104), Enum.Material.Neon, 0 }
+local GLOW = { rgb(240, 172, 130), Enum.Material.Neon, 0 } -- reads as warm gold in this room
+local GOLD_LEATHER = { rgb(236, 190, 88), PLASTIC, 0.08 }
+local DIAMOND = { rgb(236, 242, 255), PLASTIC, 0.35 }
 
 local function throne(tag)
 	return {
@@ -49,6 +51,19 @@ local function royal(tag)
 	}
 end
 
+local function winged(tag)
+	return {
+		[`Gold{tag}Wings`] = GOLD,
+		[`Gold{tag}Plume`] = PALE,
+		[`Gold{tag}Pale`] = PALE,
+		[`Gold{tag}Soft`] = GOLD_LEATHER,
+		[`Gold{tag}Gems`] = DIAMOND,
+		GoldSeat = GOLD_LEATHER,
+		GoldBase = GOLD,
+		GoldGems = DIAMOND,
+	}
+end
+
 local CHAIRS = {
 	seat_velvet = { VelvetShell = VELVET, VelvetCushion = VELVET, VelvetGold = PALE },
 	seat_vip = { VipShell = BLACK, VipTufts = BLACK, VipGold = PALE, VipGlow = GLOW },
@@ -56,6 +71,8 @@ local CHAIRS = {
 	seat_goldthrone_short = throne("Short"),
 	seat_royal = royal("Tall"),
 	seat_royal_short = royal("Short"),
+	seat_vipgold = winged("Tall"),
+	seat_vipgold_short = winged("Short"),
 }
 
 local function sorted(t)

@@ -148,70 +148,12 @@ BUILDERS.seat_royal = function(model: Model, cf: CFrame, limit: number)
 	light.Parent = lamp
 end
 
--- VIP: the room's own host armchair, every piece of it in gold. A copy of the map's chair, so
--- it has the same shape and quality as the furniture round it, and never blocks the view.
-local GOLD_CHAIR = {
-	Shell = { Color3.fromRGB(214, 164, 62), Enum.Material.Metal },
-	Trim = { Color3.fromRGB(255, 218, 122), Enum.Material.Metal },
-	Leg = { Color3.fromRGB(232, 184, 80), Enum.Material.Metal },
-	Soft = { Color3.fromRGB(236, 190, 88), Enum.Material.SmoothPlastic }, -- pads and cushion
-}
-local GOLD_CROWN = Color3.fromRGB(255, 222, 130)
-
-BUILDERS.seat_vipgold = function(model: Model, cf: CFrame, _limit: number)
-	local host = context.tableSeats[context.hostSeat]
-	if not host then
-		return
-	end
-	for _, piece in host:GetChildren() do
-		if piece:IsA("BasePart") then
-			local look = GOLD_CHAIR.Soft
-			for key, value in GOLD_CHAIR do
-				if string.find(piece.Name, key, 1, true) then
-					look = value
-				end
-			end
-			local copy = piece:Clone()
-			copy:ClearAllChildren()
-			copy.Anchored = true
-			copy.CanCollide = false
-			copy.CanQuery = false
-			copy.CanTouch = false
-			copy.LocalTransparencyModifier = 0 -- the host's own chair may be hidden right now
-			copy.Transparency = 0
-			copy.Color = look[1]
-			copy.Material = look[2]
-			copy.Reflectance = if look == GOLD_CHAIR.Soft then 0.08 else 0.12
-			copy.CFrame = cf * host.CFrame:ToObjectSpace(piece.CFrame)
-			copy.Parent = model
-		end
-	end
-	-- A crown on the outside of the back, facing the room: a band and three points.
-	local crown = cf * CFrame.new(0, 2.1, 1.97)
-	local function gold(at: CFrame, size: Vector3, shape: Enum.PartType?)
-		part(model, crown * at, size, GOLD_CROWN, Enum.Material.Metal, shape)
-	end
-	gold(CFrame.new(0, 0, 0), Vector3.new(1.3, 0.14, 0.12))
-	gold(CFrame.new(0, 0.24, 0), Vector3.new(1.3, 0.22, 0.09))
-	for i = -1, 1 do
-		local tall = if i == 0 then 0.62 else 0.48
-		for _, side in { -1, 1 } do
-			-- Two wedges back to back make one point (a wedge slopes along its Z).
-			gold(
-				CFrame.new(i * 0.43 + side * 0.1075, 0.35 + tall / 2, 0)
-					* CFrame.Angles(0, side * math.pi / -2, 0),
-				Vector3.new(0.09, tall, 0.215),
-				Enum.PartType.Wedge
-			)
-		end
-		gold(CFrame.new(i * 0.43, 0.4 + tall, 0), Vector3.one * 0.17, Enum.PartType.Ball)
-	end
+-- VIP: a chair of gold from top to bottom, with spread wings, diamonds and a crown.
+local vipChair = chairModel("seat_vipgold")
+BUILDERS.seat_vipgold = function(model: Model, cf: CFrame, limit: number)
+	vipChair(model, cf, limit)
 	backLight(model, cf, 2.4, 0.9)
 end
-
--- Every chair brings its own feet, so at the table the map's are hidden too. On the sofas the
--- gold chair keeps the sofa's base under it; the others stand on the floor by themselves.
-local ON_SOFA_BASE = { seat_vipgold = true }
 
 ---------------------------------------------------------------- showing
 
@@ -328,8 +270,7 @@ local function refresh(player: Player)
 	end
 	local hidden = { seat }
 	for _, p in seat:GetDescendants() do
-		local kept = p.Name == "Leg" and ON_SOFA_BASE[item.id] and seat.Parent ~= context.tableSeats[1].Parent
-		if p:IsA("BasePart") and not kept then
+		if p:IsA("BasePart") then
 			table.insert(hidden, p)
 		end
 	end

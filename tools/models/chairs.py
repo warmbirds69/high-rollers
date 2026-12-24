@@ -1,4 +1,4 @@
-"""Builds the chip shop's four chairs, from code, with Blender's Python module.
+"""Builds the chip shop's chairs and the VIP one, from code, with Blender's Python module.
 
     pip install bpy==5.3.1
     python tools/models/chairs.py            (from the repo root)
@@ -23,7 +23,7 @@ import bpy  # first: it provides bmesh and mathutils
 import bmesh  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lounge import ROOT, Shape, box, lathe, round_rect, slab, tube  # noqa: E402
+from lounge import ROOT, Shape, box, lathe, round_rect, slab, tube, wrap  # noqa: E402
 
 FLOOR = -1.8
 SHORT = 4.15  # SeatStyles.limitAt is 4.18 on seat 4 and 4.80 on seat 5
@@ -597,6 +597,167 @@ for x in (-1.95, 1.95):
 base.join(box(3.9, 0.3, 2.8, 0, -0.42, 0.0, 0.04, 2))
 save("RoyalBase", base)
 save("RoyalStuds", studs, sharp=20)
+
+
+# ------------------------------------------------------------------ VIP Gold Chair: golden wings
+def feather(x, y, z, angle, length, width, curl=18, thick=0.075):
+    """One feather from its root at x, y, pointing angle degrees off straight up and curling
+    further out. It has a quill and a rounded vane on both faces."""
+    ns, nt = 12, 8
+    verts, faces = [], []
+    px, py = x, y
+    line = []
+    steps = [math.sin(math.pi / 2 * i / ns) for i in range(ns + 1)]  # closer together at the tip
+    for i, s in enumerate(steps):
+        a = math.radians(angle + curl * (s - 0.35))
+        line.append((px, py, a))
+        if i < ns:
+            px += math.sin(a) * length * (steps[i + 1] - s)
+            py += math.cos(a) * length * (steps[i + 1] - s)
+    for sign in (-1, 1):
+        for i, (cx, cy, a) in enumerate(line):
+            s = steps[i]
+            w = width / 2 * (0.45 + 0.55 * math.sin(math.pi * min(1, s * 1.25 + 0.1) / 2)) * math.sqrt(max(0, 1 - max(0, (s - 0.62) / 0.38) ** 2))
+            for j in range(nt + 1):
+                t = -1 + 2 * j / nt
+                vane = (1 - t * t) ** 0.5 * thick * (0.35 + 0.65 * min(1, 3 * (1 - s)))
+                quill = 0.035 * max(0, 1 - abs(t) * 4) * (1 - s)
+                verts.append((cx + math.cos(a) * w * t, cy - math.sin(a) * w * t, z + sign * (vane + quill)))
+        base = len(verts) - (ns + 1) * (nt + 1)
+        for i in range(ns):
+            for j in range(nt):
+                q = base + i * (nt + 1) + j
+                quad = (q, q + 1, q + nt + 2, q + nt + 1)
+                faces.append(quad if sign > 0 else tuple(reversed(quad)))
+    start = (ns + 1) * (nt + 1)
+    faces.append(tuple(list(range(nt + 1)) + [start + j for j in range(nt, -1, -1)]))
+    return Shape().add(verts, faces)
+
+
+def gem(x, y, z, r):
+    """A cut diamond facing the table."""
+    outline = [(0, r * 0.42), (r * 0.55, r * 0.42), (r, r * 0.1), (r, 0), (0, -r * 0.5)]
+    return lathe(outline, 8, closed=False).warp(lambda a, b, c: (x + a, y + c, z - b))
+
+
+def winged(tag, height, lift):
+    """lift 1 is the tall chair; less lowers the wings and spreads them flatter."""
+    gold, pale, soft, gems, plume = Shape(), Shape(), Shape(), Shape(), Shape()
+    short = lift < 1
+    # Rows of feathers that overlap like shingles: the longest in the middle, shorter ones on
+    # both sides of them, so the wings are full from behind too.
+    rows = (
+        # shape, count, roots from, to, angles, lengths, width, z
+        (gold, 9, (1.05, 3.05), (1.35, 0.95), (13, 102), (2.75, 1.45), 0.52, 1.72),
+        (plume, 8, (1.0, 2.95), (1.3, 1.0), (16, 100), (1.85, 1.05), 0.46, 1.58),
+        (plume, 8, (1.0, 2.95), (1.3, 1.0), (16, 100), (1.7, 0.95), 0.46, 1.88),
+        (gold, 7, (0.95, 2.85), (1.25, 1.1), (20, 98), (1.1, 0.72), 0.42, 1.44),
+    )
+    for shape, count, a, b, turn, reach, width, z in rows:
+        for i in range(count):
+            t = i / (count - 1)
+            bow = math.sin(math.pi * t) * 0.28
+            x, y = lerp(a[0], b[0], t) + bow, lerp(a[1], b[1], t) * lerp(1, 0.86, short)
+            angle = lerp(turn[0] + (26 if short else 0), turn[1], t)
+            length = lerp(reach[0] * lift, reach[1], ease(t))
+            f = feather(x, y, z + 0.028 * (i % 2), angle, length, width)
+            shape.join(f, mirror(f))
+    # The shoulder of each wing.
+    bone = smooth([(0.75, 3.3 * lerp(1, 0.8, short), 1.5), (1.15, 3.12 * lerp(1, 0.82, short), 1.44), (1.42, 2.3 * lerp(1, 0.86, short), 1.4), (1.4, 1.5, 1.4), (1.5, 1.0, 1.4)], 6)
+    pale.join(both(tube(bone, 0.13, 10)))
+
+    # The back: a tall oval, buttoned in gold leather, with diamonds round its frame.
+    top = height
+    mid, half, rise = top * 0.5 + 0.05, 1.22, top * 0.5 - 0.05
+
+    def oval(a, grow=0.0):
+        return (half + grow) * math.sin(a), mid + (rise + grow) * math.cos(a)
+
+    circle = [2 * math.pi * i / 72 for i in range(74)]
+    pale.join(tube([(*oval(a), 1.3) for a in circle], 0.13, 12))
+    gold.join(tube([(*oval(a, 0.14), 1.42) for a in circle], 0.13, 12))
+    gold.join(tube([(*oval(a), 1.58) for a in circle], 0.13, 12))
+    count = 24 if not short else 20
+    for i in range(count):
+        a = 2 * math.pi * (i + 0.5) / count
+        if math.cos(a) > -0.62:
+            gems.join(gem(*oval(a), 1.19, 0.105))
+
+    def place(u, v):
+        y = lerp(0.05, top - 0.12, v)
+        w = half * math.sqrt(max(0.0, 1 - ((y - mid) / rise) ** 2))
+        return (u * max(w, 0.3), y, 1.38), (0, 0, -1)
+
+    rows_up = max(3, round(top / 0.85))
+    cushioned = pillow(place, 0.34, 60, 68, tufts(6, rows_up), 0.12, back=0.26)
+    soft.join(cushioned)
+    pale.join(buttons(place, 6, rows_up, 0.12, 0.07, 0.78))
+    # VIP in raised letters on the outside of the back.
+    k = 1.15 if not short else 1.0
+    y0 = mid + 0.1
+    letters = [
+        [(-0.72, 0.36), (-0.46, -0.36), (-0.2, 0.36)],
+        [(0.02, 0.36), (0.02, -0.36)],
+        [(0.26, -0.36), (0.26, 0.36), (0.5, 0.36), (0.66, 0.28), (0.7, 0.16), (0.66, 0.04), (0.5, -0.04), (0.26, -0.04)],
+    ]
+    for points in letters:
+        path = [(x * k, y0 + y * k, 1.68) for x, y in points]
+        pale.join(tube(path, 0.075, 8))
+        for q in path:
+            pale.join(ball(*q, 0.075, 8))
+    # The crown.
+    size = 0.72 if not short else 0.5
+    g, j, p = crown(size, top + 0.02, 1.45)
+    pale.join(g)
+    gems.join(j, p)
+    save(f"Gold{tag}Wings", gold)
+    save(f"Gold{tag}Plume", plume)
+    save(f"Gold{tag}Pale", pale)
+    save(f"Gold{tag}Soft", soft, sharp=70)
+    save(f"Gold{tag}Gems", gems, sharp=20)
+
+
+winged("Tall", 4.45, 1.0)
+winged("Short", 3.2, 0.62)
+# The tub: the low curved arms of the room's own chairs, quilted inside.
+
+
+def tub_top(t):
+    return 1.22 - 0.1 * math.cos(math.pi * t)
+
+
+seat, line = cushion(3.7, 2.8, -0.12, -0.42, 0.3, 0.22, 0.6)
+tub = wrap(math.radians(104), 2.25, 1.7, 0.44, -0.66, tub_top, 44, 0.2, 5)
+save("GoldSeat", seat, tub)
+base = Shape().join(ring(line, -0.05, 0.05))
+for height, r in ((1.32, 0.07), (-0.5, 0.06)):
+    base.join(tube([((2.25 + (0 if height > 0 else 0.23)) * math.sin(a), height if height < 0 else tub_top(a / math.radians(104)) + 0.02, (1.7 + (0 if height > 0 else 0.23)) * math.cos(a)) for a in [math.radians(-104 + 208 * i / 60) for i in range(61)]], r, 8))
+gemstones = Shape()
+for side in (-1, 1):
+    a = math.radians(104) * side
+    x, z = 2.25 * math.sin(a), 1.7 * math.cos(a)
+    base.join(post(x, z - 0.12, [(0.2, -0.75), (0.2, -0.62), (0.13, -0.5), (0.13, 0.85), (0.22, 1.0), (0.24, 1.16), (0.14, 1.26)], 18))
+    base.join(ball(x, 1.4, z - 0.12, 0.2, 16))
+# A round plinth: a fluted drum on two wide steps, with a belt of diamonds.
+base.join(lathe([(0, -0.6), (1.95, -0.6), (2.02, -0.66), (1.95, -0.74), (1.5, -0.82), (0, -0.82)], 56, closed=False))
+verts, faces = [], []
+SEG = 144
+for y, r in ((-0.8, 1.5), (-1.0, 1.28), (-1.25, 1.28), (-1.46, 1.55)):
+    for i in range(SEG):
+        a = 2 * math.pi * i / SEG
+        q = r - 0.1 + 0.1 * abs(math.sin(a * 18))
+        verts.append((math.sin(a) * q, y, math.cos(a) * q))
+for k in range(3):
+    for i in range(SEG):
+        j = (i + 1) % SEG
+        faces.append((k * SEG + i, k * SEG + j, (k + 1) * SEG + j, (k + 1) * SEG + i))
+base.add(verts, faces)
+base.join(lathe(round_rect(0.02, 1.85, -1.62, -1.44, 0.05, 2), 64), lathe(round_rect(0.02, 2.15, FLOOR, -1.6, 0.06, 2), 64))
+for i in range(28):
+    a = 2 * math.pi * i / 28
+    gemstones.join(gem(0, -0.67, -2.0, 0.09).moved(turn=math.degrees(a)))
+save("GoldBase", base)
+save("GoldGems", gemstones, sharp=20)
 
 
 # ------------------------------------------------------------------ write the files
