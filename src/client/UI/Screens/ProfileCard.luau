@@ -1,32 +1,29 @@
 --!nonstrict
--- Profile card that pops up next to a name or avatar (the references' profile popover).
--- Shows the player's saved stats from their profile (Profile_Get) and Roblox's own
--- social actions: Add friend and Block use Roblox's prompts, View avatar opens Roblox's
--- avatar inspect menu. Reporting stays in the Roblox menu (Esc > Report).
+-- Small player card that pops up next to a name or avatar: picture, karma, the main
+-- action and how loud they sound to you. Clicking the top opens the full profile
+-- (ProfilePanel). The ••• button lists everything else you can do, plus the host's
+-- controls for the room host. Add friend, Block and View avatar use Roblox's own prompts;
+-- reporting only exists in the Roblox menu, so that entry says where to find it.
 --
--- One card at a time. It closes on a click outside it, on Esc, or with the x.
+-- One card at a time. It closes on a click outside it or on Esc.
 -- Usage: ProfileCard.attach(guiObject, userId) makes any element open the card.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
-local ProfileSchema = require(ReplicatedStorage.Shared.Data.ProfileSchema)
-local EconomyRules = require(ReplicatedStorage.Shared.Economy.EconomyRules)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
+local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
 local Button = require(script.Parent.Parent.Components.Button)
 local Chip = require(script.Parent.Parent.Components.Chip)
-local IconButton = require(script.Parent.Parent.Components.IconButton)
-local Skeleton = require(script.Parent.Parent.Components.Skeleton)
 local Slider = require(script.Parent.Parent.Components.Slider)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local VoiceController = require(script.Parent.Parent.Parent.Controllers.VoiceController)
@@ -34,14 +31,18 @@ local SeatPicker = require(script.Parent.SeatPicker)
 local CustomizePanel = require(script.Parent.CustomizePanel)
 local CosmeticStyle = require(script.Parent.Parent.Core.CosmeticStyle)
 local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
+local Interact = require(script.Parent.Parent.Core.Interact)
+local Motion = require(script.Parent.Parent.Core.Motion)
+local KarmaPill = require(script.Parent.Parent.Components.KarmaPill)
+local RoomCamera = require(script.Parent.Parent.Parent.Controllers.RoomCamera)
 local PanelHost = require(script.Parent.PanelHost)
+local ProfilePanel = require(script.Parent.ProfilePanel)
 
 local ProfileCard = {}
 
 local WIDTH = 300
 local GAP = 8
-
-local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
+local PHONE_TOP_ROW = 52 -- space the buttons along the top take on a phone
 
 local current: Frame? = nil
 local token = 0
@@ -52,11 +53,6 @@ local function hostUserId(): number
 	return if type(id) == "number" then id else 0
 end
 
-local function monthYear(timestamp: number): string
-	local date = os.date("*t", timestamp)
-	return `{MONTHS[date.month]} {date.year}`
-end
-
 function ProfileCard.close()
 	token += 1
 	if current then
@@ -65,62 +61,40 @@ function ProfileCard.close()
 	end
 end
 
--- A bright band that sweeps along an XP bar fill, over and over.
-local function addShine(fill: Frame)
-	local gradient = Instance.new("UIGradient")
-	gradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-		ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1)),
-	})
-	gradient.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.4, 1),
-		NumberSequenceKeypoint.new(0.5, 0.35),
-		NumberSequenceKeypoint.new(0.6, 1),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	local overlay = Instance.new("Frame")
-	overlay.Name = "Shine"
-	overlay.BackgroundColor3 = Color3.new(1, 1, 1)
-	overlay.Size = UDim2.fromScale(1, 1)
-	overlay.ZIndex = fill.ZIndex + 1
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(1, 0)
-	corner.Parent = overlay
-	gradient.Parent = overlay
-	overlay.Parent = fill
-	gradient.Offset = Vector2.new(-1, 0)
-	TweenService:Create(
-		gradient,
-		TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, false, 0.6),
-		{ Offset = Vector2.new(1, 0) }
-	):Play()
-end
-
-local function statCell(label: string, order: number): (Frame, (string?) -> ())
-	local holder: Frame = Create("Frame", {
+-- One line of the ••• menu. Returns the button and a function that renames it.
+local function menuItem(
+	icon: string,
+	label: string,
+	order: number,
+	color: Color3?,
+	run: () -> ()
+): (TextButton, (string) -> ())
+	local text = Style.text("BodyStrong", label, { LayoutOrder = 2, TextColor3 = color or Theme.Color.Text })
+	local button: TextButton = Create("TextButton", {
 		Name = label,
-		BackgroundColor3 = Theme.Color.Card,
+		Text = "",
+		BackgroundColor3 = Theme.Color.CardHover,
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, if Viewport.isPhone() then 30 else 34),
 		LayoutOrder = order,
 		Children = {
-			Style.corner(Theme.Radius.Control),
-			Style.padding(8, 10, 8, 10),
-			Style.list(Enum.FillDirection.Vertical, 2, Enum.HorizontalAlignment.Left),
-			Style.text("Label", string.upper(label), { LayoutOrder = 1 }),
+			Style.corner(8),
+			Style.padding(0, 10),
+			Style.list(
+				Enum.FillDirection.Horizontal,
+				10,
+				Enum.HorizontalAlignment.Left,
+				Enum.VerticalAlignment.Center
+			),
+			Style.icon(icon, 18, color or Theme.Color.Text, { LayoutOrder = 1 }),
+			text,
 		},
 	})
-	local value = Skeleton.new(UDim2.fromOffset(70, 16), 4, 2)
-	value.Parent = holder
-	local function set(text: string?)
-		value:Destroy()
-		value = Style.text("BodyStrong", text or "–", { LayoutOrder = 2 })
-		value.Parent = holder
-	end
-	return holder, set
-end
-
-local function action(label: string, variant: string, order: number, width: UDim, run: () -> ()): any
-	local button = Button.new({ text = label, variant = variant, layoutOrder = order, width = width })
+	Interact.attach(button, {
+		hover = function(v)
+			Motion.play(button, "Hover", { BackgroundTransparency = if v then 0 else 1 })
+		end,
+	})
 	button.Activated:Connect(function()
 		local ok, err = pcall(run)
 		if not ok then
@@ -128,7 +102,19 @@ local function action(label: string, variant: string, order: number, width: UDim
 			Toast.show("That isn't available right now.", "error", 3)
 		end
 	end)
-	return button
+	return button, function(value: string)
+		text.Text = value
+	end
+end
+
+local function menuLine(order: number): Frame
+	return Create("Frame", {
+		Name = "Line",
+		BackgroundColor3 = Theme.Color.Rim,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 2),
+		LayoutOrder = order,
+	})
 end
 
 -- Opens the card for userId next to `anchor` (a GuiObject on screen).
@@ -164,21 +150,52 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 	catcher.Activated:Connect(ProfileCard.close)
 
 	---------------------------------------------------------------- header
-	local closeButton = IconButton.new({
-		icon = "x",
-		art = "close",
-		accessibleName = "Close",
-		variant = "danger",
-		size = 34,
-	})
-	closeButton.Instance.AnchorPoint = Vector2.new(1, 0)
-	closeButton.Instance.Position = UDim2.new(1, 0, 0, 0)
-	closeButton.Activated:Connect(ProfileCard.close)
+	local function openProfile()
+		ProfileCard.close()
+		ProfilePanel.open(userId)
+	end
+
+	-- ••• (only on someone else's card)
+	local dots: TextButton? = nil
+	if target and not isMe then
+		local button: TextButton = Create("TextButton", {
+			Name = "More",
+			Text = "",
+			BackgroundColor3 = Theme.Color.ButtonDark,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.fromScale(1, 0),
+			Size = UDim2.fromOffset(38, 34),
+			ZIndex = 4,
+			Children = { Style.corner(Theme.Radius.Control) },
+		})
+		Chunky.dress(button)
+		for i = -1, 1 do
+			Create("Frame", {
+				Name = "Dot",
+				BackgroundColor3 = Theme.Color.Text,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0.5, i * 8, 0.5, -1),
+				Size = UDim2.fromOffset(5, 5),
+				Children = { Style.corner(Theme.Radius.Pill) },
+				Parent = button,
+			})
+		end
+		Interact.attach(button, {
+			hover = function(v)
+				Motion.play(button, "Hover", {
+					BackgroundColor3 = if v
+						then Theme.Color.ButtonDark:Lerp(Color3.new(1, 1, 1), 0.12)
+						else Theme.Color.ButtonDark,
+				})
+			end,
+		})
+		dots = button
+	end
 
 	local tags: Frame = Create("Frame", {
 		Name = "Tags",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(0, 24),
+		Size = UDim2.fromOffset(0, 26),
 		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = 3,
 		Children = {
@@ -188,13 +205,20 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 				Enum.HorizontalAlignment.Left,
 				Enum.VerticalAlignment.Center
 			),
+			KarmaPill.new({ userId = userId, layoutOrder = 0 }),
+			if target and target:GetAttribute("HR_VIP") == true
+				then Chip.new({ text = "VIP", tone = "gold", icon = "star", layoutOrder = 1 }).Instance
+				else nil,
 			if isHost
 				then Chip.new({ text = "Host", tone = "gold", icon = "crown", layoutOrder = 1 }).Instance
 				else nil,
 			if isMe then Chip.new({ text = "You", tone = "purple", layoutOrder = 2 }).Instance else nil,
 		},
 	})
-	tags.Visible = isHost or isMe
+	-- Already friends: a small tag beside the karma.
+	local friendsTag = Chip.new({ text = "Friends", tone = "purple", layoutOrder = 3 }).Instance
+	friendsTag.Visible = false
+	friendsTag.Parent = tags
 
 	-- Equipped title, beside the @name (hidden for "No title").
 	local titleLabel = Style.text("BodyStrong", "", { LayoutOrder = 2, Visible = false })
@@ -208,7 +232,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 	local header: Frame = Create("Frame", {
 		Name = "Header",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(WIDTH - 32, 64),
+		Size = UDim2.fromOffset(WIDTH - 32, 92),
 		LayoutOrder = 1,
 		Children = {
 			Avatar.new({
@@ -220,7 +244,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 				Name = "Names",
 				BackgroundTransparency = 1,
 				Position = UDim2.fromOffset(76, 0),
-				Size = UDim2.new(1, -76 - 28, 1, 0),
+				Size = UDim2.new(1, -76, 1, 0),
 				Children = {
 					Style.list(
 						Enum.FillDirection.Vertical,
@@ -231,7 +255,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 					Style.text("Heading", if target then target.DisplayName else "Player", {
 						LayoutOrder = 1,
 						AutomaticSize = Enum.AutomaticSize.None,
-						Size = UDim2.new(1, 0, 0, 24),
+						Size = UDim2.new(1, if isMe then 0 else -44, 0, 24),
 						TextTruncate = Enum.TextTruncate.AtEnd,
 					}),
 					Create("Frame", {
@@ -252,190 +276,41 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 						},
 					}),
 					tags,
+					Style.text("Meta", "Click to view profile", { LayoutOrder = 4 }),
 				},
 			}),
-			closeButton.Instance,
-		},
-	})
-
-	---------------------------------------------------------------- stats
-	local cellW = (WIDTH - 32 - 8) / 2
-	local since, setSince = statCell("Member since", 1)
-	local played, setPlayed = statCell("All-time chips", 2)
-	local created, setCreated = statCell("Rooms created", 3)
-	local visited, setVisited = statCell("Rooms visited", 4)
-	-- Career rank: full-width card in the same style as the stats, with an XP line.
-	local rankName = Style.text("BodyStrong", "–", { LayoutOrder = 2 })
-	local levelValue = Style.text("BodyStrong", "–", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 18),
-		TextXAlignment = Enum.TextXAlignment.Right,
-	})
-	local xpFill: Frame = Create("Frame", {
-		Name = "Fill",
-		BackgroundColor3 = Theme.Color.Purple,
-		Size = UDim2.fromScale(0, 1),
-		Children = { Style.corner(Theme.Radius.Pill) },
-	})
-	addShine(xpFill)
-	local rankCard: Frame = Create("Frame", {
-		Name = "Rank",
-		BackgroundColor3 = Theme.Color.Card,
-		Size = UDim2.fromOffset(WIDTH - 32, 58),
-		LayoutOrder = 1,
-		Children = {
-			Style.corner(Theme.Radius.Control),
-			Create("Frame", {
-				Name = "Left",
+			Create("TextButton", {
+				Name = "ViewProfile",
+				Text = "",
 				BackgroundTransparency = 1,
 				Size = UDim2.fromScale(1, 1),
-				Children = {
-					Style.padding(8, 10, 8, 10),
-					Style.list(Enum.FillDirection.Vertical, 2, Enum.HorizontalAlignment.Left),
-					Style.text("Label", "RANK", { LayoutOrder = 1 }),
-					rankName,
-				},
+				ZIndex = 3,
+				Events = { Activated = openProfile },
 			}),
-			Create("Frame", {
-				Name = "Right",
-				BackgroundTransparency = 1,
-				Size = UDim2.fromScale(1, 1),
-				Children = {
-					Style.padding(8, 10, 8, 10),
-					Style.text("Label", "LEVEL", {
-						AnchorPoint = Vector2.new(1, 0),
-						Position = UDim2.fromScale(1, 0),
-						TextXAlignment = Enum.TextXAlignment.Right,
-					}),
-					levelValue,
-				},
-			}),
-			Create("Frame", {
-				Name = "Xp",
-				BackgroundColor3 = Theme.Color.Base,
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1, -5),
-				Size = UDim2.new(1, -20, 0, 3),
-				Children = { Style.corner(Theme.Radius.Pill), xpFill },
-			}),
+			dots,
 		},
-	})
-	local function showRank()
-		local xp = if target then target:GetAttribute("HR_XP") else nil
-		local prestige = if target then target:GetAttribute("HR_Prestige") else nil
-		if type(xp) ~= "number" then
-			return
-		end
-		local level, into, need = EconomyRules.levelOf(xp)
-		local rank = EconomyRules.rankOf(level)
-		rankName.Text = rank.name
-		rankName.TextColor3 = Color3.fromHex(rank.color)
-		levelValue.Text = if type(prestige) == "number" and prestige > 0
-			then `{level}  ·  {prestige} Prestige`
-			else tostring(level)
-		xpFill.Size = UDim2.fromScale(math.clamp(into / need, 0, 1), 1)
-	end
-	if target then
-		local a = target:GetAttributeChangedSignal("HR_XP"):Connect(showRank)
-		local b = target:GetAttributeChangedSignal("HR_Prestige"):Connect(showRank)
-		holder.Destroying:Connect(function()
-			a:Disconnect()
-			b:Disconnect()
-		end)
-	end
-	showRank()
-
-	local stats: Frame = Create("Frame", {
-		Name = "Stats",
-		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(WIDTH - 32, 58 + 8 + 2 * 58 + 8),
-		LayoutOrder = 2,
-		Children = {
-			Style.list(Enum.FillDirection.Vertical, 8, Enum.HorizontalAlignment.Left),
-			rankCard,
-			Create("Frame", {
-				Name = "Grid",
-				BackgroundTransparency = 1,
-				Size = UDim2.fromOffset(WIDTH - 32, 2 * 58 + 8),
-				LayoutOrder = 2,
-				Children = {
-					Create("UIGridLayout", {
-						CellSize = UDim2.fromOffset(cellW, 58),
-						CellPadding = UDim2.fromOffset(8, 8),
-						SortOrder = Enum.SortOrder.LayoutOrder,
-					}),
-					since,
-					played,
-					created,
-					visited,
-				},
-			}),
-		},
-	})
-	local notice = Style.text("Meta", "", {
-		Name = "Notice",
-		LayoutOrder = 3,
-		Visible = false,
-		Size = UDim2.fromOffset(WIDTH - 32, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		TextWrapped = true,
 	})
 
-	---------------------------------------------------------------- actions (Roblox's own prompts)
-	local actions: Frame = Create("Frame", {
-		Name = "Actions",
-		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(WIDTH - 32, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = 4,
-		Visible = not isMe and target ~= nil,
-		Children = {
-			Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Center),
-		},
-	})
+	---------------------------------------------------------------- main action
+	local comment: Frame? = nil
 	if target and not isMe then
-		local half = UDim.new(0.5, -4)
-		local row: Frame = Create("Frame", {
-			Name = "Main",
-			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, Theme.Size.ControlHeight),
-			LayoutOrder = 1,
-			Children = {
-				Style.list(
-					Enum.FillDirection.Horizontal,
-					8,
-					Enum.HorizontalAlignment.Left,
-					Enum.VerticalAlignment.Center
-				),
-			},
-			Parent = actions,
+		local button = Button.new({
+			text = "Leave a comment",
+			variant = "primary",
+			art = "chat",
+			width = UDim.new(1, 0),
 		})
-		local addFriend = action("Add friend", "primary", 1, half, function()
-			StarterGui:SetCore("PromptSendFriendRequest", target)
-		end)
-		addFriend.Instance.Visible = false
-		addFriend.Instance.Parent = row
-		local friendsChip = Chip.new({ text = "Friends", tone = "purple", icon = "users", layoutOrder = 1 })
-		friendsChip.Instance.Visible = false
-		friendsChip.Instance.Parent = row
-		task.spawn(function()
-			local ok, friends = pcall(localPlayer.IsFriendsWith, localPlayer, userId)
-			if token ~= myToken then
-				return
-			end
-			addFriend.Instance.Visible = not (ok and friends)
-			friendsChip.Instance.Visible = ok and friends == true
-		end)
-		action("View avatar", "secondary", 2, half, function()
-			GuiService:InspectPlayerFromUserId(userId)
+		button.Activated:Connect(function()
 			ProfileCard.close()
-		end).Instance.Parent =
-			row
-		action("Block", "ghost", 2, UDim.new(1, 0), function()
-			StarterGui:SetCore("PromptBlockPlayer", target)
-			ProfileCard.close()
-		end).Instance.Parent =
-			actions
+			ProfilePanel.write(userId)
+		end)
+		comment = Create("Frame", {
+			Name = "Comment",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(WIDTH - 32, Theme.Size.ControlHeight),
+			LayoutOrder = 4,
+			Children = { button.Instance },
+		})
 	end
 
 	---------------------------------------------------------------- voice: mute for me
@@ -527,155 +402,159 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		})
 	end
 
-	---------------------------------------------------------------- host controls (room host only)
-	local hostTools: Frame? = nil
-	local inRoom = ReplicatedStorage:FindFirstChild("HR_Room") ~= nil
-	if target and inRoom and not isMe and not isHost and hostUserId() == localPlayer.UserId then
-		local half = UDim.new(0.5, -4)
-		local grid: Frame = Create("Frame", {
-			Name = "Grid",
-			BackgroundTransparency = 1,
-			Size = UDim2.fromOffset(WIDTH - 32, 0),
+	---------------------------------------------------------------- ••• menu
+	local menu: Frame? = nil
+	if target and dots then
+		local inRoom = ReplicatedStorage:FindFirstChild("HR_Room") ~= nil
+		local list: Frame = Create("Frame", {
+			Name = "Menu",
+			Active = true,
+			BackgroundColor3 = Theme.Color.CardRaised,
+			Size = UDim2.fromOffset(190, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
-			LayoutOrder = 2,
+			ZIndex = 10,
+			Visible = false,
 			Children = {
-				Create("UIGridLayout", {
-					CellSize = UDim2.new(half, UDim.new(0, Theme.Size.ControlHeight)),
-					CellPadding = UDim2.fromOffset(8, 8),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
+				Style.corner(Theme.Radius.Card),
+				Chunky.outline(),
+				Chunky.rim(),
+				Style.padding(6, 6),
+				Style.list(Enum.FillDirection.Vertical, 2, Enum.HorizontalAlignment.Left),
 			},
 		})
-		local busy = false
-		local function run(actionName: string, after: (() -> ())?)
-			if busy then
-				return
+		menu = list
+		local function add(icon: string, label: string, order: number, color: Color3?, run: () -> ())
+			local button, rename = menuItem(icon, label, order, color, run)
+			button.Parent = list
+			return button, rename
+		end
+
+		local addFriend = add("plus", "Add friend", 1, nil, function()
+			StarterGui:SetCore("PromptSendFriendRequest", target)
+			ProfileCard.close()
+		end)
+		addFriend.Visible = false
+		task.spawn(function()
+			local ok, friends = pcall(localPlayer.IsFriendsWith, localPlayer, userId)
+			if token == myToken then
+				addFriend.Visible = not (ok and friends)
+				friendsTag.Visible = ok and friends == true
 			end
-			busy = true
-			task.spawn(function()
-				local ok, result =
-					pcall(NetClient.invoke, "Host_Action", { action = actionName, userId = userId })
-				busy = false
-				if token ~= myToken then
+		end)
+		add("user", "View profile", 2, nil, openProfile)
+		add("smile", "View avatar", 3, nil, function()
+			GuiService:InspectPlayerFromUserId(userId)
+			ProfileCard.close()
+		end)
+		if inRoom then
+			local pinned = RoomCamera.pinned() == userId
+			add("eye", if pinned then "Unpin camera" else "Pin camera", 4, nil, function()
+				RoomCamera.pin(if pinned then nil else userId)
+				if not pinned then
+					Toast.show(`Camera pinned on {target.DisplayName}. Unpin it in the same menu.`, "info", 4)
+				end
+				ProfileCard.close()
+			end)
+		end
+		menuLine(5).Parent = list
+		add("x", "Block", 6, Theme.Color.DangerSoft, function()
+			StarterGui:SetCore("PromptBlockPlayer", target)
+			ProfileCard.close()
+		end)
+		add("triangle-alert", "Report player", 7, Theme.Color.DangerSoft, function()
+			ProfileCard.close()
+			Toast.show(
+				`To report @{target.Name}, open the Roblox menu (top left) and pick Report.`,
+				"info",
+				7
+			)
+		end)
+
+		-- Host controls (room host only)
+		if inRoom and not isHost and hostUserId() == localPlayer.UserId then
+			menuLine(8).Parent = list
+			Style.text("Label", "HOST CONTROLS", {
+				LayoutOrder = 9,
+				TextColor3 = Theme.Color.Gold,
+				AutomaticSize = Enum.AutomaticSize.None,
+				Size = UDim2.new(1, 0, 0, 20),
+				Children = { Style.padding(0, 10) },
+				Parent = list,
+			})
+			local busy = false
+			local function run(actionName: string, after: (() -> ())?)
+				if busy then
 					return
 				end
-				if ok and type(result) == "table" and result.ok then
-					if after then
-						after()
+				busy = true
+				task.spawn(function()
+					local ok, result =
+						pcall(NetClient.invoke, "Host_Action", { action = actionName, userId = userId })
+					busy = false
+					if token ~= myToken then
+						return
 					end
-				else
-					local message = if ok
-							and type(result) == "table"
-							and type(result.message) == "string"
-						then result.message
-						else "That didn't work. Try again in a moment."
-					Toast.show(message, "error", 3)
-				end
-			end)
-		end
-
-		local chat = Button.new({
-			text = "",
-			variant = "secondary",
-			art = "chat",
-			layoutOrder = 1,
-			width = half,
-		})
-		local voice =
-			Button.new({ text = "", variant = "secondary", icon = "mic-off", layoutOrder = 2, width = half })
-		local audience = Button.new({
-			text = "Change seat",
-			variant = "secondary",
-			art = "seat",
-			layoutOrder = 3,
-			width = half,
-		})
-		local remove = Button.new({
-			text = "Remove",
-			variant = "danger",
-			art = "leave",
-			layoutOrder = 5,
-			width = half,
-		})
-		-- Mods can pick the table's game, like the host.
-		local mod = Button.new({
-			text = "",
-			variant = "secondary",
-			art = "star",
-			layoutOrder = 4,
-			width = half,
-		})
-		for _, b in { chat, voice, audience, mod, remove } do
-			b.Instance.Parent = grid
-		end
-
-		local confirming = false
-		local function refresh()
-			chat:setText(if target:GetAttribute("HR_ChatMuted") == true then "Unmute chat" else "Mute chat")
-			voice:setText(
-				if target:GetAttribute("HR_VoiceMuted") == true then "Unmute voice" else "Mute voice"
-			)
-			mod:setText(if target:GetAttribute("HR_Mod") == true then "Remove mod" else "Make mod")
-			remove:setText(if confirming then "Tap to confirm" else "Remove")
-		end
-		refresh()
-		for _, name in { "HR_ChatMuted", "HR_VoiceMuted", "HR_Mod", "HR_Spot" } do
-			local conn = target:GetAttributeChangedSignal(name):Connect(refresh)
-			holder.Destroying:Connect(function()
-				conn:Disconnect()
-			end)
-		end
-
-		chat.Activated:Connect(function()
-			run(if target:GetAttribute("HR_ChatMuted") == true then "chatUnmute" else "chatMute")
-		end)
-		voice.Activated:Connect(function()
-			run(if target:GetAttribute("HR_VoiceMuted") == true then "voiceUnmute" else "voiceMute")
-		end)
-		mod.Activated:Connect(function()
-			run(if target:GetAttribute("HR_Mod") == true then "modRemove" else "modAdd")
-		end)
-		audience.Activated:Connect(function()
-			openPicker()
-		end)
-		remove.Activated:Connect(function()
-			if not confirming then
-				confirming = true
-				refresh()
-				task.delay(3, function()
-					confirming = false
-					if token == myToken then
-						refresh()
+					if ok and type(result) == "table" and result.ok then
+						if after then
+							after()
+						end
+					else
+						local message = if ok
+								and type(result) == "table"
+								and type(result.message) == "string"
+							then result.message
+							else "That didn't work. Try again in a moment."
+						Toast.show(message, "error", 3)
 					end
 				end)
-				return
 			end
-			run("remove", ProfileCard.close)
-		end)
-
-		hostTools = Create("Frame", {
-			Name = "HostTools",
-			BackgroundTransparency = 1,
-			Size = UDim2.fromOffset(WIDTH - 32, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			LayoutOrder = 6,
-			Children = {
-				Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Left),
-				Style.text("Label", "HOST CONTROLS", { LayoutOrder = 1, TextColor3 = Theme.Color.Gold }),
-				grid,
-			},
-		})
+			local function on(name: string): boolean
+				return target:GetAttribute(name) == true
+			end
+			local confirming = false
+			local _, chat = add("message-circle", "Mute chat", 10, nil, function()
+				run(if on("HR_ChatMuted") then "chatUnmute" else "chatMute")
+			end)
+			local _, voice = add("mic-off", "Mute voice", 11, nil, function()
+				run(if on("HR_VoiceMuted") then "voiceUnmute" else "voiceMute")
+			end)
+			add("armchair", "Change seat", 12, nil, function()
+				openPicker()
+			end)
+			-- Mods can pick the table's game, like the host.
+			local _, mod = add("star", "Make mod", 13, nil, function()
+				run(if on("HR_Mod") then "modRemove" else "modAdd")
+			end)
+			local remove: (string) -> ()
+			local function refresh()
+				chat(if on("HR_ChatMuted") then "Unmute chat" else "Mute chat")
+				voice(if on("HR_VoiceMuted") then "Unmute voice" else "Mute voice")
+				mod(if on("HR_Mod") then "Remove mod" else "Make mod")
+				remove(if confirming then "Tap to confirm" else "Remove from room")
+			end
+			_, remove = add("door-open", "Remove from room", 14, Theme.Color.DangerSoft, function()
+				if not confirming then
+					confirming = true
+					refresh()
+					task.delay(3, function()
+						confirming = false
+						if token == myToken then
+							refresh()
+						end
+					end)
+					return
+				end
+				run("remove", ProfileCard.close)
+			end)
+			refresh()
+			for _, name in { "HR_ChatMuted", "HR_VoiceMuted", "HR_Mod" } do
+				local conn = target:GetAttributeChangedSignal(name):Connect(refresh)
+				holder.Destroying:Connect(function()
+					conn:Disconnect()
+				end)
+			end
+		end
 	end
-
-	local reportHint = if target and not isMe
-		then Style.text("Meta", "To report someone, use the Roblox menu (Esc > Report).", {
-			Name = "ReportHint",
-			LayoutOrder = 7,
-			Size = UDim2.fromOffset(WIDTH - 32, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			TextWrapped = true,
-		})
-		else nil
 
 	local card: Frame = Create("Frame", {
 		Name = "Card",
@@ -690,14 +569,10 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			Style.padding(16, 16, 16, 16),
 			Style.list(Enum.FillDirection.Vertical, 12, Enum.HorizontalAlignment.Left),
 			header,
-			stats,
-			notice,
-			actions,
+			comment,
 			voiceRow,
 			customize,
 			selfSeat,
-			hostTools,
-			reportHint,
 		},
 		Parent = holder,
 	})
@@ -732,30 +607,34 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 	card:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 	place()
 
-	---------------------------------------------------------------- data
-	task.spawn(function()
-		local ok, result = pcall(NetClient.invoke, "Profile_Get", userId)
-		if token ~= myToken then
-			return
+	-- The menu opens under the ••• button, kept fully on screen.
+	local list = menu
+	local button = dots
+	if list and button then
+		list.Parent = holder
+		-- On a phone the host's longer menu would reach under the buttons along the top.
+		local top = if Viewport.isPhone() then PHONE_TOP_ROW else GAP
+		Layers.applyScale(list, nil, function(screen)
+			return screen - Vector2.new(GAP * 2, GAP + top)
+		end)
+		local function placeMenu()
+			local size = list.AbsoluteSize
+			local bounds = container.AbsoluteSize
+			local from = Layers.positionIn(container, button)
+			local x = from.X + button.AbsoluteSize.X - size.X
+			local y = from.Y + button.AbsoluteSize.Y + 6
+			list.Position = UDim2.fromOffset(
+				math.clamp(x, GAP, math.max(GAP, bounds.X - size.X - GAP)),
+				math.clamp(y, top, math.max(top, bounds.Y - size.Y - GAP))
+			)
 		end
-		if ok and type(result) == "table" and result.ok and type(result.profile) == "table" then
-			local p = result.profile
-			setSince(monthYear(p.memberSince))
-			setPlayed(ProfileSchema.formatCount(p.chipsEarned or 0))
-			setCreated(tostring(p.roomsCreated))
-			setVisited(tostring(p.roomsVisited))
-		else
-			for _, set in { setSince, setPlayed, setCreated, setVisited } do
-				set(nil)
-			end
-			notice.Text = if ok
-					and type(result) == "table"
-					and type(result.message) == "string"
-				then result.message
-				else "Couldn't load this profile. Try again in a moment."
-			notice.Visible = true
-		end
-	end)
+		list:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeMenu)
+		button:GetPropertyChangedSignal("AbsolutePosition"):Connect(placeMenu)
+		button.Activated:Connect(function()
+			list.Visible = not list.Visible
+			placeMenu()
+		end)
+	end
 end
 
 -- Opens the card at a screen point (clicking a player in the 3D room).

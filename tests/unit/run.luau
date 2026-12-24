@@ -15,6 +15,8 @@ for _, suite in
 		require("./Profile.spec"),
 		require("./ProfileService.spec"),
 		require("./Economy.spec"),
+		require("./Board.spec"),
+		require("./BoardService.spec"),
 		require("./CalledBluff.spec"),
 		require("./StopTheBall.spec"),
 		require("./DealersRun.spec"),
