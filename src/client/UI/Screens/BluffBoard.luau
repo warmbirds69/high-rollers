@@ -1,6 +1,5 @@
 --!nonstrict
--- Card-game players (Called Bluff, Hot Streak: a player may carry its own `line` text),
--- small and clean down the left edge: a round avatar per player
+-- Called Bluff players, small and clean down the left edge: a round avatar per player
 -- (Discord-style: their equipped frame, the voice halo that grows when they talk and
 -- the mic-off badge; 🤖 for AI players), a card-count badge on the avatar, and their
 -- name and chips beside it. Whoever's turn it is gets a gold ring that spins.
@@ -211,10 +210,7 @@ function BluffBoard.render(state)
 			row.frame.LayoutOrder = i
 			row.name.Text = if state.you == i then "You" else p.name
 			row.name.TextColor3 = if out then Theme.Color.TextMuted else Theme.Color.Text
-			row.chips.Text = if p.line
-				then p.line
-				elseif out then "Out"
-				else `{p.lives} chip{if p.lives == 1 then "" else "s"}`
+			row.chips.Text = if out then "Out" else `{p.lives} chip{if p.lives == 1 then "" else "s"}`
 			row.cards.Text = tostring(p.cards)
 			row.cards.Visible = not out
 			row.ring.Visible = state.turn == i and state.phase == "claim" and not out

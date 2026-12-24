@@ -22,7 +22,6 @@ local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local EconomyService = require(script.Parent.Parent.Common.EconomyService)
 local SeatService = require(script.Parent.SeatService)
-local TableGame = require(script.Parent.TableGame)
 
 local CalledBluffService = {}
 
@@ -133,7 +132,6 @@ local function finish(m: Match)
 	task.delay(8, function()
 		if match == m then
 			match = nil
-			TableGame.release("Called Bluff")
 			broadcast()
 		end
 	end)
@@ -323,9 +321,6 @@ local function start(player: Player): Result
 		if p.id == player.UserId then
 			first = i
 		end
-	end
-	if not TableGame.claim("Called Bluff") then
-		return { ok = false, message = `{TableGame.current()} is being played at the table.` }
 	end
 	local humanCount = 0
 	for _, h in humanByIndex do

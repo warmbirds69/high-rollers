@@ -65,19 +65,9 @@ function PlayingCard.face(holder: GuiObject, card: number)
 		Create("UIStroke", { Color = Theme.Color.Gold, Thickness = 2, Parent = holder })
 		return
 	end
-	PlayingCard.drawFace(holder, CalledBluff.RANK_LETTERS[rank], CalledBluff.suitOf(card))
-end
-
--- A plain face: `letter` (A, K, 10, 7...) and suit 0-3 (♠ ♥ ♦ ♣) on white card.
-function PlayingCard.drawFace(holder: GuiObject, letter: string, suitIndex: number)
-	holder.BackgroundColor3 = PAPER
-	holder.BackgroundTransparency = 0
-	if not holder:FindFirstChildOfClass("UICorner") then
-		Create("UICorner", { CornerRadius = UDim.new(0.1, 0), Parent = holder })
-		Create("UIStroke", { Color = Color3.fromRGB(200, 192, 176), Thickness = 1, Parent = holder })
-	end
-	local suit = suitIndex + 1
+	local suit = CalledBluff.suitOf(card) + 1
 	local color = if suit == 2 or suit == 3 then RED else BLACK
+	local letter = CalledBluff.RANK_LETTERS[rank]
 	local function index(corner: boolean)
 		local frame = Create("Frame", {
 			BackgroundTransparency = 1,
@@ -115,85 +105,6 @@ function PlayingCard.drawFace(holder: GuiObject, letter: string, suitIndex: numb
 		Size = UDim2.fromScale(0.4, 0.2),
 	}).Parent =
 		holder
-end
-
--- A standard 52-card deck card (Hot Streak): rank 2-14 + 20 * suit. A clean modern face:
--- bold rank and suit top-left, one big suit in the middle, a small upside-down index
--- bottom-right, a faint suit-coloured inner frame. 8s (wild) get a purple frame and "WILD".
-local HEAVY = Font.fromName("Montserrat", Enum.FontWeight.Heavy)
-local CLEAN_RED = Color3.fromRGB(226, 46, 70)
-local CLEAN_BLACK = Color3.fromRGB(26, 24, 34)
-
-function PlayingCard.standard(holder: GuiObject, card: number)
-	local rank = card % 20
-	local suit = card // 20 + 1
-	local letters = { [11] = "J", [12] = "Q", [13] = "K", [14] = "A" }
-	local letter = letters[rank] or tostring(rank)
-	local wild = rank == 8
-	local color = if suit == 2 or suit == 3 then CLEAN_RED else CLEAN_BLACK
-	holder.BackgroundColor3 = Color3.fromRGB(252, 250, 246)
-	holder.BackgroundTransparency = 0
-	if not holder:FindFirstChildOfClass("UICorner") then
-		Create("UICorner", { CornerRadius = UDim.new(0.1, 0), Parent = holder })
-	end
-	local function text(props)
-		return Create("TextLabel", {
-			BackgroundTransparency = 1,
-			TextScaled = true,
-			FontFace = HEAVY,
-			TextColor3 = props.TextColor3 or color,
-			Text = props.Text,
-			AnchorPoint = props.AnchorPoint or Vector2.zero,
-			Position = props.Position,
-			Size = props.Size,
-			Rotation = props.Rotation or 0,
-			TextTransparency = props.TextTransparency or 0,
-			ZIndex = 2,
-			Parent = holder,
-		})
-	end
-	-- Inner frame.
-	Create("Frame", {
-		Name = "Inner",
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(1, -8, 1, -8),
-		Children = {
-			Create("UICorner", { CornerRadius = UDim.new(0.08, 0) }),
-			Create("UIStroke", {
-				Color = if wild then Color3.fromRGB(150, 100, 255) else color,
-				Thickness = if wild then 2 else 1,
-				Transparency = if wild then 0.1 else 0.82,
-			}),
-		},
-		Parent = holder,
-	})
-	text({ Text = letter, Position = UDim2.fromScale(0.08, 0.05), Size = UDim2.fromScale(0.36, 0.2) })
-	text({ Text = SUITS[suit], Position = UDim2.fromScale(0.1, 0.24), Size = UDim2.fromScale(0.26, 0.15) })
-	text({
-		Text = SUITS[suit],
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.56, 0.58),
-		Size = UDim2.fromScale(0.62, 0.42),
-	})
-	text({
-		Text = letter,
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.fromScale(0.94, 0.96),
-		Size = UDim2.fromScale(0.24, 0.13),
-		Rotation = 180,
-		TextTransparency = 0.25,
-	})
-	if wild then
-		text({
-			Text = "WILD",
-			TextColor3 = Color3.fromRGB(130, 80, 240),
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.fromScale(0.56, 0.08),
-			Size = UDim2.fromScale(0.4, 0.1),
-		})
-	end
 end
 
 function PlayingCard.back(holder: GuiObject)

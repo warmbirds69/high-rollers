@@ -252,7 +252,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 	---------------------------------------------------------------- stats
 	local cellW = (WIDTH - 32 - 8) / 2
 	local since, setSince = statCell("Member since", 1)
-	local played, setPlayed = statCell("Time played", 2)
+	local played, setPlayed = statCell("All-time chips", 2)
 	local created, setCreated = statCell("Rooms created", 3)
 	local visited, setVisited = statCell("Rooms visited", 4)
 	-- Career rank: full-width card in the same style as the stats, with an XP line.
@@ -717,7 +717,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		if ok and type(result) == "table" and result.ok and type(result.profile) == "table" then
 			local p = result.profile
 			setSince(monthYear(p.memberSince))
-			setPlayed(ProfileSchema.formatPlaytime(p.playSeconds))
+			setPlayed(ProfileSchema.formatCount(p.chipsEarned or 0))
 			setCreated(tostring(p.roomsCreated))
 			setVisited(tostring(p.roomsVisited))
 		else

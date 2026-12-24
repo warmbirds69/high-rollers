@@ -13,7 +13,6 @@ for _, suite in
 		require("./Profile.spec"),
 		require("./Economy.spec"),
 		require("./CalledBluff.spec"),
-		require("./HotStreak.spec"),
 		require("./HostActions.spec"),
 		require("./CameraRules.spec"),
 		require("./Leaderboards.spec"),

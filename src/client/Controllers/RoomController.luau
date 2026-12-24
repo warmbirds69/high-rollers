@@ -16,8 +16,12 @@ local SeatRow = require(script.Parent.Parent.UI.Screens.SeatRow)
 local RoomCamera = require(script.Parent.RoomCamera)
 local RoomContext = require(script.Parent.RoomContext)
 local HeadBadges = require(script.Parent.Parent.UI.Screens.HeadBadges)
+local ShopPanel = require(script.Parent.Parent.UI.Screens.ShopPanel)
 local CalledBluffTable = require(script.Parent.CalledBluffTable)
-local HotStreakTable = require(script.Parent.HotStreakTable)
+local ChipStacks = require(script.Parent.ChipStacks)
+local SeatStyles = require(script.Parent.SeatStyles)
+local Entrances = require(script.Parent.Entrances)
+local ReactionRail = require(script.Parent.ReactionRail)
 local UIController = require(script.Parent.UIController)
 local Toast = require(script.Parent.Parent.UI.Components.Toast)
 
@@ -95,6 +99,9 @@ function RoomController.start()
 			hostSeat = env.hostSeat,
 		})
 		HeadBadges.start()
+		ChipStacks.start(map, RoomContext.get())
+		SeatStyles.start(RoomContext.get())
+		Entrances.start(RoomContext.get())
 		-- Only the table talks: tell me when my mic is switched off in the audience.
 		local me = Players.LocalPlayer
 		local wasOff = false
@@ -108,8 +115,12 @@ function RoomController.start()
 		me:GetAttributeChangedSignal("HR_AudienceMic"):Connect(onAudienceMic)
 		onAudienceMic()
 		local rail = UIController.rail
+		if rail then
+			local shopButton = rail:add("ChipShop", "sparkles", "Chip shop", 3)
+			shopButton.Activated:Connect(ShopPanel.toggle)
+			ReactionRail.start(rail) -- emote plays, click to chug, Q to toast
+		end
 		CalledBluffTable.start(map, RoomContext.get(), rail) -- the table game
-		HotStreakTable.start(map, RoomContext.get(), rail) -- the streak card game
 		RoomHeader.new({
 			folder = folder,
 			fallbackName = env.displayName,

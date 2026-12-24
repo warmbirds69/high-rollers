@@ -22,9 +22,6 @@ local CameraDirector = require(script.Parent.CameraDirector)
 local ChipService = {}
 
 local STUDIO_GRANT = "studio test start"
--- Room-wide Table Chips are switched off (ayds 2026-12-22): chips now exist only inside
--- card games. This service still runs the 2-minute time ticks for club XP.
-local TABLE_CHIPS_ENABLED = false
 
 local balances: { [Player]: number } = {}
 local earners: { [Player]: ChipRules.Earner } = {}
@@ -39,7 +36,7 @@ end
 
 -- Adds a fixed reward (already capped by the caller). Returns the new balance.
 function ChipService.give(player: Player, amount: number, reason: string): number
-	if not TABLE_CHIPS_ENABLED or amount <= 0 or not balances[player] then
+	if amount <= 0 or not balances[player] then
 		return ChipService.balance(player)
 	end
 	balances[player] += amount
