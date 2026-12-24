@@ -93,8 +93,8 @@ function BallWheel.new(parent: Instance, spot: TableSpot.Spot): Rig
 	end
 	local size = W.ball * 2 * scale
 	local outline = {
-		disc("MineBlack", size * 1.22, Color3.new(0, 0, 0)),
-		disc("MineWhite", size * 1.62, Color3.new(1, 1, 1)),
+		disc("MineBlack", size * 1.28, Color3.new(0, 0, 0)),
+		disc("MineWhite", size * 1.85, Color3.new(1, 1, 1)),
 	}
 	local tag: BillboardGui = Create("BillboardGui", {
 		Name = "You",
