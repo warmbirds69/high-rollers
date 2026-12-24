@@ -61,6 +61,14 @@ function RoomCamera.kick(strength: number, duration: number)
 	shakeUntil = os.clock() + duration
 end
 
+-- A slight, slow wave of the picture, gone after `duration` seconds.
+local WAVE_ROLL, WAVE_FOV = math.rad(0.45), 0.3
+local waveFrom, waveTime = 0, 0
+
+function RoomCamera.wave(duration: number)
+	waveFrom, waveTime = os.clock(), duration
+end
+
 function RoomCamera.start(marker: BasePart, folder: Instance)
 	local current: CFrame? = nil
 	local currentFov = BASE_FOV
@@ -115,8 +123,15 @@ function RoomCamera.start(marker: BasePart, folder: Instance)
 				(math.random() - 0.5) * a * 0.05
 			)
 		end
+		local fov = currentFov
+		local p = if waveTime > 0 then (os.clock() - waveFrom) / waveTime else 1
+		if p < 1 then
+			local strength = math.sin(math.pi * p) ^ 2
+			view *= CFrame.Angles(0, 0, math.sin(p * math.pi * 4) * WAVE_ROLL * strength)
+			fov += math.sin(p * math.pi * 6) * WAVE_FOV * strength
+		end
 		camera.CFrame = view
-		camera.FieldOfView = currentFov
+		camera.FieldOfView = fov
 	end)
 end
 

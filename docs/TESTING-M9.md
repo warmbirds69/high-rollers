@@ -130,4 +130,7 @@ If the clink/chime makes no sound or prints a sound warning in Output, tell me a
 3. Sit at the table and press **Round** on any drink. One lands in front of everyone at the table
    (AI players too), everybody slams it down at the same moment, drinks it and puts it down empty.
 4. If you were holding your own drink, it comes back afterwards with the same chugs left.
-5. Rounds need someone at the table, and there is a 12 second pause between them.
+5. When you finish a drink you burp, and after every drink your character gives a small wiggle and your
+   screen waves very slightly for about a second. No emoji pops up, and emotes can't be played while
+   you are drinking ("Finish your drink first."). Reduced motion in Settings turns the screen wave off.
+6. Rounds need someone at the table, and there is a 12 second pause between them.

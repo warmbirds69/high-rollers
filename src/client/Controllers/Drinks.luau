@@ -7,6 +7,9 @@
 --   * Shop_RoundPoured (someone bought a round): a drink flies to everyone at the table, AI
 --     players too, and they all slam it down together, drink it and put it down empty.
 --     A drink you were already holding waits until the round is over.
+--   * After a drink, no emoji: the fizz tickles for a moment (a small wiggle, a few bubbles and,
+--     on your own screen, a slight wave), with a burp once the glass is empty. Keep it a quick,
+--     cheerful wiggle: Roblox doesn't allow showing anyone drunk.
 --
 -- The drink follows a path worked out each frame and the right arm reaches for it with an
 -- IKControl, the waist and head turning by set angles. Nothing here may read where the head or
@@ -18,7 +21,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local SessionShop = require(ReplicatedStorage.Shared.Config.SessionShop)
@@ -41,6 +43,8 @@ local GULPS = { 0.55, 1.05, 1.55 } -- in a chug
 local ROUND = SessionShop.ROUND_TIMES
 local HEAD_TIP = math.rad(32) -- head right back
 local LEAN, TURN = math.rad(28), math.rad(22) -- over the table, right shoulder first
+-- After a drink the fizz tickles: a small wiggle side to side, soon over (ayds: BARELY).
+local FIZZ_TIME, FIZZ_SWAY, FIZZ_WAVES = 1.4, math.rad(3), 2
 
 ---------------------------------------------------------------- small helpers
 
@@ -52,30 +56,6 @@ end
 -- 0 before `from`, 1 after `to`, eased between.
 local function over(t: number, from: number, to: number): number
 	return smooth((t - from) / (to - from))
-end
-
-local function popFace(head: BasePart, text: string)
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(56, 56)
-	gui.LightInfluence = 0
-	gui.MaxDistance = 90
-	gui.StudsOffsetWorldSpace = Vector3.new(1.2, 1.6, 0)
-	gui.Adornee = head
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.Text = text
-	label.TextScaled = true
-	label.Parent = gui
-	gui.Parent = head
-	local rise = TweenService:Create(gui, TweenInfo.new(1.4, Enum.EasingStyle.Sine), {
-		StudsOffsetWorldSpace = gui.StudsOffsetWorldSpace + Vector3.new(0, 2, 0),
-	})
-	TweenService:Create(label, TweenInfo.new(1.4), { TextTransparency = 1 }):Play()
-	rise.Completed:Connect(function()
-		gui:Destroy()
-	end)
-	rise:Play()
 end
 
 local function splash(part: BasePart, at: Vector3, color: Color3, count: number, speed: number)
@@ -114,6 +94,26 @@ local function sparkle(part: BasePart)
 	burst:Emit(28)
 	task.delay(1.5, function()
 		burst:Destroy()
+	end)
+end
+
+-- A little fizz: pale bubbles drifting up off the head.
+local function bubbles(head: BasePart)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = SPARKLE
+	e.Rate = 0
+	e.Color = ColorSequence.new(Color3.fromRGB(255, 236, 200))
+	e.Lifetime = NumberRange.new(0.6, 1.1)
+	e.Speed = NumberRange.new(0.8, 1.6)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.SpreadAngle = Vector2.new(25, 25)
+	e.Size = NumberSequence.new(0.09, 0.03)
+	e.Transparency = NumberSequence.new(0.2, 1)
+	e.LightEmission = 0.4
+	e.Parent = head
+	e:Emit(7)
+	task.delay(1.3, function()
+		e:Destroy()
 	end)
 end
 
@@ -197,6 +197,8 @@ type Holder = {
 	headAt: Vector3, -- the head at rest, in the root's space
 	tip: number, -- how far the head is tipped back, 0..1
 	lean: number, -- how far they lean over the table, 0..1
+	fizz: number?, -- os.clock() when the wiggle after a drink starts
+	burp: boolean, -- and whether it starts with a burp
 }
 
 local holders: { [Model]: Holder } = {}
@@ -228,6 +230,8 @@ local function holderFor(character: Model, player: Player?): Holder?
 		headAt = root.CFrame:PointToObjectSpace(head.Position),
 		tip = 0,
 		lean = 0,
+		fizz = nil,
+		burp = false,
 	}
 	holders[character] = holder
 	return holder
@@ -255,12 +259,12 @@ local function setShown(drink: DrinkModels.Drink, shown: boolean)
 end
 
 local function begin(holder: Holder, action: string, late: number?)
-	if holder.tip == 0 and holder.lean == 0 then
+	if holder.tip == 0 and holder.lean == 0 and not holder.fizz then
 		holder.headAt = holder.root.CFrame:PointToObjectSpace(holder.head.Position)
 	end
 	holder.action = action
 	holder.started = os.clock() - (late or 0)
-	holder.done = {}
+	holder.done = { fizz = holder.done.fizz } -- the last drink's fizz may still be going
 end
 
 -- True the first time `name` is reached in this action.
@@ -270,6 +274,37 @@ local function once(holder: Holder, name: string): boolean
 	end
 	holder.done[name] = true
 	return true
+end
+
+-- Done drinking: the fizz, after `wait` seconds. A burp only once the glass is empty.
+local function fizzUp(holder: Holder, burp: boolean, wait: number)
+	holder.fizz = os.clock() + wait
+	holder.burp = burp
+	holder.done.fizz = false
+end
+
+-- The wiggle right now, in radians. Starts the burp, bubbles and screen wave on its first frame.
+local function fizzSway(holder: Holder): (number, number)
+	local started = holder.fizz
+	local t = if started then os.clock() - started else -1
+	if t < 0 then
+		return 0, 0
+	elseif t >= FIZZ_TIME then
+		holder.fizz = nil
+		return 0, 0
+	end
+	if once(holder, "fizz") then
+		bubbles(holder.head)
+		if holder.burp then
+			Sfx.play("drinkBurp", { at = holder.head })
+		end
+		if holder.player == Players.LocalPlayer and not SettingsController.current().reducedMotion then
+			RoomCamera.wave(FIZZ_TIME)
+		end
+	end
+	local p = t / FIZZ_TIME
+	local strength = math.sin(math.pi * p) ^ 2
+	return math.sin(p * math.pi * 2 * FIZZ_WAVES) * FIZZ_SWAY * strength, math.min(1, strength * 3)
 end
 
 ---------------------------------------------------------------- where the drink goes
@@ -396,7 +431,8 @@ local function roundPose(holder: Holder, drink, t: number): (CFrame, number, num
 	local down = over(t, T.empty, T.down)
 	if t >= T.down and once(holder, "down") then
 		Sfx.play("drinkClink", { at = drink.root, volume = 0.6, speed = 1.1 })
-		popFace(holder.head, "😋")
+		-- Around the table one after another, not all in one go.
+		fizzUp(holder, true, 0.35 + math.random() * 0.5)
 	end
 	local from = atMouth(holder, drink, drinkingTilt(1) * (1 - down), 1 - down)
 	return from:Lerp(spot, down), 1 - over(t, T.down, T.down + 0.35), 1 - down
@@ -419,7 +455,8 @@ local function step(holder: Holder, dt: number)
 				setShown(holder.own, true)
 			end
 		elseif action == "chug" then
-			popFace(holder.head, "😋")
+			local player = holder.player
+			fizzUp(holder, player ~= nil and player:GetAttribute(SessionShop.SIPS_ATTRIBUTE) == 0, 0)
 		end
 		holder.action = nil
 		action = nil
@@ -450,15 +487,16 @@ local function step(holder: Holder, dt: number)
 		rig.arm.Weight = holder.reach
 		rig.arm.Enabled = holder.reach > 0.01
 		local lean = if action == "round" then roundLean(t) else 0
-		rig.leanTarget.CFrame = CFrame.Angles(0, lean * TURN, 0) * CFrame.Angles(-lean * LEAN, 0, 0)
-		rig.lean.Weight = math.min(1, lean * 4)
-		rig.lean.Enabled = lean > 0
+		local sway, swayWeight = fizzSway(holder)
+		rig.leanTarget.CFrame = CFrame.Angles(0, lean * TURN, 0) * CFrame.Angles(-lean * LEAN, 0, sway)
+		rig.lean.Weight = math.max(math.min(1, lean * 4), swayWeight)
+		rig.lean.Enabled = rig.lean.Weight > 0
 		rig.lookTarget.CFrame = CFrame.Angles(tip * HEAD_TIP, 0, 0)
 		rig.look.Weight = math.min(1, tip * 4)
 		rig.look.Enabled = tip > 0
 		holder.tip, holder.lean = tip, lean
 	end
-	if not drink and holder.reach < 0.01 then
+	if not drink and holder.reach < 0.01 and not (rig and holder.fizz) then
 		release(holder)
 	end
 end

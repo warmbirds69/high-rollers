@@ -87,6 +87,13 @@ Sound.SOUNDS = {
 		volume = 0.5,
 		speed = NumberRange.new(0.95, 1.1),
 	},
+	-- After the last of a drink.
+	drinkBurp = {
+		group = "drinks",
+		ids = { 9113414717, 9113414858, 9113414870 }, -- Belch Obnoxious 1, 6, 7
+		volume = 0.45,
+		speed = NumberRange.new(0.95, 1.2),
+	},
 } :: { [string]: Def }
 
 -- The level a sound in `group` plays at (MASTER included).
