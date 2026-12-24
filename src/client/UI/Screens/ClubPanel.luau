@@ -17,6 +17,8 @@ local Panel = require(script.Parent.Parent.Components.Panel)
 local Button = require(script.Parent.Parent.Components.Button)
 local Toast = require(script.Parent.Parent.Components.Toast)
 
+local ShopPanel = require(script.Parent.ShopPanel)
+
 local ClubPanel = {}
 
 local WIDTH = 520
@@ -146,8 +148,22 @@ local function build(): Panel.Panel
 	local creditsValue = balanceCell("CREDITS", 1, Theme.Color.GoldSoft)
 	local prestigeValue = balanceCell("PRESTIGE", 2, Theme.Color.PurpleSoft)
 
+	-- The shop is in the rooms; the menu has none.
+	if ReplicatedStorage:FindFirstChild("HR_Room") then
+		local shop = Button.new({
+			text = "Spend Credits in the shop",
+			variant = "secondary",
+			art = "shop",
+			layoutOrder = 3,
+		})
+		shop.Activated:Connect(function()
+			ShopPanel.open("credits")
+		end)
+		shop.Instance.Parent = p.Body
+	end
+
 	---------------------------------------------------------------- Daily Vault
-	local vaultCard = card("Vault", 3, 0)
+	local vaultCard = card("Vault", 4, 0)
 	vaultCard.AutomaticSize = Enum.AutomaticSize.Y
 	Style.list(Enum.FillDirection.Vertical, 10).Parent = vaultCard
 	Style.text("BodyStrong", "Daily Vault", { LayoutOrder = 1 }).Parent = vaultCard
