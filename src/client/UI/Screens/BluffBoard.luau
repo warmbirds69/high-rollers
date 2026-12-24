@@ -1,7 +1,7 @@
 --!nonstrict
 -- Called Bluff players, small and clean down the left edge: a round avatar per player
 -- (Discord-style: their equipped frame, the voice halo that grows when they talk and
--- the mic-off badge; 🤖 for AI players), a card-count badge on the avatar, and their
+-- the mic-off badge; the robot's face for AI players), a card-count badge on the avatar, and their
 -- name and chips beside it. Whoever's turn it is gets a gold ring that spins.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +13,7 @@ local Style = require(script.Parent.Parent.Core.Style)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
+local BotPortrait = require(script.Parent.Parent.Components.BotPortrait)
 local VoiceController = require(script.Parent.Parent.Parent.Controllers.VoiceController)
 
 local BluffBoard = {}
@@ -98,16 +99,10 @@ local function newRow(p)
 	})
 	local avatar = nil
 	if p.bot then
-		Create("TextLabel", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(SIZE, SIZE),
-			BackgroundColor3 = Theme.Color.Card,
-			Text = "🤖",
-			TextSize = 24,
-			Children = { Style.corner(Theme.Radius.Pill), Style.stroke(Theme.Color.Line, 2, 0) },
-			Parent = holder,
-		})
+		local portrait = BotPortrait.new(SIZE)
+		portrait.AnchorPoint = Vector2.new(0.5, 0.5)
+		portrait.Position = UDim2.fromScale(0.5, 0.5)
+		portrait.Parent = holder
 	else
 		avatar = Avatar.new({ userId = p.id, size = SIZE, frame = true })
 		avatar.Instance.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -219,7 +214,7 @@ function BluffBoard.render(state)
 			row.ring.Visible = state.turn == i and state.phase == "claim" and not out
 			row.frame.BackgroundTransparency = 1
 			for _, d in row.frame:GetDescendants() do
-				if d:IsA("ImageLabel") then
+				if d:IsA("ImageLabel") or d:IsA("ViewportFrame") then
 					d.ImageTransparency = if out then 0.6 else 0
 				end
 			end
