@@ -130,7 +130,7 @@ def froth(a, r, y):
         drip = sum(d * math.cos(math.pi / 2 * min(1, abs((a - at + math.pi) % math.tau - math.pi) / w)) ** 1.3
                    for at, w, d in ((0.7, 0.3, 0.3), (2.45, 0.24, 0.2), (4.2, 0.32, 0.38), (5.5, 0.2, 0.14)))
         return r, y - drip * (1.72 - y) / 0.12
-    return r * (1 + lump * 0.8), y + 1.3 * lump * min(1, r * 3)
+    return r * (1 + lump * 0.8 * min(1, r / 0.4)), y + 1.3 * lump * min(1, r / 0.4) ** 2
 
 
 models["MugFoam"] = lathe(

@@ -409,6 +409,12 @@ local function step(holder: Holder, dt: number)
 	-- The arm eases on and off the drink, so it never snaps.
 	holder.reach += (want - holder.reach) * (1 - math.exp(-dt * 16))
 	if rig then
+		-- Leaning in from the waist to reach the table; otherwise only the arm moves.
+		local from =
+			holder.character:FindFirstChild(if action == "round" then "UpperTorso" else "RightUpperArm")
+		if from and rig.arm.ChainRoot ~= from then
+			rig.arm.ChainRoot = from
+		end
 		if drink then
 			rig.handTarget.WorldPosition = DrinkModels.point(drink, drink.spec.grip)
 		end

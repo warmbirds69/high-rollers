@@ -16,8 +16,8 @@ local Color3, Enum = roblox.Color3, roblox.Enum
 local rgb = Color3.fromRGB
 
 local GOLD = { rgb(226, 176, 84), Enum.Material.Metal, 0, 0.12 }
-local PAPER = { rgb(255, 255, 255), Enum.Material.SmoothPlastic, 0, 0 }
-local CLEAR = { rgb(225, 232, 245), Enum.Material.Glass, 0.62, 0.05 }
+local PAPER = { rgb(222, 214, 205), Enum.Material.SmoothPlastic, 0, 0 }
+local CLEAR = { rgb(225, 235, 250), Enum.Material.Glass, 0.5, 0.05 }
 -- Not the Glass material: that hides see-through things behind it, and this soda is clear.
 local THIN = { rgb(232, 240, 250), Enum.Material.SmoothPlastic, 0.74, 0.08 }
 
@@ -26,7 +26,7 @@ local DRINKS = {
 	drink_soda = {
 		Glass = { "MugGlass", CLEAR },
 		Gold = { "MugGold", GOLD },
-		Foam = { "MugFoam", { rgb(250, 238, 212), Enum.Material.SmoothPlastic, 0, 0 } },
+		Foam = { "MugFoam", { rgb(226, 210, 178), Enum.Material.SmoothPlastic, 0, 0 } },
 		Label = { "MugLabel", PAPER },
 	},
 	drink_grape = {
