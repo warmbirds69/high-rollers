@@ -9,6 +9,8 @@ for _, suite in
 		require("./Signal.spec"),
 		require("./Palette.spec"),
 		require("./Seating.spec"),
+		require("./TableFill.spec"),
+		require("./CircleFit.spec"),
 		require("./JoinCode.spec"),
 		require("./Profile.spec"),
 		require("./Economy.spec"),

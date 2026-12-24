@@ -1,11 +1,15 @@
 --!strict
 -- Where a table game goes in a map, worked out from the map's own markers so every game
 -- fits every table without per-map numbers:
---   Markers/CardArea_1..n  each seat's place on the table. Their middle is the table's
---                          middle, their tops are the table top, and the free space
+--   Markers/CardArea_1..n  each seat's place on the table. They lie on a circle round
+--                          the table's middle, their tops are the table top, and the free space
 --                          inside them is how big a game may be.
 --   Markers/GameSpot       optional: a part lying where the game should go instead (its top
 --                          is the surface, its shorter side the diameter), for odd tables.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CircleFit = require(ReplicatedStorage.Shared.Util.CircleFit)
 
 local TableSpot = {}
 
@@ -14,7 +18,7 @@ export type Spot = {
 	radius: number, -- free space around it
 }
 
-local MARGIN = 0.75 -- studs left clear in front of everyone's cards and chips
+local MARGIN = 1.1 -- studs left clear in front of everyone's cards and chips
 
 function TableSpot.find(map: Instance): Spot?
 	local markers = map:FindFirstChild("Markers")
@@ -29,17 +33,20 @@ function TableSpot.find(map: Instance): Spot?
 		}
 	end
 	local areas: { BasePart } = {}
-	local sum = Vector3.zero
+	local points = {}
+	local height = 0
 	for _, child in markers:GetChildren() do
 		if child:IsA("BasePart") and string.match(child.Name, "^CardArea_%d+$") then
 			table.insert(areas, child)
-			sum += child.Position + Vector3.new(0, child.Size.Y / 2, 0)
+			table.insert(points, { child.Position.X, child.Position.Z })
+			height += child.Position.Y + child.Size.Y / 2
 		end
 	end
 	if #areas == 0 then
 		return nil
 	end
-	local centre = sum / #areas
+	local x, z = CircleFit.centre(points)
+	local centre = Vector3.new(x, height / #areas, z)
 	local radius = math.huge
 	for _, area in areas do
 		local flat = (area.Position - centre) * Vector3.new(1, 0, 1)

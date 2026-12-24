@@ -94,23 +94,30 @@ local function wheelView(focus: Vector3, zoom: number): (CFrame, number)
 		math.deg(math.atan(half)) * 2
 end
 
--- How high the camera may go in this room: a little under whatever is over the table.
+-- How high the camera may go in this room: a little under the lowest thing hanging over the
+-- table (a lamp, the ceiling), so nothing comes between it and the wheel.
 local function findCeiling(r: BallWheel.Rig)
 	local home = r.home.Position
-	local from = marker("RoomCamera")
-	local start = if from then Vector3.new(from.Position.X, home.Y + 5, from.Position.Z) else home
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { map }
+	local reach = W.outer * r.scale
 	ceiling = home.Y + 60
-	-- Over the table and over the room camera; the lower one counts.
-	for _, at in { start, start:Lerp(home + Vector3.new(0, 5, 0), 0.5) } do
-		local hit = workspace:Raycast(at, Vector3.new(0, 60, 0), params)
-		if hit then
-			ceiling = math.min(ceiling, hit.Position.Y - 1.5)
+	for _, part in map:GetDescendants() do
+		if part:IsA("BasePart") and part.Transparency < 1 then
+			local at, size = part.CFrame, part.Size / 2
+			local function half(axis: Vector3): number
+				return math.abs(at.RightVector:Dot(axis)) * size.X
+					+ math.abs(at.UpVector:Dot(axis)) * size.Y
+					+ math.abs(at.LookVector:Dot(axis)) * size.Z
+			end
+			local low = at.Y - half(Vector3.yAxis)
+			if
+				low > home.Y + 5
+				and math.abs(at.X - home.X) < half(Vector3.xAxis) + reach
+				and math.abs(at.Z - home.Z) < half(Vector3.zAxis) + reach
+			then
+				ceiling = math.min(ceiling, low - 0.3)
+			end
 		end
 	end
-	ceiling = math.max(ceiling, home.Y + 5)
 end
 
 -- A shot whose lens can change as it goes.

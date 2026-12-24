@@ -1,7 +1,8 @@
 --!strict
 -- Runs Stop the Ball at the room's table (rules: Shared/Games/StopTheBall).
 --
--- Everyone at the table gets a ball; AI players take the other seats. The dealer slams
+-- Everyone at the table gets a ball; AI players take as many of the free seats as whoever
+-- picked the game asked for. The dealer slams
 -- the wheel down, then rounds run until one ball is left: the furthest from the target go
 -- out each round, and a knocked-out player picks how the next one is played.
 --
@@ -18,6 +19,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local StopTheBall = require(ReplicatedStorage.Shared.Games.StopTheBall)
+local Games = require(ReplicatedStorage.Shared.Config.Games)
+local TableFill = require(ReplicatedStorage.Shared.Room.TableFill)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local EconomyService = require(script.Parent.Parent.Common.EconomyService)
@@ -278,16 +281,14 @@ end
 
 export type Result = { ok: boolean, message: string? }
 
-function StopTheBallService.begin(player: Player): Result
+-- Starts a match with everyone at the table and up to `bots` AI players.
+function StopTheBallService.begin(player: Player, bots: number): Result
 	local list: { Entry } = {}
-	local humans = 0
+	local free = {}
 	for seat = 1, SeatService.tableSeatCount() do
 		local userId = SeatService.tableOccupant(seat)
 		local person = if userId ~= 0 then Players:GetPlayerByUserId(userId) else nil
-		if #list >= StopTheBall.MAX_BALLS then
-			break
-		elseif person then
-			humans += 1
+		if person and #list < StopTheBall.MAX_BALLS then
 			table.insert(list, {
 				id = person.UserId,
 				name = person.DisplayName,
@@ -296,23 +297,31 @@ function StopTheBallService.begin(player: Player): Result
 				skill = 0.1,
 				presses = 0,
 			})
-		elseif userId == 0 and seat ~= SeatService.hostSeat() then
-			table.insert(list, {
-				id = -100 - seat,
-				name = BOT_NAMES[(#list % #BOT_NAMES) + 1],
-				bot = true,
-				seat = seat,
-				skill = rng:NextNumber(BOT_SKILL[1], BOT_SKILL[2]),
-				presses = 0,
-			})
+		elseif userId == 0 then
+			table.insert(free, seat)
 		end
 	end
-	if humans == 0 then
-		return { ok = false, message = "Someone needs to sit at the table first." }
+	local humans = #list
+	local entry = Games.byId.StopTheBall
+	local limits = { seats = SeatService.tableSeatCount(), min = entry.min, max = entry.max }
+	local problem = TableFill.problem(entry.name, humans, bots, limits)
+	if problem then
+		return { ok = false, message = problem }
 	end
-	if #list < StopTheBall.MIN_BALLS then
-		return { ok = false, message = "This table is too small for Stop the Ball." }
+	for _, seat in TableFill.seats(free, TableFill.bots(humans, bots, limits), SeatService.hostSeat()) do
+		table.insert(list, {
+			id = -100 - seat,
+			name = BOT_NAMES[(#list % #BOT_NAMES) + 1],
+			bot = true,
+			seat = seat,
+			skill = rng:NextNumber(BOT_SKILL[1], BOT_SKILL[2]),
+			presses = 0,
+		})
 	end
+	-- The balls go round in seat order.
+	table.sort(list, function(a, b)
+		return a.seat < b.seat
+	end)
 	if not TableGame.claim(NAME) then
 		return { ok = false, message = "A game is already running at the table." }
 	end

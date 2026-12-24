@@ -1,7 +1,8 @@
 --!nonstrict
 -- The gold "Play Game" button at the bottom centre, shown to the host and mods while no
--- game is running, and the panel it opens: every game's picture, one short instruction
--- and a Play button (Config/Games).
+-- game is running, and the panel it opens: every game's picture, one short instruction,
+-- bots on or off and how many, and a Play button (Config/Games). Bots only get the seats
+-- people left free, so the choice follows people sitting down and leaving.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +10,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Games = require(ReplicatedStorage.Shared.Config.Games)
 local HostActions = require(ReplicatedStorage.Shared.Room.HostActions)
+local Seating = require(ReplicatedStorage.Shared.Room.Seating)
+local TableFill = require(ReplicatedStorage.Shared.Room.TableFill)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
@@ -18,6 +21,7 @@ local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Button = require(script.Parent.Parent.Components.Button)
 local Panel = require(script.Parent.Parent.Components.Panel)
 local Toast = require(script.Parent.Parent.Components.Toast)
+local Toggle = require(script.Parent.Parent.Components.Toggle)
 local PanelHost = require(script.Parent.PanelHost)
 
 local GamePicker = {}
@@ -30,14 +34,28 @@ local ABOVE_SEATS = 8 -- gap between the button and the row of people at the tab
 
 local panel: Panel.Panel? = nil
 local starting = false
+local tableSeats = 9
+local refreshBots: { () -> () } = {} -- one for each card
 
-local function play(id: string, button)
+-- People at the table now; they all play.
+local function peopleSeated(): number
+	local count = 0
+	for _, other in Players:GetPlayers() do
+		local spot = Seating.decode(tostring(other:GetAttribute("HR_Spot") or ""))
+		if spot and spot.kind == "table" then
+			count += 1
+		end
+	end
+	return count
+end
+
+local function play(id: string, bots: number, button)
 	if starting then
 		return
 	end
 	starting = true
 	button:setLoading(true)
-	local ok, result = pcall(NetClient.invoke, "Game_Start", id)
+	local ok, result = pcall(NetClient.invoke, "Game_Start", id, bots)
 	starting = false
 	button:setLoading(false)
 	if ok and type(result) == "table" and result.ok then
@@ -55,11 +73,111 @@ local function play(id: string, button)
 	)
 end
 
+-- The "Bots" line of a card: a switch and, when on, how many. Returns it with a function
+-- that gives the number to start with.
+local function botsLine(entry: Games.Game, order: number, button): (Frame, () -> number)
+	local limits = { seats = tableSeats, min = entry.min, max = entry.max }
+	local on, wanted = true, entry.bots
+	local function bots(): number
+		return if on then TableFill.bots(peopleSeated(), wanted, limits) else 0
+	end
+
+	local toggle = Toggle.new(true, 2)
+	local number = Style.text("Heading", "", {
+		LayoutOrder = 2,
+		AutomaticSize = Enum.AutomaticSize.None,
+		Size = UDim2.fromOffset(26, 40),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Children = { Chunky.ink(nil, 2) },
+	})
+	local function refresh()
+		local people = peopleSeated()
+		local _, most = TableFill.range(people, limits)
+		local count = bots()
+		toggle:set(on and most > 0)
+		toggle:setDisabled(most == 0)
+		number.Text = tostring(count)
+		number.TextTransparency = if count == 0 then 0.5 else 0
+		local problem = TableFill.problem(entry.name, people, count, limits)
+		button:setDisabled(problem ~= nil)
+		button:setText(
+			if not problem
+				then "Play"
+				elseif people == 0 then "Sit at the table first"
+				else `Needs {entry.min} players`
+		)
+	end
+	local function step(text: string, stepOrder: number, delta: number)
+		local b = Button.new({ text = text, layoutOrder = stepOrder, width = UDim.new(0, 40) })
+		b.Instance.Name = if delta > 0 then "More" else "Fewer"
+		b.Instance.Size = UDim2.fromOffset(40, 40)
+		b.Activated:Connect(function()
+			local _, most = TableFill.range(peopleSeated(), limits)
+			local count = math.clamp(bots() + delta, 0, most)
+			on = count > 0
+			if on then
+				wanted = count
+			end
+			refresh()
+		end)
+		return b.Instance
+	end
+	toggle.Changed:Connect(function(value)
+		on = value
+		refresh()
+	end)
+	table.insert(refreshBots, refresh)
+	refresh()
+
+	local line = Create("Frame", {
+		Name = "Bots",
+		LayoutOrder = order,
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 40),
+		Children = {
+			Create("Frame", {
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(0.5, 1),
+				Children = {
+					Style.list(
+						Enum.FillDirection.Horizontal,
+						10,
+						Enum.HorizontalAlignment.Left,
+						Enum.VerticalAlignment.Center
+					),
+					Style.text("Button", "Bots", { LayoutOrder = 1, Children = { Chunky.ink(nil) } }),
+					toggle.Instance,
+				},
+			}),
+			Create("Frame", {
+				Name = "Count",
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.fromScale(1, 0),
+				Size = UDim2.fromScale(0.5, 1),
+				Children = {
+					Style.list(
+						Enum.FillDirection.Horizontal,
+						8,
+						Enum.HorizontalAlignment.Right,
+						Enum.VerticalAlignment.Center
+					),
+					step("–", 1, -1),
+					number,
+					step("+", 3, 1),
+				},
+			}),
+		},
+	})
+	return line, bots
+end
+
 local function card(entry: Games.Game, order: number): Frame
-	local button = Button.new({ text = "Play", variant = "primary", layoutOrder = 4, width = UDim.new(1, 0) })
+	local button = Button.new({ text = "Play", variant = "primary", layoutOrder = 5, width = UDim.new(1, 0) })
 	button.Instance.Size = UDim2.new(1, 0, 0, TAP_H)
+	local line, bots = botsLine(entry, 4, button)
 	button.Activated:Connect(function()
-		play(entry.id, button)
+		play(entry.id, bots(), button)
 	end)
 	local picture = Create("ImageButton", {
 		Name = "Picture",
@@ -80,7 +198,7 @@ local function card(entry: Games.Game, order: number): Frame
 		},
 	})
 	picture.Activated:Connect(function()
-		play(entry.id, button)
+		play(entry.id, bots(), button)
 	end)
 	return Create("Frame", {
 		Name = entry.id,
@@ -103,6 +221,7 @@ local function card(entry: Games.Game, order: number): Frame
 				TextYAlignment = Enum.TextYAlignment.Top,
 				TextColor3 = Theme.Color.Text,
 			}),
+			line,
 			button.Instance,
 		},
 	})
@@ -131,7 +250,8 @@ local function getPanel(): Panel.Panel
 	return made
 end
 
-function GamePicker.start(folder: Instance)
+function GamePicker.start(folder: Instance, seats: number)
+	tableSeats = seats
 	local main = Layers.get().Main
 	local player = Players.LocalPlayer
 	local button =
@@ -185,7 +305,13 @@ function GamePicker.start(folder: Instance)
 	end
 	folder:GetAttributeChangedSignal("Game"):Connect(refresh)
 	folder:GetAttributeChangedSignal("HostUserId"):Connect(refresh)
+	local function seatsChanged()
+		for _, update in refreshBots do
+			update()
+		end
+	end
 	local function watch(other: Player)
+		other:GetAttributeChangedSignal("HR_Spot"):Connect(seatsChanged)
 		other:GetAttributeChangedSignal("HR_Mod"):Connect(refresh)
 	end
 	for _, other in Players:GetPlayers() do
@@ -197,6 +323,7 @@ function GamePicker.start(folder: Instance)
 	end)
 	Players.PlayerRemoving:Connect(function()
 		task.defer(refresh)
+		task.defer(seatsChanged)
 	end)
 	refresh()
 end

@@ -3,6 +3,8 @@
 -- game: give it a line here and a starter in server room/GameService.
 
 local Assets = require(script.Parent.Assets)
+local CalledBluff = require(script.Parent.Parent.Games.CalledBluff)
+local StopTheBall = require(script.Parent.Parent.Games.StopTheBall)
 
 export type Game = {
 	id: string,
@@ -10,6 +12,9 @@ export type Game = {
 	how: string, -- one very short instruction, under the picture
 	picture: number, -- image asset id (0 = show `art` instead)
 	art: string, -- colour icon (Icons.luau ART)
+	min: number, -- fewest players, bots included
+	max: number, -- most players
+	bots: number, -- bots the picker suggests (fewer if more people are at the table)
 }
 
 local list: { Game } = {
@@ -19,6 +24,9 @@ local list: { Game } = {
 		how = "Tap once to stop your ball on the gold line. The furthest balls are out.",
 		picture = Assets.GameStopTheBall,
 		art = "star",
+		min = StopTheBall.MIN_BALLS,
+		max = StopTheBall.MAX_BALLS,
+		bots = 8,
 	},
 	{
 		id = "CalledBluff",
@@ -26,6 +34,9 @@ local list: { Game } = {
 		how = "Claim what cards are out there, or call the last player's bluff.",
 		picture = Assets.GameCalledBluff,
 		art = "cards",
+		min = CalledBluff.MIN_PLAYERS,
+		max = CalledBluff.MAX_PLAYERS,
+		bots = 3,
 	},
 }
 
