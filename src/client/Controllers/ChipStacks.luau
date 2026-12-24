@@ -30,37 +30,22 @@ local COLUMNS = 4
 local WOBBLE_FROM = 14 -- chips; taller towers sway
 local MAX_DROPS = 10 -- animate at most this many new chips at once
 
--- Chip colours by value: body, face inlay, edge spots.
+-- Chip colours by value: body, face inlay, edge spots. Your own Table Chips are all
+-- gold (ayds): the value only changes the edge spots and the shade. Value 0 is the red
+-- match chip used inside table games, so it never looks like your own chips.
+local GOLD_BODY = Color3.fromRGB(212, 175, 55)
+local GOLD_FACE = Color3.fromRGB(241, 216, 140)
 local STYLE: { [number]: { body: Color3, face: Color3, spot: Color3 } } = {
-	[1000] = {
-		body = Color3.fromRGB(212, 175, 55),
-		face = Color3.fromRGB(241, 216, 140),
-		spot = Color3.fromRGB(24, 22, 28),
-	},
-	[500] = {
-		body = Color3.fromRGB(110, 66, 210),
-		face = Color3.fromRGB(176, 140, 255),
+	[1000] = { body = GOLD_BODY, face = GOLD_FACE, spot = Color3.fromRGB(24, 22, 28) },
+	[500] = { body = GOLD_BODY, face = GOLD_FACE, spot = Color3.fromRGB(123, 79, 224) },
+	[100] = { body = Color3.fromRGB(196, 158, 44), face = GOLD_FACE, spot = Color3.fromRGB(24, 22, 28) },
+	[25] = { body = Color3.fromRGB(196, 158, 44), face = GOLD_FACE, spot = Color3.fromRGB(245, 242, 236) },
+	[5] = { body = Color3.fromRGB(222, 188, 76), face = GOLD_FACE, spot = Color3.fromRGB(245, 242, 236) },
+	[1] = { body = Color3.fromRGB(230, 204, 110), face = Color3.fromRGB(250, 236, 180), spot = GOLD_BODY },
+	[0] = {
+		body = Color3.fromRGB(184, 26, 40),
+		face = Color3.fromRGB(230, 88, 98),
 		spot = Color3.fromRGB(245, 242, 236),
-	},
-	[100] = {
-		body = Color3.fromRGB(26, 24, 30),
-		face = Color3.fromRGB(60, 56, 66),
-		spot = Color3.fromRGB(212, 175, 55),
-	},
-	[25] = {
-		body = Color3.fromRGB(28, 122, 78),
-		face = Color3.fromRGB(96, 178, 132),
-		spot = Color3.fromRGB(245, 242, 236),
-	},
-	[5] = {
-		body = Color3.fromRGB(176, 30, 44),
-		face = Color3.fromRGB(226, 96, 104),
-		spot = Color3.fromRGB(245, 242, 236),
-	},
-	[1] = {
-		body = Color3.fromRGB(236, 232, 224),
-		face = Color3.fromRGB(255, 255, 255),
-		spot = Color3.fromRGB(123, 79, 224),
 	},
 }
 

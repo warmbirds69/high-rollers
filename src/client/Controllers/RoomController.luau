@@ -18,6 +18,7 @@ local RoomContext = require(script.Parent.RoomContext)
 local HeadBadges = require(script.Parent.Parent.UI.Screens.HeadBadges)
 local ShopPanel = require(script.Parent.Parent.UI.Screens.ShopPanel)
 local CalledBluffTable = require(script.Parent.CalledBluffTable)
+local DealerController = require(script.Parent.DealerController)
 local ChipStacks = require(script.Parent.ChipStacks)
 local SeatStyles = require(script.Parent.SeatStyles)
 local Entrances = require(script.Parent.Entrances)
@@ -121,6 +122,7 @@ function RoomController.start()
 			ReactionRail.start(rail) -- emote plays, click to chug, Q to toast
 		end
 		CalledBluffTable.start(map, RoomContext.get(), rail) -- the table game
+		DealerController.start() -- the dealer's idle moves
 		RoomHeader.new({
 			folder = folder,
 			fallbackName = env.displayName,

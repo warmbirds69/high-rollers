@@ -210,7 +210,8 @@ function BluffBoard.render(state)
 			row.frame.LayoutOrder = i
 			row.name.Text = if state.you == i then "You" else p.name
 			row.name.TextColor3 = if out then Theme.Color.TextMuted else Theme.Color.Text
-			row.chips.Text = if out then "Out" else `{p.lives} chip{if p.lives == 1 then "" else "s"}`
+			row.chips.Text = if out then "Out" else `{p.lives * (state.chipValue or 1)} chips`
+			row.chips.TextColor3 = if out then Theme.Color.TextMuted else Color3.fromRGB(236, 84, 96)
 			row.cards.Text = tostring(p.cards)
 			row.cards.Visible = not out
 			row.ring.Visible = state.turn == i and state.phase == "claim" and not out

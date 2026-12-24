@@ -1,0 +1,491 @@
+--!nonstrict
+-- Animates the dealer (Services/DealerService builds him) in code: every move is a set
+-- of joint angles on his R15 Motor6Ds, blended smoothly. No uploaded animation assets
+-- are needed, and every client plays the same moves from the dealer's seed and the
+-- shared server clock, so all players see him do the same thing at the same time.
+--
+-- Layers, from low to high:
+--   rest pose      hands resting forward over the table edge, plus slow breathing
+--   idle moves     small random moves every few seconds (look around, look at a player,
+--                  tap fingers, adjust sleeves, cross arms, lean on the table, shift
+--                  weight, scratch head, look at the cards, a bored sigh), each with a
+--                  little random speed and size, always blending in and out of rest
+--   actions        gameplay moves (push the prize, shuffle, deal, round end) queued by
+--                  DealerController.perform; while one runs no idle starts, and each
+--                  finishes before the next begins (later stages fill these in)
+--
+-- Cheap when idle: off screen or far away he updates 5 times a second, not every frame.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local DealerController = {}
+
+local JOINTS = {
+	"Root",
+	"Waist",
+	"Neck",
+	"RightShoulder",
+	"RightElbow",
+	"RightWrist",
+	"LeftShoulder",
+	"LeftElbow",
+	"LeftWrist",
+	"RightHip",
+	"RightKnee",
+	"LeftHip",
+	"LeftKnee",
+}
+
+-- A pose: joint -> Vector3 of degrees (x = pitch, y = yaw, z = roll), added to rest.
+-- Signs for R15: +x on a shoulder/elbow swings the arm forward and up; +z on the right
+-- shoulder moves it out to the side (-z on the left); +y on the neck turns the head to
+-- his left; -x on the neck looks down; -x on the waist leans forward.
+type Pose = { [string]: Vector3 }
+
+local REST: Pose = {
+	RightShoulder = Vector3.new(24, 0, 4),
+	RightElbow = Vector3.new(34, 0, 0),
+	LeftShoulder = Vector3.new(24, 0, -4),
+	LeftElbow = Vector3.new(34, 0, 0),
+	Neck = Vector3.new(-6, 0, 0),
+}
+
+local function v(x: number, y: number?, z: number?): Vector3
+	return Vector3.new(x, y or 0, z or 0)
+end
+
+-- An idle: keys (time 0..1 -> pose offset); in between they blend with smoothstep.
+-- The first and last keys are rest (empty), so every idle blends in and out. `wiggle`
+-- adds small fast motion on top (finger taps, scratching) while the idle is held.
+type Idle = {
+	name: string,
+	duration: number,
+	keys: { { t: number, pose: Pose } },
+	wiggle: ((t: number, w: number) -> Pose)?,
+	lookAt: boolean?, -- turns the head to a seated player
+}
+
+local IDLES: { Idle } = {
+	{
+		name = "lookAround",
+		duration = 3.4,
+		keys = {
+			{ t = 0, pose = {} },
+			{ t = 0.25, pose = { Neck = v(0, 34, 0), Waist = v(0, 8, 0) } },
+			{ t = 0.4, pose = { Neck = v(0, 34, 0), Waist = v(0, 8, 0) } },
+			{ t = 0.68, pose = { Neck = v(2, -30, 0), Waist = v(0, -7, 0) } },
+			{ t = 0.8, pose = { Neck = v(2, -30, 0), Waist = v(0, -7, 0) } },
+			{ t = 1, pose = {} },
+		},
+	},
+	{
+		name = "lookAtPlayer",
+		duration = 3,
+		lookAt = true,
+		keys = { { t = 0, pose = {} }, { t = 0.2, pose = {} }, { t = 0.8, pose = {} }, { t = 1, pose = {} } },
+	},
+	{
+		name = "scratchHead",
+		duration = 2.6,
+		keys = {
+			{ t = 0, pose = {} },
+			{
+				t = 0.28,
+				pose = {
+					RightShoulder = v(128, 0, 26),
+					RightElbow = v(92, 0, 0),
+					Neck = v(-6, -8, -8),
+				},
+			},
+			{
+				t = 0.72,
+				pose = {
+					RightShoulder = v(128, 0, 26),
+					RightElbow = v(92, 0, 0),
+					Neck = v(-6, -8, -8),
+				},
+			},
+			{ t = 1, pose = {} },
+		},
+		wiggle = function(t, w)
+			return { RightElbow = v(math.sin(t * 55) * 7 * w), RightWrist = v(math.sin(t * 55 + 1) * 10 * w) }
+		end,
+	},
+	{
+		name = "adjustSleeves",
+		duration = 2.4,
+		keys = {
+			{ t = 0, pose = {} },
+			{
+				t = 0.3,
+				pose = {
+					LeftShoulder = v(34, 0, 32),
+					LeftElbow = v(62, 0, 0),
+					RightShoulder = v(14, 0, -18),
+					RightElbow = v(48, 0, 0),
+					Neck = v(-16, 10, 0),
+				},
+			},
+			{
+				t = 0.7,
+				pose = {
+					LeftShoulder = v(34, 0, 32),
+					LeftElbow = v(62, 0, 0),
+					RightShoulder = v(14, 0, -18),
+					RightElbow = v(48, 0, 0),
+					Neck = v(-16, 10, 0),
+				},
+			},
+			{ t = 1, pose = {} },
+		},
+		wiggle = function(t, w)
+			return { LeftWrist = v(0, 0, math.sin(t * 22) * 9 * w), LeftElbow = v(math.sin(t * 22) * 4 * w) }
+		end,
+	},
+	{
+		name = "tapFingers",
+		duration = 3.2,
+		keys = {
+			{ t = 0, pose = {} },
+			{ t = 0.18, pose = { RightShoulder = v(10), RightElbow = v(-6), Neck = v(-8, -10, 0) } },
+			{ t = 0.85, pose = { RightShoulder = v(10), RightElbow = v(-6), Neck = v(-8, -10, 0) } },
+			{ t = 1, pose = {} },
+		},
+		wiggle = function(t, w)
+			local tap = math.max(0, math.sin(t * 40))
+			return { RightWrist = v(-tap * 14 * w) }
+		end,
+	},
+	{
+		name = "lookAtCards",
+		duration = 2.6,
+		keys = {
+			{ t = 0, pose = {} },
+			{ t = 0.3, pose = { Neck = v(-24, 0, 0), Waist = v(-6) } },
+			{ t = 0.75, pose = { Neck = v(-24, 6, 0), Waist = v(-6) } },
+			{ t = 1, pose = {} },
+		},
+	},
+	{
+		name = "crossArms",
+		duration = 4.4,
+		keys = {
+			{ t = 0, pose = {} },
+			{
+				t = 0.2,
+				pose = {
+					RightShoulder = v(36, 0, -42),
+					RightElbow = v(70, 0, 0),
+					LeftShoulder = v(30, 0, 44),
+					LeftElbow = v(70, 0, 0),
+					Waist = v(4),
+					Neck = v(8),
+				},
+			},
+			{
+				t = 0.82,
+				pose = {
+					RightShoulder = v(36, 0, -42),
+					RightElbow = v(70, 0, 0),
+					LeftShoulder = v(30, 0, 44),
+					LeftElbow = v(70, 0, 0),
+					Waist = v(4),
+					Neck = v(8, -6, 0),
+				},
+			},
+			{ t = 1, pose = {} },
+		},
+	},
+	{
+		name = "leanOnTable",
+		duration = 4,
+		keys = {
+			{ t = 0, pose = {} },
+			{
+				t = 0.25,
+				pose = {
+					Waist = v(-14),
+					RightShoulder = v(20),
+					LeftShoulder = v(20),
+					RightElbow = v(-22),
+					LeftElbow = v(-22),
+					Neck = v(12),
+				},
+			},
+			{
+				t = 0.78,
+				pose = {
+					Waist = v(-14, 4, 0),
+					RightShoulder = v(20),
+					LeftShoulder = v(20),
+					RightElbow = v(-22),
+					LeftElbow = v(-22),
+					Neck = v(12, -6, 0),
+				},
+			},
+			{ t = 1, pose = {} },
+		},
+	},
+	{
+		name = "shiftWeight",
+		duration = 3.6,
+		keys = {
+			{ t = 0, pose = {} },
+			{
+				t = 0.35,
+				pose = { Root = v(0, 0, 4), Waist = v(0, 0, -3), LeftKnee = v(-12), LeftHip = v(6, 0, -4) },
+			},
+			{
+				t = 0.7,
+				pose = { Root = v(0, 0, 4), Waist = v(0, 0, -3), LeftKnee = v(-12), LeftHip = v(6, 0, -4) },
+			},
+			{ t = 1, pose = {} },
+		},
+	},
+	{
+		name = "bored",
+		duration = 3.2,
+		keys = {
+			{ t = 0, pose = {} },
+			{
+				t = 0.3,
+				pose = {
+					Neck = v(-8, 0, 14),
+					Waist = v(-4),
+					RightShoulder = v(-6, 0, -3),
+					LeftShoulder = v(-6, 0, 3),
+				},
+			},
+			{ t = 0.5, pose = { Neck = v(4, 0, 12), Waist = v(3) } }, -- the sigh
+			{
+				t = 0.75,
+				pose = {
+					Neck = v(-8, 0, 14),
+					Waist = v(-4),
+					RightShoulder = v(-6, 0, -3),
+					LeftShoulder = v(-6, 0, 3),
+				},
+			},
+			{ t = 1, pose = {} },
+		},
+	},
+}
+
+local dealer: Model? = nil
+local motors: { [string]: Motor6D } = {}
+local root: BasePart? = nil
+local head: BasePart? = nil
+
+-- The shared idle schedule: the same seeded generator on every client, stepped along
+-- the server clock from the dealer's epoch.
+local schedule = nil -- { rng, current = { idle, start, speed, amp, target } }
+
+local function newSlot(rng: Random, after: number)
+	local idle = IDLES[rng:NextInteger(1, #IDLES)]
+	local speed = 0.85 + rng:NextNumber() * 0.35
+	return {
+		idle = idle,
+		start = after + 4 + rng:NextNumber() * 5, -- 4-9 s of plain rest first
+		duration = idle.duration / speed,
+		amp = 0.8 + rng:NextNumber() * 0.3,
+		pick = rng:NextInteger(1, 1000), -- which seated player to look at
+	}
+end
+
+local function currentSlot(now: number)
+	if not schedule then
+		return nil
+	end
+	local slot = schedule.slot
+	while now > slot.start + slot.duration do
+		slot = newSlot(schedule.rng, slot.start + slot.duration)
+	end
+	schedule.slot = slot
+	return if now >= slot.start then slot else nil
+end
+
+local function smooth(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+local function sample(idle: Idle, t: number): Pose
+	local keys = idle.keys
+	for i = 1, #keys - 1 do
+		local a, b = keys[i], keys[i + 1]
+		if t <= b.t then
+			local f = smooth((t - a.t) / math.max(b.t - a.t, 1e-3))
+			local out: Pose = {}
+			for _, name in JOINTS do
+				local pa = a.pose[name] or Vector3.zero
+				local pb = b.pose[name] or Vector3.zero
+				if pa ~= Vector3.zero or pb ~= Vector3.zero then
+					out[name] = pa:Lerp(pb, f)
+				end
+			end
+			return out
+		end
+	end
+	return {}
+end
+
+-- The seated player to look at (the same pick on every client).
+local function lookTarget(pick: number): Vector3?
+	local list = {}
+	for _, player in Players:GetPlayers() do
+		local spot = player:GetAttribute("HR_Spot")
+		local character = player.Character
+		local h = character and character:FindFirstChild("Head")
+		if type(spot) == "string" and string.sub(spot, 1, 6) == "table:" and h then
+			table.insert(list, { id = player.UserId, at = h.Position })
+		end
+	end
+	if #list == 0 then
+		return nil
+	end
+	table.sort(list, function(a, b)
+		return a.id < b.id
+	end)
+	return list[(pick % #list) + 1].at
+end
+
+-- Gameplay actions (filled in by later stages): name -> function(t, data) -> Pose?,
+-- returning nil when finished.
+local ACTIONS: { [string]: (t: number, data: any) -> Pose? } = {}
+local queue = {} -- { { name, start, data } }
+
+-- Queues a gameplay action at server time `start` (default now). Actions run in order;
+-- idle moves wait until the queue is empty.
+function DealerController.perform(name: string, start: number?, data: any?)
+	if not ACTIONS[name] then
+		return
+	end
+	table.insert(queue, { name = name, start = start or Workspace:GetServerTimeNow(), data = data })
+end
+
+function DealerController.register(name: string, action: (t: number, data: any) -> Pose?)
+	ACTIONS[name] = action
+end
+
+function DealerController.model(): Model?
+	return dealer
+end
+
+local function apply(pose: Pose)
+	for _, name in JOINTS do
+		local motor = motors[name]
+		if motor then
+			local d = (REST[name] or Vector3.zero) + (pose[name] or Vector3.zero)
+			motor.Transform = CFrame.Angles(math.rad(d.X), math.rad(d.Y), math.rad(d.Z))
+		end
+	end
+end
+
+local function add(into: Pose, extra: Pose, scale: number)
+	for name, d in extra do
+		into[name] = (into[name] or Vector3.zero) + d * scale
+	end
+end
+
+local function frame(now: number)
+	local pose: Pose = {}
+	-- Breathing, always.
+	local breath = math.sin(now * 1.7)
+	add(pose, {
+		Waist = v(breath * 1.2),
+		Neck = v(-breath * 0.8),
+		RightShoulder = v(0, 0, breath * 0.8),
+		LeftShoulder = v(0, 0, -breath * 0.8),
+	}, 1)
+	-- A gameplay action takes over.
+	local job = queue[1]
+	if job and now >= job.start then
+		local out = ACTIONS[job.name](now - job.start, job.data)
+		if out then
+			add(pose, out, 1)
+			apply(pose)
+			return
+		end
+		table.remove(queue, 1)
+	end
+	if #queue == 0 then
+		local slot = currentSlot(now)
+		if slot then
+			local t = (now - slot.start) / slot.duration
+			add(pose, sample(slot.idle, t), slot.amp)
+			local hold = smooth(t / 0.2) * smooth((1 - t) / 0.2)
+			if slot.idle.wiggle then
+				add(pose, slot.idle.wiggle(now - slot.start, hold), 1)
+			end
+			if slot.idle.lookAt and root then
+				local target = lookTarget(slot.pick)
+				if target then
+					local d = (root :: BasePart).CFrame:PointToObjectSpace(target)
+					local yaw = math.clamp(math.deg(math.atan2(-d.X, -d.Z)), -65, 65)
+					local pitch =
+						math.clamp(math.deg(math.atan2(d.Y - 1.5, math.sqrt(d.X * d.X + d.Z * d.Z))), -25, 15)
+					add(pose, { Neck = v(pitch * 0.8, yaw * 0.7, 0), Waist = v(0, yaw * 0.3, 0) }, hold)
+				end
+			end
+		end
+	end
+	apply(pose)
+end
+
+local function attach(model: Model)
+	dealer = model
+	motors = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("Motor6D") and table.find(JOINTS, d.Name) then
+			motors[d.Name] = d
+		end
+	end
+	-- This client drives the joints; the Animator would reset them every frame.
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+	if animator then
+		animator:Destroy()
+	end
+	root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	head = model:FindFirstChild("Head") :: BasePart?
+	local seed = model:GetAttribute("HR_DealerSeed") or 1
+	local epoch = model:GetAttribute("HR_DealerEpoch") or 0
+	local rng = Random.new(seed)
+	schedule = { rng = rng, slot = newSlot(rng, epoch) }
+end
+
+function DealerController.start()
+	local function check(child: Instance)
+		if child.Name == "Dealer" and child:IsA("Model") then
+			-- Give the joints a moment to replicate.
+			task.delay(0.5, function()
+				if child.Parent then
+					attach(child)
+				end
+			end)
+		end
+	end
+	for _, child in Workspace:GetChildren() do
+		check(child)
+	end
+	Workspace.ChildAdded:Connect(check)
+	local lastSlow = 0
+	RunService.RenderStepped:Connect(function()
+		if not (dealer and dealer.Parent and head) then
+			return
+		end
+		local now = Workspace:GetServerTimeNow()
+		local camera = Workspace.CurrentCamera
+		local _, onScreen = camera:WorldToViewportPoint((head :: BasePart).Position)
+		local far = (camera.CFrame.Position - (head :: BasePart).Position).Magnitude > 120
+		if (not onScreen or far) and #queue == 0 and now - lastSlow < 0.2 then
+			return
+		end
+		lastSlow = now
+		frame(now)
+	end)
+end
+
+return DealerController

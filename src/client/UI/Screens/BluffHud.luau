@@ -255,6 +255,24 @@ local function build()
 	-- Claim banner, top centre under the room header.
 	local bannerWho = Style.text("Label", "", { LayoutOrder = 1, TextColor3 = Theme.Color.TextMuted })
 	local bannerClaim = Style.text("Title", "", { LayoutOrder = 2, TextColor3 = Theme.Color.GoldSoft })
+	-- The House Prize: what the last player standing gets (Table Chips, from the house).
+	local prize = Create("TextLabel", {
+		Name = "Prize",
+		LayoutOrder = 0,
+		Size = UDim2.fromOffset(0, 24),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = GOLD,
+		BackgroundTransparency = 0.05,
+		TextColor3 = Theme.Color.TextOnGold,
+		FontFace = Theme.Font.BodyStrong,
+		TextSize = 14,
+		Text = "",
+		Children = {
+			Style.corner(Theme.Radius.Pill),
+			Style.padding(0, 12, 0, 12),
+			Create("UIScale", { Name = "Pop" }),
+		},
+	})
 	local timerFill: Frame = Create("Frame", {
 		BackgroundColor3 = GOLD,
 		Size = UDim2.fromScale(1, 1),
@@ -274,6 +292,7 @@ local function build()
 			Style.stroke(GOLD, 1, 0.5),
 			Style.padding(8, 22, 10, 22),
 			Style.list(Enum.FillDirection.Vertical, 2, Enum.HorizontalAlignment.Center),
+			prize,
 			bannerWho,
 			bannerClaim,
 			Create("Frame", {
@@ -557,6 +576,7 @@ local function build()
 		banner = banner,
 		bannerWho = bannerWho,
 		bannerClaim = bannerClaim,
+		prize = prize,
 		timer = timerFill,
 		hand = hand,
 		dock = dock,
@@ -725,6 +745,12 @@ end
 local wasMyTurn = false
 local wasOver = false
 
+function BluffHud.commas(n: number): string
+	local s = tostring(math.floor(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (out:gsub("^,", ""))
+end
+
 function BluffHud.render(state)
 	current = state
 	if not built then
@@ -756,6 +782,27 @@ function BluffHud.render(state)
 		streak = 0
 		wasOver = false
 		return
+	end
+
+	-- The House Prize pill (pops when it grows; purple on a lucky round).
+	local amount = state.prize or 0
+	local text = if state.lucky
+		then `✦ LUCKY ROUND · HOUSE PRIZE {BluffHud.commas(amount)} ✦`
+		else `HOUSE PRIZE · {BluffHud.commas(amount)} CHIPS`
+	ui.prize.Visible = amount > 0
+	if ui.prize.Text ~= text then
+		ui.prize.Text = text
+		ui.prize.BackgroundColor3 = if state.lucky then Theme.Color.Purple else GOLD
+		ui.prize.TextColor3 = if state.lucky then Theme.Color.Text else Theme.Color.TextOnGold
+		local scale = ui.prize.Pop
+		scale.Scale = 1.35
+		game:GetService("TweenService")
+			:Create(
+				scale,
+				TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+				{ Scale = 1 }
+			)
+			:Play()
 	end
 
 	local claim = state.claim

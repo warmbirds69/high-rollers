@@ -21,7 +21,7 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
 - Rewards are fixed: +50 Credits for finishing, +30 for a win, plus XP, if you made at least 2
   moves in your spot. Tagging out gives nothing.
   Solo games pay Credits 3 times a day.
-- Not in the game, on purpose: betting chips, raising stakes, all-in, a pot. That is simulated gambling under Roblox rules.
+- Not in the game, on purpose: betting chips, raising stakes, all-in, or a pot players pay into. That is simulated gambling under Roblox rules. The House Prize is put up by the house only.
 
 ## Checklist
 1. Sit at the table and press the **star** on the left rail. The seat row is replaced by the players
@@ -40,3 +40,28 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
 5. Win 2+ calls in a row: "🔥 ON FIRE ×n" over your hand, with flickering flames under it.
 6. Try Leave table during a match: it's hidden, and seat moves are refused. Tag out: you go to the audience and an AI keeps your spot. Join table and press the star (or Tag in): you take an AI spot back.
 7. Win: WINNER! + confetti, then Credits in a toast.
+
+## 50 red chips, House Prize and the dealer (2026-12-24)
+
+- Everyone starts with **50 red match chips** (5 red chips on the felt, 10 each, with a red count tag).
+  A lost call moves 10 to the player who won the call. They are not your own chips.
+- Your own Table Chips towers are now **all gold**, and stay inside the card area, apart from the red stack.
+- The **House Prize** pill sits at the top of the banner: 100 in round 1, +100 each round, max 500.
+  About 1 round in 20 is a purple **Lucky round** worth 1,000, then it goes back to the normal amount.
+- A glowing gold pile slides from the dealer's tray to the middle as each round starts.
+  When the match ends, it slides to the last player standing, who gets the prize as Table Chips
+  (your chip pill goes up). Solo games pay it at most 3 times an hour.
+- **Dealer:** an R15 character in the pinstripe suit, swoop hair and Neoclassic body stands behind the tray.
+  Every 4 to 9 seconds he does a small move: look around, look at a seated player, tap fingers,
+  adjust a sleeve, cross arms, lean on the table, shift weight, scratch his head, look at the cards, or sigh.
+
+### Check in Studio
+1. Press Play. The dealer stands behind the chip tray (the Output says "dealer is at the table").
+   If his clothes are missing, the Output shows "couldn't look up asset ..."; send me that line.
+2. Watch him for 30 seconds: he should move now and then, smoothly, never snapping.
+3. Start Called Bluff: the board shows "50 chips" in red, the banner shows "HOUSE PRIZE · 100 CHIPS",
+   and the gold pile slides to the middle.
+4. Lose a call: 10 red chips move to the winner of the call. After the next deal the prize says 200.
+5. Win the match: the pile slides to you, a toast says "+N chips", and your chip pill goes up.
+6. Multiplayer: Test tab, Clients and Servers, 2 players, Start. Both windows should show the dealer
+   doing the same move at the same time.

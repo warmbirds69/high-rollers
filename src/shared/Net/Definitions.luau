@@ -172,6 +172,11 @@ local Definitions: { [string]: Definition } = {
 		kind = "Event",
 		from = "Server",
 	},
+	-- Everyone: the House Prize goes to the last player standing { seat, amount, name, paid }.
+	Bluff_Prize = {
+		kind = "Event",
+		from = "Server",
+	},
 
 	-- Everyone: a purchase line for the chat ("aydenfart wears the Gold Nameplate").
 	Shop_Announce = {

@@ -26,6 +26,33 @@ CalledBluff.WILDS = 4 -- 4 ranks x 9 + 4 Jokers = 40 cards
 CalledBluff.LIVES = 5
 CalledBluff.MAX_HAND = 5 -- you hold one card per chip, never more than this
 CalledBluff.MIN_PLAYERS = 3
+
+-- Match chips (red, match-only, never your own Table Chips): everyone starts with
+-- START_CHIPS = LIVES x CHIP_VALUE. A lost call always moves exactly one stack of
+-- CHIP_VALUE to the player who won the call; nobody picks an amount.
+CalledBluff.CHIP_VALUE = 10
+CalledBluff.START_CHIPS = CalledBluff.LIVES * CalledBluff.CHIP_VALUE
+
+-- The House Prize: Table Chips the house puts up (nobody pays in). It grows by
+-- PRIZE_STEP every round up to PRIZE_MAX; now and then a lucky round shows
+-- PRIZE_LUCKY for that round only, then it goes back to the normal amount. The last
+-- player standing gets whatever it is when the match ends.
+CalledBluff.PRIZE_STEP = 100
+CalledBluff.PRIZE_MAX = 500
+CalledBluff.PRIZE_LUCKY = 1000
+CalledBluff.LUCKY_CHANCE = 0.05
+
+function CalledBluff.chipsOf(lives: number): number
+	return lives * CalledBluff.CHIP_VALUE
+end
+
+-- The prize in round `round` (1 = the first deal); lucky rounds show PRIZE_LUCKY.
+function CalledBluff.prizeFor(round: number, lucky: boolean): number
+	if lucky then
+		return CalledBluff.PRIZE_LUCKY
+	end
+	return math.clamp(round, 1, CalledBluff.PRIZE_MAX // CalledBluff.PRIZE_STEP) * CalledBluff.PRIZE_STEP
+end
 CalledBluff.MAX_PLAYERS = 8
 
 export type Claim = { count: number, rank: number, by: number } -- by = player index

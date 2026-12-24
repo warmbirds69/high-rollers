@@ -21,6 +21,20 @@ end
 
 return function()
 	H.suite("CalledBluff", function()
+		H.test("everyone starts with 50 match chips, a lost call moves 10", function()
+			H.equal(B.START_CHIPS, 50, "start")
+			H.equal(B.chipsOf(B.LIVES - 1), 40, "after one lost call")
+		end)
+
+		H.test("house prize grows 100 a round up to 500, lucky rounds show 1000", function()
+			H.equal(B.prizeFor(1, false), 100, "round 1")
+			H.equal(B.prizeFor(3, false), 300, "round 3")
+			H.equal(B.prizeFor(5, false), 500, "round 5")
+			H.equal(B.prizeFor(12, false), 500, "capped")
+			H.equal(B.prizeFor(2, true), 1000, "lucky")
+			H.equal(B.prizeFor(3, false), 300, "back to normal after a lucky round")
+		end)
+
 		H.test("deck has 40 cards with 4 Jokers", function()
 			local deck = B.newDeck()
 			H.equal(#deck, 40, "size")

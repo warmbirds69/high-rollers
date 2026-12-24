@@ -3,7 +3,14 @@
 -- stack of life chips at their seat's card area, a robot badge floating over the
 -- seats played by AI (no avatar, ayds), a gold claim bubble over whoever made the
 -- last claim, and a cards-up reveal after a call. Also the left-rail button that
--- starts a match. Draws only what the server sends (Bluff_State / Bluff_Reveal).
+-- starts a match. Draws only what the server sends (Bluff_State / Bluff_Reveal /
+-- Bluff_Prize).
+--
+-- Match chips are RED and sit beside the card area with their count; your own Table
+-- Chips (gold towers) stay where they are, so nobody mixes them up. Each red chip on
+-- the felt is one stack of CHIP_VALUE. The House Prize is a glowing gold pile in the
+-- middle of the table: it slides in from the dealer's tray as each round starts and
+-- slides to the winner when the match ends.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -24,7 +31,8 @@ local CalledBluffTable = {}
 
 local CARD = Vector3.new(0.5, 0.02, 0.7) -- a real card's 5:7
 local CARD_PX = 200 -- SurfaceGui pixels per stud for the card art
-local LIFE_VALUE = 500 -- purple chips for lives
+local LIFE_VALUE = 0 -- red match chips
+local MATCH_RED = Color3.fromRGB(214, 52, 66)
 
 local map: Model
 local tableSeats: { BasePart }
@@ -160,12 +168,30 @@ local function drawSeat(state, index: number, faces: { number }?)
 		newCard(cf, faces and faces[c], model).Name = `Card{c}`
 	end
 	local base = lifeBase(area)
+	local topChip = nil
 	for l = 1, p.lives do
 		local chip = ChipStacks.newPiece(LIFE_VALUE)
 		chip.Name = `Life{l}`
 		chip.CanQuery = false
 		chip.CFrame = lifeSlot(base, l)
 		chip.Parent = model
+		topChip = chip
+	end
+	if topChip then
+		-- How many match chips: a small red tag over the stack.
+		local tag = badge(model, topChip, `{p.lives * (state.chipValue or 1)}`, 0.7, "MatchChips", false)
+		local label = tag:FindFirstChildOfClass("TextLabel")
+		if label then
+			label.BackgroundColor3 = MATCH_RED
+			label.TextSize = 13
+			label.Size = UDim2.fromOffset(24, 22)
+			local stroke = label:FindFirstChildOfClass("UIStroke")
+			if stroke then
+				stroke.Color = Color3.fromRGB(255, 170, 176)
+			end
+		end
+		tag.Size = UDim2.fromOffset(80, 24)
+		tag.MaxDistance = 60
 	end
 	local anchor = tableSeats[p.seat]
 	if p.bot and anchor then
@@ -393,6 +419,231 @@ end
 
 local lastState = nil
 
+---------------------------------------------------------------- House Prize pile
+
+local PRIZE_PER_PIECE = 50 -- one gold chip on the felt per 50 of prize
+local pile: Model? = nil
+local pileAmount = 0
+local pileLucky = false
+local shownRound = 0
+
+local function tableCentre(): CFrame?
+	local sum, n, y = Vector3.zero, 0, 0
+	for i = 1, 9 do
+		local area = marker(`CardArea_{i}`)
+		if area then
+			sum += area.Position
+			y = area.Position.Y + area.Size.Y / 2
+			n += 1
+		end
+	end
+	if n == 0 then
+		return nil
+	end
+	local c = sum / n
+	return CFrame.new(c.X, y, c.Z)
+end
+
+local function trayStart(): CFrame?
+	local tray = marker("ChipTray")
+	local centre = tableCentre()
+	if not (tray and centre) then
+		return centre
+	end
+	-- Just in front of the dealer's tray, on the felt.
+	local from = tray.Position:Lerp(centre.Position, 0.18)
+	return CFrame.new(from.X, centre.Y, from.Z)
+end
+
+local function clearPile()
+	if pile then
+		pile:Destroy()
+		pile = nil
+	end
+	pileAmount = 0
+end
+
+-- Builds the pile (gold chips in short towers around a root) for `amount`.
+local function buildPile(at: CFrame, amount: number, lucky: boolean)
+	clearPile()
+	local model = Instance.new("Model")
+	model.Name = "HousePrize"
+	local root = part({
+		Name = "Root",
+		Size = Vector3.new(2.6, 0.05, 2.6),
+		CFrame = at,
+		Transparency = 1,
+		Parent = model,
+	})
+	model.PrimaryPart = root
+	local pieces = math.clamp(math.floor(amount / PRIZE_PER_PIECE), 2, 24)
+	local towers = math.clamp(math.ceil(pieces / 5), 1, 6)
+	for i = 1, pieces do
+		local t = (i - 1) % towers
+		local level = (i - 1) // towers
+		local angle = t / towers * math.pi * 2
+		local r = if towers == 1 then 0 else 0.55
+		local chip = ChipStacks.newPiece(1000)
+		chip.CanQuery = false
+		chip.Anchored = true
+		chip.CFrame = at
+			* CFrame.new(math.cos(angle) * r, 0.07 + level * 0.14, math.sin(angle) * r)
+			* CFrame.Angles(0, i * 0.9, 0)
+			* CFrame.Angles(0, 0, math.rad(90))
+		chip.Parent = model
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = root
+		weld.Part1 = chip
+		weld.Parent = chip
+		chip.Anchored = false
+	end
+	local light = Instance.new("PointLight")
+	light.Color = if lucky then Color3.fromRGB(190, 140, 255) else Color3.fromRGB(255, 214, 120)
+	light.Range = 9
+	light.Brightness = if lucky then 3 else 1.6
+	light.Parent = root
+	local shine = Instance.new("ParticleEmitter")
+	shine.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	shine.Rate = if lucky then 14 else 5
+	shine.Lifetime = NumberRange.new(0.6, 1.2)
+	shine.Speed = NumberRange.new(0.6, 1.6)
+	shine.SpreadAngle = Vector2.new(60, 60)
+	shine.Size = NumberSequence.new(0.25, 0)
+	shine.Color = ColorSequence.new(light.Color)
+	shine.LightEmission = 1
+	shine.EmissionDirection = Enum.NormalId.Top
+	shine.Parent = root
+	local tag = badge(
+		model,
+		root,
+		if lucky then `✦ LUCKY · {amount}` else `HOUSE PRIZE · {amount}`,
+		1.9,
+		"PrizeTag",
+		true
+	)
+	tag.Size = UDim2.fromOffset(220, 30)
+	if lucky then
+		local label = tag:FindFirstChildOfClass("TextLabel")
+		if label then
+			label.BackgroundColor3 = Theme.Color.Purple
+			label.TextColor3 = Theme.Color.Text
+		end
+	end
+	model.Parent = folder
+	pile = model
+	pileAmount = amount
+	pileLucky = lucky
+end
+
+-- Slides the pile from `from` to `to` with weight: a slow start, a glide, friction,
+-- then a small bump and wobble as it settles.
+local function slidePile(from: CFrame, to: CFrame, duration: number)
+	local model = pile
+	if not model or not model.PrimaryPart then
+		return
+	end
+	local root = model.PrimaryPart :: BasePart
+	root.Anchored = true
+	root.CFrame = from
+	local value = Instance.new("CFrameValue")
+	value.Value = from
+	value.Changed:Connect(function(cf)
+		if root.Parent then
+			root.CFrame = cf
+		end
+	end)
+	local push = TweenService:Create(
+		value,
+		TweenInfo.new(duration, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut),
+		{ Value = to }
+	)
+	push:Play()
+	push.Completed:Wait()
+	value:Destroy()
+	if not root.Parent then
+		return
+	end
+	-- Settle: a little hop and wobble.
+	root.CFrame = to * CFrame.new(0, 0.06, 0) * CFrame.Angles(math.rad(3), 0, math.rad(-2))
+	TweenService
+		:Create(
+			root,
+			TweenInfo.new(0.35, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out),
+			{ CFrame = to }
+		)
+		:Play()
+end
+
+-- Every state: keep the pile in the middle, rebuild it when the prize changes, and
+-- slide it in from the tray when a new round starts.
+local function updatePile(state)
+	if not (state and state.active) then
+		if pile and not pile:GetAttribute("Leaving") then
+			clearPile()
+		end
+		shownRound = 0
+		return
+	end
+	if state.phase == "over" then
+		return -- Bluff_Prize slides it away
+	end
+	local centre = tableCentre()
+	local amount = state.prize or 0
+	if not centre or amount <= 0 then
+		return
+	end
+	local newRound = state.round ~= shownRound
+	if not newRound and pile and pileAmount == amount and pileLucky == (state.lucky == true) then
+		return
+	end
+	shownRound = state.round
+	local from = if newRound then trayStart() or centre else centre
+	buildPile(from, amount, state.lucky == true)
+	if newRound then
+		task.spawn(function()
+			slidePile(from, centre, 1.1)
+			RoomCamera.kick(0.12, 0.2)
+		end)
+	end
+end
+
+local function onPrize(data)
+	if type(data) ~= "table" or not pile then
+		return
+	end
+	local area = marker(`CardArea_{data.seat}`)
+	local centre = tableCentre()
+	if not (area and centre) then
+		return
+	end
+	local model = pile
+	model:SetAttribute("Leaving", true)
+	pile = nil
+	local goal = area.CFrame * CFrame.new(0, area.Size.Y / 2, -(area.Size.Z / 2 + 0.4))
+	goal = CFrame.new(goal.Position)
+	task.spawn(function()
+		pile = model
+		slidePile(centre, goal, 1.4)
+		pile = nil
+		local root = model.PrimaryPart
+		if root then
+			sparkle(root, 40, Theme.Color.GoldSoft)
+		end
+		RoomCamera.kick(0.25, 0.3)
+		task.wait(2.2)
+		model:Destroy()
+	end)
+	local me = lastState and lastState.you
+	local mine = lastState and me and lastState.players[me] and lastState.players[me].seat == data.seat
+	if mine and data.paid then
+		Toast.show(`You won the House Prize: +{data.amount} chips!`, "success", 5)
+	elseif mine and data.solo then
+		Toast.show("You won! Solo House Prizes are used up for this hour.", "info", 5)
+	elseif not mine then
+		Toast.show(`{data.name} wins the House Prize ({data.amount} chips).`, "info", 4)
+	end
+end
+
 local function drawAll(state)
 	lastState = state
 	for seat in seats do
@@ -508,6 +759,7 @@ function CalledBluffTable.start(roomMap: Model, context, rail)
 		end
 		BluffHud.render(state)
 		BluffBoard.render(state)
+		updatePile(state)
 		if not revealing then
 			drawAll(state)
 		else
@@ -515,6 +767,7 @@ function CalledBluffTable.start(roomMap: Model, context, rail)
 		end
 	end)
 	NetClient.on("Bluff_Reveal", onReveal)
+	NetClient.on("Bluff_Prize", onPrize)
 
 	if rail then
 		local button = rail:add("CalledBluff", "star", "Play Called Bluff (or tag in)", 4)

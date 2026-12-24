@@ -10,8 +10,14 @@
 -- Rewards are fixed (Credits + XP via EconomyService): the same for everyone who
 -- finishes, plus a win bonus. Solo matches (one human) only pay a few times a day.
 --
+-- Everyone plays with START_CHIPS red match chips that only exist in the match (never
+-- their own Table Chips). The House Prize is put up by the house (nobody pays in): it
+-- grows every round and the last player standing gets it as Table Chips. Solo matches
+-- pay it at most SOLO_PRIZES_PER_HOUR times an hour.
+--
 -- Remotes: Bluff_Start / Bluff_Act (Functions), Bluff_State (each client's view:
--- public table + only their own hand), Bluff_Reveal (everyone, when a claim is called).
+-- public table + only their own hand), Bluff_Reveal (everyone, when a claim is called),
+-- Bluff_Prize (everyone, when the prize goes to the winner).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,6 +28,7 @@ local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local EconomyService = require(script.Parent.Parent.Common.EconomyService)
 local SeatService = require(script.Parent.SeatService)
+local ChipService = require(script.Parent.ChipService)
 
 local CalledBluffService = {}
 
@@ -31,6 +38,8 @@ local REVEAL_PAUSE = 5
 local MIN_PLAYERS = CalledBluff.MIN_PLAYERS
 local MIN_MOVES_FOR_REWARD = 2
 local BOT_NAMES = { "Ace", "Vega", "Nova", "Rex", "Lux", "Juno", "Orion" }
+local SOLO_PRIZES_PER_HOUR = 3
+local soloPrizes: { [number]: { number } } = {} -- UserId -> os.time() of solo prizes paid
 
 type Match = {
 	state: CalledBluff.State,
@@ -43,6 +52,9 @@ type Match = {
 	moves: { [number]: number }, -- moves each human made in their current spot
 	settled: { [number]: boolean }, -- humans already rewarded / released
 	lastReveal: any?,
+	prize: number, -- House Prize right now (Table Chips)
+	lucky: boolean, -- this round shows the lucky prize
+	prizeRound: number, -- the round the prize was last rolled for
 }
 
 local match: Match? = nil
@@ -80,6 +92,9 @@ local function view(m: Match, forIndex: number?): { [string]: any }
 		you = forIndex,
 		hand = if forIndex then table.clone(s.players[forIndex].hand) else nil,
 		winner = s.winner,
+		chipValue = CalledBluff.CHIP_VALUE,
+		prize = m.prize,
+		lucky = m.lucky,
 	}
 end
 
@@ -105,6 +120,55 @@ end
 
 local schedule: () -> ()
 
+-- A new round: the prize grows (or, now and then, this round is a lucky one).
+local function rollPrize(m: Match)
+	local round = m.state.round
+	if m.prizeRound == round then
+		return
+	end
+	m.prizeRound = round
+	m.lucky = round > 1 and rng:NextNumber() < CalledBluff.LUCKY_CHANCE
+	m.prize = CalledBluff.prizeFor(round, m.lucky)
+end
+
+-- True if a solo player can still be paid a prize this hour (and counts it).
+local function takeSoloPrize(player: Player): boolean
+	local now = os.time()
+	local list = soloPrizes[player.UserId] or {}
+	for i = #list, 1, -1 do
+		if now - list[i] >= 3600 then
+			table.remove(list, i)
+		end
+	end
+	soloPrizes[player.UserId] = list
+	if #list >= SOLO_PRIZES_PER_HOUR then
+		return false
+	end
+	table.insert(list, now)
+	return true
+end
+
+-- The last player standing gets the House Prize (Table Chips, from the house).
+local function payPrize(m: Match, index: number)
+	local p = m.state.players[index]
+	local player = m.humans[index]
+	local paid = false
+	if player and player.Parent and (m.moves[index] or 0) >= MIN_MOVES_FOR_REWARD then
+		if not m.solo or takeSoloPrize(player) then
+			ChipService.give(player, m.prize, "house prize")
+			paid = true
+		end
+	end
+	NetServer.fireAll("Bluff_Prize", {
+		seat = p.seat,
+		amount = m.prize,
+		name = p.name,
+		paid = paid,
+		solo = m.solo,
+		bot = p.bot,
+	})
+end
+
 -- A human is done with this match (out, forfeited, or it ended): free their seat and,
 -- unless they forfeited, pay the fixed reward.
 local function settle(m: Match, index: number, reward: boolean)
@@ -124,6 +188,9 @@ end
 
 local function finish(m: Match)
 	local s = m.state
+	if s.winner then
+		payPrize(m, s.winner)
+	end
 	for i in m.humans do
 		settle(m, i, true)
 	end
@@ -223,6 +290,7 @@ schedule = function()
 		return
 	end
 	local s = m.state
+	rollPrize(m)
 	local turn = s.turn
 	local human = m.humans[turn]
 	local isBot = s.players[turn].bot or not (human and human.Parent)
@@ -337,6 +405,9 @@ local function start(player: Player): Result
 		solo = humanCount <= 1,
 		settled = {},
 		moves = {},
+		prize = 0,
+		lucky = false,
+		prizeRound = 0,
 	}
 	Log.info("Bluff", `{player.Name} started a match: {#list} players ({#botIds} AI)`)
 	schedule()
