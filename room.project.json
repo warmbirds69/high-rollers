@@ -64,7 +64,7 @@
         "GlobalShadows": true,
         "ExposureCompensation": 0,
         "LightingStyle": "Realistic",
-        "PrioritizeLightingQuality": true
+        "PrioritizeLightingQuality": false
       },
       "Atmosphere": {
         "$className": "Atmosphere",

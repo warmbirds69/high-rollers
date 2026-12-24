@@ -4,7 +4,6 @@
 -- HR_Ambient attribute (tools/maps/gold-room). "Reduce motion" holds the movement still and
 -- Settings > "Room music" turns the sound off.
 
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
@@ -191,8 +190,6 @@ local function sound()
 end
 
 function RoomAmbience.start(map: Instance)
-	-- The room is small, so on slower devices keep its lighting and give up view distance first.
-	Lighting.PrioritizeLightingQuality = true
 	movement(map)
 	sound()
 end

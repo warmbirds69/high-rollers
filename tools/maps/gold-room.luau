@@ -44,11 +44,11 @@ local C = {
 	Stone = Color3.fromRGB(58, 50, 60), -- dark veined marble: console, steps, fireplace
 	StonePale = Color3.fromRGB(150, 136, 128), -- worktops
 	Wall = Color3.fromRGB(38, 33, 42),
-	Walnut = Color3.fromRGB(78, 53, 39),
+	Walnut = Color3.fromRGB(70, 51, 41),
 	Ceiling = Color3.fromRGB(30, 27, 34),
-	Brass = Color3.fromRGB(206, 156, 84),
-	BrassDark = Color3.fromRGB(150, 108, 56),
-	Glow = Color3.fromRGB(255, 184, 124),
+	Brass = Color3.fromRGB(188, 150, 96),
+	BrassDark = Color3.fromRGB(140, 108, 66),
+	Glow = Color3.fromRGB(240, 172, 130),
 	Globe = Color3.fromRGB(226, 162, 122), -- lamp globes, softer than the light strips
 	Violet = Color3.fromRGB(140, 92, 255),
 	Felt = Color3.fromRGB(62, 32, 132),
@@ -63,7 +63,7 @@ local C = {
 	Rug = Color3.fromRGB(44, 32, 58),
 	Leaf = Color3.fromRGB(38, 74, 46),
 	Night = Color3.fromRGB(16, 13, 26),
-	Warm = Color3.fromRGB(255, 218, 176),
+	Warm = Color3.fromRGB(255, 228, 200),
 	Lacquer = Color3.fromRGB(14, 12, 16),
 }
 
@@ -696,11 +696,12 @@ mesh("ConsoleGlow", FLOOR * CFrame.new(0, 0.12, 0), C.Glow, NEON, TableModel):Se
 	"Breathe"
 )
 local CONSOLE_Y = FLOOR_Y + 0.12 + 2.96
--- A pair of globe lamps frames him.
+-- A pair of globe lamps frames him. They stand between two audience spots, so neither blocks
+-- the camera when it cuts to someone on the sofas.
 for _, side in { -1, 1 } do
-	local foot = around(side * 23, 14.55, CONSOLE_Y)
+	local foot = around(side * 15, 14.55, CONSOLE_Y)
 	mesh("GlobeLamp", CFrame.new(foot), C.Brass, METAL, Decor)
-	ball("Globe", 0.62, foot + Vector3.new(0, 1.45, 0), C.Globe, NEON, Decor)
+	ball("Globe", 0.5, foot + Vector3.new(0, 1.36, 0), C.Globe, NEON, Decor)
 	coupe(around(side * 30, 14.4, CONSOLE_Y), if side < 0 then GRAPE else HONEY)
 	mesh("VaseRound", CFrame.new(around(side * 34, 14.6, CONSOLE_Y)), C.Brass, METAL, Decor, { scale = 0.7 })
 end

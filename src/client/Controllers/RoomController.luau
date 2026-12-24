@@ -101,7 +101,6 @@ function RoomController.start()
 			hostSeat = env.hostSeat,
 		})
 		HeadBadges.start()
-		RoomAmbience.start(map)
 		ChipStacks.start(map, RoomContext.get())
 		SeatStyles.start(RoomContext.get())
 		Entrances.start(RoomContext.get())
@@ -125,6 +124,7 @@ function RoomController.start()
 		end
 		CalledBluffTable.start(map, RoomContext.get(), rail) -- the table game
 		DealerController.start() -- the dealer's idle moves
+		task.spawn(RoomAmbience.start, map) -- decoration only: never holds up the room
 		RoomHeader.new({
 			folder = folder,
 			fallbackName = env.displayName,
