@@ -81,37 +81,57 @@ function BallWheel.new(parent: Instance, spot: TableSpot.Spot): Rig
 	})
 	local line = plain({
 		Name = "BrakeLine",
-		Size = Vector3.new((W.outer - 6.1) * scale * 0.62, 0.03, 0.12 * scale),
+		Size = Vector3.new((W.outer - 6.1) * scale, 0.05, 0.2 * scale),
 		Color = Color3.new(1, 1, 1),
 		Material = Enum.Material.Neon,
 	})
 	local balls: { [number]: Part } = {}
 	local prize: { BasePart } = {}
-	local tag: BillboardGui = Create("BillboardGui", {
-		Name = "You",
-		AlwaysOnTop = true,
-		Size = UDim2.fromOffset(60, 26),
-		StudsOffsetWorldSpace = Vector3.new(0, 0.75, 0),
-		Children = {
-			Create("TextLabel", {
-				BackgroundColor3 = Theme.Color.Gold,
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromOffset(44, 22),
-				Text = "YOU",
-				TextSize = 13,
-				FontFace = Theme.Font.Button,
-				TextColor3 = Theme.Color.TextOnGold,
-				Children = {
-					Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
-					Create("UIStroke", {
-						Color = Theme.Color.Outline,
-						Thickness = 2,
-						ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-					}),
-				},
-			}),
-		},
+	-- A column of light over the target, so it can be seen from any side of the table.
+	local beam = plain({
+		Name = "TargetBeam",
+		Size = Vector3.new(2, 1.7, 0.5) * scale,
+		Color = Theme.Color.GoldBright,
+		Material = Enum.Material.Neon,
+	})
+	-- A small pill that floats above a part.
+	local function sign(name: string, text: string, fill: Color3, ink: Color3, width: number): BillboardGui
+		return Create("BillboardGui", {
+			Name = name,
+			AlwaysOnTop = true,
+			Size = UDim2.fromOffset(width + 8, 30),
+			StudsOffsetWorldSpace = Vector3.new(0, 0.95 * scale, 0),
+			Children = {
+				Create("TextLabel", {
+					BackgroundColor3 = fill,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.5),
+					Size = UDim2.fromOffset(width, 22),
+					Text = text,
+					TextSize = 13,
+					FontFace = Theme.Font.Button,
+					TextColor3 = ink,
+					Children = {
+						Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+						Create("UIStroke", {
+							Color = Theme.Color.Outline,
+							Thickness = 2,
+							ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+						}),
+					},
+				}),
+			},
+		})
+	end
+	local black = Color3.new(0, 0, 0)
+	sign("StopHere", "STOP HERE", Theme.Color.Gold, Theme.Color.TextOnGold, 92).Parent = gem
+	sign("TapHere", "TAP HERE", Color3.new(1, 1, 1), black, 84).Parent = line
+	local tag = sign("You", "YOU", Theme.Color.PurpleBright, Color3.new(1, 1, 1), 46)
+	local halo: Highlight = Create("Highlight", {
+		Name = "MyBall",
+		FillTransparency = 1,
+		OutlineColor = Color3.new(1, 1, 1),
+		DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
 	})
 
 	local self = { Model = model, scale = scale, home = spot.centre } :: Rig
@@ -185,13 +205,16 @@ function BallWheel.new(parent: Instance, spot: TableSpot.Spot): Rig
 	function self:setMine(index: number?)
 		local ball = if index then balls[index] else nil
 		tag.Adornee = ball :: any
-		tag.Parent = if ball then model else nil :: any
+		tag.Parent = (if ball then model else nil) :: any
+		halo.Adornee = ball :: any
+		halo.Parent = (if ball then model else nil) :: any
 	end
 
 	function self:setTarget(angle: number?, clock: number)
 		if not angle then
 			target.Parent = nil
 			gem.Parent = nil
+			beam.Parent = nil
 			return
 		end
 		target:PivotTo(self.home * CFrame.Angles(0, -angle, 0))
@@ -200,11 +223,16 @@ function BallWheel.new(parent: Instance, spot: TableSpot.Spot): Rig
 			* CFrame.Angles(0, clock * 2, 0)
 			* CFrame.Angles(math.rad(45), 0, math.rad(35.3))
 		gem.Parent = model
+		beam.CFrame = CFrame.new(self:point(angle, 4.94, 1.15))
+			* self.home.Rotation
+			* CFrame.Angles(0, -angle, 0)
+		beam.Transparency = 0.74 + math.sin(clock * 4) * 0.06
+		beam.Parent = model
 	end
 
 	function self:setBrakeLine(angle: number?)
 		if angle then
-			line.CFrame = CFrame.new(self:point(angle, 6.52, 0.75))
+			line.CFrame = CFrame.new(self:point(angle, 6.95, 1.2))
 				* self.home.Rotation
 				* CFrame.Angles(0, -angle, 0)
 			line.Parent = model
@@ -250,6 +278,8 @@ function BallWheel.new(parent: Instance, spot: TableSpot.Spot): Rig
 		self:dropBalls()
 		target:Destroy()
 		gem:Destroy()
+		beam:Destroy()
+		halo:Destroy()
 		line:Destroy()
 		tag:Destroy()
 		model:Destroy()

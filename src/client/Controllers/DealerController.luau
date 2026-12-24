@@ -1,6 +1,6 @@
 --!nonstrict
 -- Animates the dealer (Services/DealerService builds him) in code: every move is a set
--- of joint angles on his R15 Motor6Ds, blended smoothly. No uploaded animation assets
+-- of joint angles on his R15 joints, blended smoothly. No uploaded animation assets
 -- are needed, and every client plays the same moves from the dealer's seed and the
 -- shared server clock, so all players see him do the same thing at the same time.
 --
@@ -274,7 +274,7 @@ local IDLES: { Idle } = {
 }
 
 local dealer: Model? = nil
-local motors: { [string]: Motor6D } = {}
+local motors: { [string]: any } = {} -- joint name -> AnimationConstraint or Motor6D
 local root: BasePart? = nil
 local head: BasePart? = nil
 
@@ -762,7 +762,9 @@ local function attach(model: Model)
 	dealer = model
 	motors = {}
 	for _, d in model:GetDescendants() do
-		if d:IsA("Motor6D") and table.find(JOINTS, d.Name) then
+		-- New avatars are held together by AnimationConstraints, older ones by Motor6Ds. Both
+		-- have the Transform this moves.
+		if (d:IsA("AnimationConstraint") or d:IsA("Motor6D")) and table.find(JOINTS, d.Name) then
 			motors[d.Name] = d
 		end
 	end

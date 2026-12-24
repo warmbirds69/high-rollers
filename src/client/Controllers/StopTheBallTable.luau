@@ -129,8 +129,10 @@ local function impact(r: BallWheel.Rig)
 	r:setPrize(PRIZE_CHIPS)
 	RoomCamera.kick(0.9, 0.55)
 	ChipStacks.jolt()
-	TableFx.sound("collide.wav", 1, 0.55)
-	TableFx.sound("bass.wav", 0.7, 0.8)
+	TableFx.sound("collide.wav", 0.8, 0.55)
+	TableFx.sound("bass.wav", 0.5, 0.8)
+	TableFx.clatter(14, 0.9)
+	task.delay(0.55, ChipStacks.setAway, true) -- nothing may stand in front of the wheel
 	local at = r.home.Position
 	TableFx.shockwave(folder, at + Vector3.new(0, 0.05, 0), W.outer * r.scale * 4.2)
 	task.delay(0.09, TableFx.shockwave, folder, at + Vector3.new(0, 0.08, 0), W.outer * r.scale * 3)
@@ -176,7 +178,11 @@ local function slamFrame(r: BallWheel.Rig, t: number)
 	if t >= keys.impact or not root then
 		if not landed and t >= 0 then
 			impact(r)
-			followWheel()
+			task.delay(0.75, function()
+				if rig == r then
+					followWheel()
+				end
+			end)
 		end
 		return
 	end
@@ -221,7 +227,8 @@ local function startSlam(at: number)
 	task.delay(math.max(0, at + Dealer.SLAM_KEYS.throw - now()), function()
 		TableFx.sound("swordslash.wav", 0.5, 0.6)
 	end)
-	-- Low on the table, looking up at him.
+	-- From across the table: him, his arms and the spot where the wheel lands, until just
+	-- after it has hit.
 	RoomCamera.setShot({
 		get = function()
 			local root = Dealer.root()
@@ -230,11 +237,11 @@ local function startSlam(at: number)
 			end
 			local look = root.CFrame.LookVector
 			return CFrame.lookAt(
-				root.Position + look * 8.5 + root.CFrame.RightVector * 1.6 + Vector3.new(0, 1.1, 0),
-				root.Position + Vector3.new(0, 2.3, 0)
+				root.Position + look * 15.5 + root.CFrame.RightVector * 2.4 + Vector3.new(0, 3.6, 0),
+				root.Position + look * 2.2 + Vector3.new(0, 1.7, 0)
 			)
 		end,
-		fov = 54,
+		fov = 46,
 		ease = 7,
 	})
 end
@@ -325,11 +332,10 @@ local function roundFrame(r: BallWheel.Rig, current: StopTheBall.Round, dt: numb
 	-- The target goes dark in a Lights out round, until everyone has stopped.
 	local dark = params.twist == "dark" and t > StopTheBall.DARK_AFTER and not current.done
 	r:setTarget(if dark then nil else StopTheBall.targetAt(params, t), clock)
-	r:setBrakeLine(
-		if params.twist == "warm" and t < StopTheBall.WINDOW
-			then params.target - params.dir * params.slide
-			else nil
-	)
+	-- Where to tap: all through the first round, and after that while the balls are thrown
+	-- in, so everyone sees how far a ball slides before each round.
+	local showLine = if params.number == 1 then t < StopTheBall.WINDOW else t < 0
+	r:setBrakeLine(if showLine then StopTheBall.targetAt(params, t) - params.dir * params.slide else nil)
 	r:setLights(true, clock, if params.twist == "fast" then 8 else 4)
 	for _, bump in current.bumps do
 		if bump.tick > lastBump then
@@ -453,6 +459,7 @@ local function clear()
 		rig:destroy()
 		rig = nil
 		RoomCamera.setShot(nil)
+		ChipStacks.setAway(false)
 	end
 	round = nil
 	folder:ClearAllChildren()
@@ -484,6 +491,7 @@ local function onState(new: any)
 			landed = true
 			r:pose(r.home, 1)
 			r:setPrize(PRIZE_CHIPS)
+			ChipStacks.setAway(true)
 		end
 		if not round or round.params.number ~= state.number then
 			startRound(state.params)
