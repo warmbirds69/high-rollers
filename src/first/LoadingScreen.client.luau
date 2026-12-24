@@ -131,7 +131,7 @@ task.spawn(function()
 	end
 end)
 
--- Wait for the game, the HIGH ROLLERS UI and the avatar (each with a time limit).
+-- Wait for the game, the HIGH ROLLERS UI and the avatar or the menu (each with a time limit).
 if not game:IsLoaded() then
 	game.Loaded:Wait()
 end
@@ -145,6 +145,9 @@ waitFor(function()
 	return playerGui:FindFirstChild("HR_TopBar") ~= nil
 end)
 waitFor(function()
+	if playerGui:FindFirstChild("HR_Menu") then
+		return true -- the menu screen: nobody has an avatar there
+	end
 	local character = player.Character
 	return character ~= nil and character:FindFirstChild("HumanoidRootPart") ~= nil
 end)

@@ -233,6 +233,7 @@ function ChatPanel.new(): ChatPanel
 			UDim2.new(1, Layers.Edge:get().Y - (if phone then 4 else Theme.Space.M), 1, -BOTTOM_OFFSET)
 		root.ZIndex = if phone then 5 else 1
 		backing.Visible = phone
+		ScreenState.ChatOpen:set(root.Visible)
 		ScreenState.ChatWidth:set(if root.Visible and not phone then width * scale + Theme.Space.M else 0)
 	end
 	Layers.Scale.Changed:Connect(layOut)
