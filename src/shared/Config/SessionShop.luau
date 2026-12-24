@@ -163,26 +163,37 @@ local items: { Item } = {
 		colors = { GOLD, PURPLE },
 	},
 	{
-		id = "aura_golddust",
+		id = "aura_fart",
 		category = "aura",
-		name = "Gold Dust Aura",
-		description = "Gold dust drifts around you.",
+		name = "Fart Aura",
+		description = "Silent but green: a puff of smoke from your seat at random moments.",
+		tier = "Common",
+		price = 200,
+		kind = "session",
+		keepsakePrice = 1000,
+		colors = { "#8CCB3C" },
+	},
+	{
+		id = "aura_fire",
+		category = "aura",
+		name = "Fire Aura",
+		description = "Flames burn round the back of your chair.",
 		tier = "Rare",
+		price = 600,
+		kind = "session",
+		keepsakePrice = 3000,
+		colors = { "#FF8A2A", "#E23410" },
+	},
+	{
+		id = "aura_galaxy",
+		category = "aura",
+		name = "Galaxy Aura",
+		description = "Comets, planets and stars orbit your seat.",
+		tier = "Exclusive",
 		price = 1500,
 		kind = "session",
 		keepsakePrice = 7500,
-		colors = { GOLD_SOFT },
-	},
-	{
-		id = "aura_starfield",
-		category = "aura",
-		name = "Starfield Aura",
-		description = "Tiny stars twinkle all around you.",
-		tier = "Exclusive",
-		price = 6000,
-		kind = "session",
-		keepsakePrice = 30000,
-		colors = { "#FFFFFF", GOLD_SOFT },
+		colors = { "#9660FF", "#5496FF" },
 	},
 	{
 		id = "entrance_spotlight",
@@ -196,15 +207,26 @@ local items: { Item } = {
 		colors = { GOLD_SOFT },
 	},
 	{
-		id = "entrance_redcarpet",
+		id = "entrance_confetti",
 		category = "entrance",
-		name = "Red Carpet Entrance",
-		description = "A red carpet rolls out to your table seat and a camera flash goes off.",
-		tier = "Exclusive",
-		price = 8000,
+		name = "Confetti Entrance",
+		description = "Two gold cannons fire confetti and ribbons as you take a table seat.",
+		tier = "Rare",
+		price = 600,
 		kind = "session",
-		keepsakePrice = 40000,
-		colors = { "#B3202E", GOLD },
+		keepsakePrice = 3000,
+		colors = { GOLD, PURPLE_SOFT },
+	},
+	{
+		id = "entrance_lightning",
+		category = "entrance",
+		name = "Lightning Strike Entrance",
+		description = "A storm gathers and lightning strikes behind you as you take a table seat.",
+		tier = "Exclusive",
+		price = 1500,
+		kind = "session",
+		keepsakePrice = 7500,
+		colors = { "#F0F4FF", "#8074FF" },
 	},
 
 	-- Emotes: packs of 5 plays everyone sees, fired from the left rail.
@@ -263,6 +285,13 @@ local items: { Item } = {
 }
 
 local SessionShop = {}
+
+-- Items that were taken out of the shop, and what their owners have instead (2026-12-24).
+SessionShop.REPLACED = table.freeze({
+	aura_golddust = "aura_fire",
+	aura_starfield = "aura_galaxy",
+	entrance_redcarpet = "entrance_lightning",
+} :: { [string]: string })
 
 -- Categories in shop order, with the tab label and whether one item is worn at a time.
 SessionShop.CATEGORIES = table.freeze({

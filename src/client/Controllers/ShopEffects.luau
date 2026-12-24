@@ -1,8 +1,8 @@
 --!nonstrict
 -- Draws chip-shop items on everyone, the same on every screen:
 --   * Nameplates: a glowing name tag above the head (Player attribute HR_Nameplate).
---   * Auras: particles around the avatar (HR_Aura).
 --   * Reactions: one-off bursts when the server sends Shop_Effect (userId, itemId).
+-- Auras belong to the seat: see SeatAuras (rooms only).
 -- Works in rooms and in the Lounge (keepsakes are worn everywhere). Particles use
 -- Roblox's built-in textures, so nothing has to be uploaded.
 
@@ -29,6 +29,45 @@ end
 
 local shimmering: { [UIGradient]: boolean } = {}
 local pulsing: { [TextLabel]: boolean } = {}
+
+-- VIP: a gold VIP badge with a slow shine, in front of the name.
+local function vipBadge(item): Frame
+	local badge = Instance.new("Frame")
+	badge.Name = "Badge"
+	badge.Size = UDim2.fromOffset(46, 24)
+	badge.BackgroundColor3 = Color3.new(1, 1, 1)
+	badge.LayoutOrder = 1
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 7)
+	corner.Parent = badge
+	local edge = Instance.new("UIStroke")
+	edge.Color = Color3.fromRGB(38, 26, 8)
+	edge.Thickness = 2
+	edge.Parent = badge
+	local shine = Instance.new("UIGradient")
+	shine.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, hex(item)),
+		ColorSequenceKeypoint.new(0.42, hex(item)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 248, 220)),
+		ColorSequenceKeypoint.new(0.58, hex(item)),
+		ColorSequenceKeypoint.new(1, hex(item)),
+	})
+	shine.Rotation = 20
+	shine.Parent = badge
+	shimmering[shine] = true
+	shine.Destroying:Connect(function()
+		shimmering[shine] = nil
+	end)
+	local text = Instance.new("TextLabel")
+	text.BackgroundTransparency = 1
+	text.Size = UDim2.fromScale(1, 1)
+	text.FontFace = Theme.Font.Title
+	text.TextSize = 17
+	text.Text = "VIP"
+	text.TextColor3 = Color3.fromRGB(38, 26, 8)
+	text.Parent = badge
+	return badge
+end
 
 local function buildNameplate(player: Player, item): BillboardGui
 	local gui = Instance.new("BillboardGui")
@@ -77,14 +116,28 @@ local function buildNameplate(player: Player, item): BillboardGui
 			pulsing[label] = nil
 		end)
 	end
+	if item.id == "nameplate_vip" then
+		gui.Size = UDim2.fromOffset(300, 34)
+		label.Size = UDim2.fromScale(0, 1)
+		label.AutomaticSize = Enum.AutomaticSize.X
+		label.LayoutOrder = 2
+		vipBadge(item).Parent = gui
+		local row = Instance.new("UIListLayout")
+		row.FillDirection = Enum.FillDirection.Horizontal
+		row.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		row.VerticalAlignment = Enum.VerticalAlignment.Center
+		row.SortOrder = Enum.SortOrder.LayoutOrder
+		row.Padding = UDim.new(0, 7)
+		row.Parent = gui
+	end
 	return gui
 end
 
----------------------------------------------------------------- auras
+---------------------------------------------------------------- particles
 
 local function emitter(props): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
-	e.Name = "HR_Aura"
+	e.Name = "HR_Reaction"
 	e.LightEmission = 1
 	e.LightInfluence = 0
 	e.SpreadAngle = Vector2.new(180, 180)
@@ -92,60 +145,6 @@ local function emitter(props): ParticleEmitter
 		e[key] = value
 	end
 	return e
-end
-
-local function buildAura(item): ParticleEmitter
-	if item.id == "aura_violetsmoke" then
-		return emitter({
-			Texture = SMOKE,
-			Color = ColorSequence.new(hex(item)),
-			LightEmission = 0.4,
-			Rate = 7,
-			Lifetime = NumberRange.new(2, 3),
-			Speed = NumberRange.new(0.2, 0.6),
-			Acceleration = Vector3.new(0, 0.6, 0),
-			Size = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1.2),
-				NumberSequenceKeypoint.new(1, 3),
-			}),
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(0.3, 0.6),
-				NumberSequenceKeypoint.new(1, 1),
-			}),
-			Rotation = NumberRange.new(0, 360),
-			RotSpeed = NumberRange.new(-20, 20),
-		})
-	elseif item.id == "aura_starfield" then
-		return emitter({
-			Texture = SPARKLE,
-			Color = ColorSequence.new(hex(item, 1), hex(item, 2)),
-			Rate = 24,
-			Lifetime = NumberRange.new(1.5, 2.5),
-			Speed = NumberRange.new(0.6, 1.4),
-			Drag = 2,
-			Size = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0),
-				NumberSequenceKeypoint.new(0.5, 0.22),
-				NumberSequenceKeypoint.new(1, 0),
-			}),
-			RotSpeed = NumberRange.new(-90, 90),
-		})
-	end
-	-- Gold dust
-	return emitter({
-		Texture = SPARKLE,
-		Color = ColorSequence.new(hex(item)),
-		Rate = 14,
-		Lifetime = NumberRange.new(1.8, 2.8),
-		Speed = NumberRange.new(0.2, 0.6),
-		Acceleration = Vector3.new(0, 0.4, 0),
-		Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.05),
-			NumberSequenceKeypoint.new(0.4, 0.3),
-			NumberSequenceKeypoint.new(1, 0),
-		}),
-	})
 end
 
 ---------------------------------------------------------------- applying worn items
@@ -156,7 +155,6 @@ local function apply(player: Player)
 		return
 	end
 	local head = character:FindFirstChild("Head")
-	local rootPart = character:FindFirstChild("HumanoidRootPart")
 
 	local plate = SessionShop.get(player:GetAttribute("HR_Nameplate"))
 	local oldPlate = head and head:FindFirstChild("HR_Nameplate")
@@ -170,30 +168,14 @@ local function apply(player: Player)
 		gui.Adornee = head
 		gui.Parent = head
 	end
-
-	local aura = SessionShop.get(player:GetAttribute("HR_Aura"))
-	local oldAura = rootPart and rootPart:FindFirstChild("HR_Aura")
-	if oldAura and (not aura or oldAura:GetAttribute("ItemId") ~= aura.id) then
-		oldAura:Destroy()
-		oldAura = nil
-	end
-	if aura and rootPart and not oldAura then
-		local e = buildAura(aura)
-		e:SetAttribute("ItemId", aura.id)
-		e.Parent = rootPart
-	end
 end
 
 local function track(player: Player)
 	player:GetAttributeChangedSignal("HR_Nameplate"):Connect(function()
 		apply(player)
 	end)
-	player:GetAttributeChangedSignal("HR_Aura"):Connect(function()
-		apply(player)
-	end)
 	player.CharacterAdded:Connect(function(character)
 		character:WaitForChild("Head", 10)
-		character:WaitForChild("HumanoidRootPart", 10)
 		apply(player)
 	end)
 	if player.Character then
