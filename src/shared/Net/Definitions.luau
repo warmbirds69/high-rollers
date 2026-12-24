@@ -6,6 +6,7 @@
 local Validate = require(script.Parent.Parent.Util.Validate)
 local Limits = require(script.Parent.Parent.Config.Limits)
 local Activities = require(script.Parent.Parent.Config.Activities)
+local Games = require(script.Parent.Parent.Config.Games)
 local HostActions = require(script.Parent.Parent.Room.HostActions)
 
 -- A player's UserId. Studio test players (Clients and Servers) have negative ids
@@ -148,13 +149,42 @@ local Definitions: { [string]: Definition } = {
 		from = "Server",
 	},
 
-	-- Called Bluff (room table game). Start: anyone seated at the table. Act: raise or call.
-	Bluff_Start = {
+	-- The game picker: start a table game (host and mods). Returns { ok, message? }.
+	Game_Start = {
 		kind = "Function",
 		from = "Client",
-		args = {},
-		rate = { capacity = 3, refillPerSecond = 0.3 },
+		args = { Validate.oneOf(Games.ids :: { any }) },
+		rate = { capacity = 4, refillPerSecond = 0.5 },
 	},
+
+	-- Stop the Ball. State: the whole match (everyone sees the same). Press: stop my ball
+	-- (round number, tick I pressed at). Brake: a ball was stopped { round, index, tick }.
+	-- Pick: the knocked-out player chooses the next round's twist.
+	Ball_State = {
+		kind = "Event",
+		from = "Server",
+	},
+	Ball_Press = {
+		kind = "Event",
+		from = "Client",
+		args = {
+			Validate.number({ min = 1, max = 99, integer = true }),
+			Validate.number({ min = 0, max = 100000, integer = true }),
+		},
+		rate = { capacity = 4, refillPerSecond = 1 },
+	},
+	Ball_Brake = {
+		kind = "Event",
+		from = "Server",
+	},
+	Ball_Pick = {
+		kind = "Event",
+		from = "Client",
+		args = { Validate.oneOf({ "fast", "back", "dark", "move" }) },
+		rate = { capacity = 3, refillPerSecond = 1 },
+	},
+
+	-- Called Bluff (room table game). Act: raise or call.
 	Bluff_Act = {
 		kind = "Function",
 		from = "Client",

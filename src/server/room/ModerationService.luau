@@ -4,6 +4,7 @@
 --
 --   Chat mute  : TextChatService's own permission, TextSource.CanSend = false.
 --   Voice mute : VoiceService (nobody in the room can hear the player).
+--   Mod        : Player attribute HR_Mod, for this server only (they can pick the game).
 --   Remove     : back to the Lounge, and kept out of this room until it closes.
 --
 -- Mute state is shown to everyone through Player attributes HR_ChatMuted and
@@ -29,6 +30,7 @@ local REASON_TEXT: { [string]: string } = HostActions.REASON_TEXT :: any
 
 local chatMuted: { [number]: boolean } = {}
 local removed: { [number]: boolean } = {}
+local mods: { [number]: boolean } = {}
 
 local function applyChat(source: TextSource)
 	source.CanSend = not chatMuted[source.UserId]
@@ -88,6 +90,14 @@ local function act(
 		if not moved then
 			return { ok = false, message = message }
 		end
+	elseif action == "modAdd" or action == "modRemove" then
+		local isMod = action == "modAdd"
+		if isMod then
+			mods[target.UserId] = true
+		else
+			mods[target.UserId] = nil
+		end
+		target:SetAttribute("HR_Mod", isMod)
 	elseif action == "remove" then
 		removed[target.UserId] = true
 		NetServer.fire("Moderation_Notice", target, NOTICE.remove)
@@ -111,7 +121,10 @@ function ModerationService.start()
 			applyChat(item)
 		end
 	end)
-	Players.PlayerAdded:Connect(function(player)
+	Players.PlayerAdded:Connect(function(player: Player)
+		if mods[player.UserId] then
+			player:SetAttribute("HR_Mod", true) -- they left and came back
+		end
 		if removed[player.UserId] then
 			NetServer.fire("Moderation_Notice", player, "The host removed you from this room.")
 			task.delay(2, sendAway, player)

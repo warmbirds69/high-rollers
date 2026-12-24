@@ -11,6 +11,13 @@ return function()
 			H.equal(select(2, HostActions.check(1, 1, 2, false)), "NotHere", "gone")
 		end)
 
+		H.test("the host and mods pick the game, or anyone when neither is here", function()
+			H.equal(HostActions.canPickGame(true, false, true), true, "host")
+			H.equal(HostActions.canPickGame(false, true, true), true, "mod")
+			H.equal(HostActions.canPickGame(false, false, true), false, "guest")
+			H.equal(HostActions.canPickGame(false, false, false), true, "nobody in charge")
+		end)
+
 		H.test("every action has a notice and every reason has text", function()
 			for _, action in HostActions.ALL do
 				assert(HostActions.NOTICE[action], `notice for {action}`)
