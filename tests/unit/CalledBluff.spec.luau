@@ -102,12 +102,15 @@ return function()
 		end)
 
 		H.test("losses grow by round and are capped at what the loser has", function()
-			H.equal(B.lossFor(1), 1, "round 1")
-			H.equal(B.lossFor(3), 2, "round 3")
-			H.equal(B.lossFor(5), 3, "round 5")
-			H.equal(B.lossFor(9), 3, "past the end")
+			H.equal(B.roundsFor(3), 8, "small table plays 8 rounds")
+			H.equal(B.roundsFor(6), 7, "6 players: 7")
+			H.equal(B.roundsFor(9), 6, "full table: 6")
+			H.equal(B.lossFor(3, 8), 1, "first third")
+			H.equal(B.lossFor(4, 8), 2, "middle third")
+			H.equal(B.lossFor(7, 8), 3, "last third")
+			H.equal(B.lossFor(6, 6), 3, "full table, last round")
 			local s = B.newMatch(players(3), 1, rng(7))
-			s.round = 5
+			s.round = 7
 			s.players[2].lives = 2
 			s.players[1].hand = { 1 }
 			s.players[2].hand = { 2 }
@@ -116,7 +119,7 @@ return function()
 			local reveal = B.apply(s, { kind = "call" }, rng(7))
 			assert(reveal)
 			H.equal(reveal.loser, 1, "bluff caught")
-			H.equal(reveal.lost, 3, "three stacks in round 5")
+			H.equal(reveal.lost, 3, "three stacks in round 7")
 			H.equal(s.players[1].lives, 2, "claimer down to 2")
 			H.equal(s.players[2].lives, 5, "caller took 3")
 		end)

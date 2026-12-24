@@ -39,6 +39,7 @@ local HAND_W = 5 * SPACING + CARD_W + 40
 local HAND_H = CARD_H + 60
 local TUCK = 58 -- how far the hand sinks when it isn't your turn
 local STRIP_H = 44
+local INFO_H = 26 -- the line under the strip that says what's at stake
 local STRIP_TOP = 4 -- in a match the room header hides and the strip takes its place
 local STRIP_BELOW_HEADER = 70 -- spectators keep the header, so the strip goes under it
 local TURN_SECONDS = 10 -- matches the server (CalledBluffService)
@@ -385,6 +386,26 @@ local function build()
 	})
 	Layers.applyScale(banner)
 
+	-- What's going on and what's at stake, in plain words, under the strip.
+	local info = Create("TextLabel", {
+		Name = "BluffInfo",
+		BackgroundColor3 = Theme.Color.Base,
+		BackgroundTransparency = 0.15,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, CENTER_OFFSET, 0, STRIP_TOP + STRIP_H + 4),
+		Size = UDim2.fromOffset(0, INFO_H),
+		AutomaticSize = Enum.AutomaticSize.X,
+		TextColor3 = Theme.Color.Text,
+		FontFace = Theme.Font.Body,
+		TextSize = 14,
+		RichText = true,
+		Text = "",
+		Visible = false,
+		Children = { Style.corner(8), Style.padding(0, 12, 0, 12) },
+		Parent = main,
+	})
+	Layers.applyScale(info)
+
 	-- Bottom dock, centred on the room's centre line: [Sort/Shuffle] [hand] [move panel].
 	local dock: Frame = Create("Frame", {
 		Name = "BluffDock",
@@ -584,6 +605,18 @@ local function build()
 					call.Instance,
 				},
 			}),
+			Create("TextLabel", {
+				Name = "Risk",
+				LayoutOrder = 4,
+				BackgroundTransparency = 1,
+				Size = UDim2.fromOffset(166, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				TextWrapped = true,
+				TextColor3 = Theme.Color.TextMuted,
+				FontFace = Theme.Font.Body,
+				TextSize = 12,
+				Text = "",
+			}),
 		},
 		Parent = slot,
 	})
@@ -656,6 +689,7 @@ local function build()
 		call = call,
 		forfeit = forfeit,
 		slam = slam,
+		info = info,
 	}
 
 	local t = 0
@@ -863,7 +897,9 @@ function BluffHud.render(state)
 	local top = if header and header.Visible then STRIP_BELOW_HEADER else STRIP_TOP
 	local s = Layers.Scale:get()
 	ui.banner.Position = UDim2.new(0.5, CENTER_OFFSET, 0, top * s)
-	ui.slam.Position = UDim2.new(0.5, CENTER_OFFSET, 0, (top + STRIP_H + 8) * s)
+	ui.info.Position = UDim2.new(0.5, CENTER_OFFSET, 0, (top + STRIP_H + 4) * s)
+	ui.info.Visible = active
+	ui.slam.Position = UDim2.new(0.5, CENTER_OFFSET, 0, (top + STRIP_H + INFO_H + 12) * s)
 	-- Notices start lower while a spectator has both the header and the strip.
 	Toast.setTop(if active and top == STRIP_BELOW_HEADER then 184 else nil)
 	if not active then
@@ -930,9 +966,7 @@ function BluffHud.render(state)
 		ui.bannerWho.Text = `{string.upper(nameOf(state, claim.by))} CLAIMED AT LEAST`
 		ui.bannerClaim.Text = BluffHud.claimText(claim)
 	else
-		local rounds = state.rounds or state.round
-		local risk = (state.loss or 1) * (state.chipValue or 10)
-		ui.bannerWho.Text = `ROUND {state.round}/{rounds} · {state.cardsInPlay} CARDS · LOSER −{risk}`
+		ui.bannerWho.Text = `ROUND {state.round}/{state.rounds or state.round} · {state.cardsInPlay} CARDS`
 		ui.bannerClaim.Text = if state.dealing
 			then "Dealing the cards"
 			elseif myTurn then "Make the first claim"
@@ -981,6 +1015,56 @@ function BluffHud.render(state)
 		end
 		rebuildHand(state.hand or {}, revealAt)
 	end
+
+	-- The line under the strip: what the claim means, what you can do, what it costs,
+	-- who's ahead and what the winner gets.
+	local risk = (state.loss or 1) * (state.chipValue or 10)
+	local riskText = `<font color="#FF8A8A"><b>{risk} chips</b></font>`
+	local prizeText = `<font color="#F2D27A"><b>House Prize {BluffHud.commas(state.prize or 0)}</b></font>`
+	local rounds = state.rounds or state.round
+	local lastRound = state.round >= rounds
+	local leader, best, tied = nil, -1, false
+	for i, p in state.players do
+		if p.lives > best then
+			leader, best, tied = i, p.lives, false
+		elseif p.lives == best then
+			tied = true
+		end
+	end
+	local chips = best * (state.chipValue or 10)
+	local ahead = if not leader
+		then ""
+		elseif tied then `Tied at {chips} chips`
+		elseif leader == state.you then `<b>You lead</b> with {chips} chips`
+		else `<b>{nameOf(state, leader)}</b> leads with {chips} chips`
+	local info
+	if over then
+		info = `The winner takes the {prizeText} and keeps their match chips.`
+	elseif revealLine or state.revealing then
+		info = `Every hand is shown: counting the cards (Jokers count as any rank).`
+	elseif state.dealing then
+		info =
+			`Round {state.round} of {rounds}: the dealer is dealing. A lost call this round costs {riskText}.`
+	elseif myTurn and claim then
+		local who = nameOf(state, claim.by)
+		local what = BluffHud.claimText(claim)
+		info = `{who} says the whole table has at least <b>{what}</b> (Jokers count). `
+			.. `<b>Call Bluff</b> if you don't believe it: fewer, and {who} loses {riskText}; `
+			.. `that many or more, and you lose {riskText}. Or raise.`
+	elseif myTurn then
+		local minimum = CalledBluff.openingCount(state.cardsInPlay)
+		info = `You start: claim how many of one rank are on the <b>whole table</b> (at least {minimum}, Jokers count). `
+			.. `Lose the call and it costs {riskText}.`
+	else
+		info = `{if lastRound then "<b>LAST ROUND</b> · " else `Round {state.round} of {rounds} · `}`
+			.. `Lost call: {riskText} · {ahead} · Winner gets the {prizeText} + their chips`
+	end
+	if ui.info.Text ~= info then
+		ui.info.Text = info
+	end
+	ui.panel.Risk.Text = if claim
+		then `Call wrong, or get caught bluffing: −{risk} chips`
+		else `Get caught bluffing: −{risk} chips`
 
 	-- Move panel.
 	if myTurn then

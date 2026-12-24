@@ -34,7 +34,7 @@ local TableBots = require(script.Parent.TableBots)
 local CalledBluffService = {}
 
 local TURN_SECONDS = 10
-local BOT_THINK = { 1.2, 2.4 }
+local BOT_THINK = { 2.0, 3.5 } -- long enough to follow, and to get a word in
 local REVEAL_PAUSE = 5
 local MIN_PLAYERS = CalledBluff.MIN_PLAYERS
 local MIN_MOVES_FOR_REWARD = 2
@@ -99,8 +99,8 @@ local function view(m: Match, forIndex: number?): { [string]: any }
 		hand = if forIndex and not m.handsHidden then table.clone(s.players[forIndex].hand) else nil,
 		winner = s.winner,
 		winners = s.winners,
-		rounds = CalledBluff.ROUNDS,
-		loss = CalledBluff.lossFor(s.round), -- stacks a lost call costs this round
+		rounds = CalledBluff.roundsFor(#s.players),
+		loss = CalledBluff.lossFor(s.round, CalledBluff.roundsFor(#s.players)), -- stacks a lost call costs now
 		endsAt = m.endsAt,
 		deal = m.deal,
 		dealing = m.dealing,

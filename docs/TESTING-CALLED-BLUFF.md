@@ -123,3 +123,24 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
 2. Lose a call in round 3: your stack drops by 20 and the reveal says "You lose 20 chips".
 3. The game ends after round 5 even if nobody is out; whoever has the most chips gets the pile.
 4. Your turn timer runs 10 seconds.
+
+## Update 5 (2026-12-24): a bit longer, clearer stakes
+
+Replaces the round numbers in update 4.
+- Rounds by table size: 3-4 players 8 rounds, 5-6 players 7, 7-9 players 6. A lost call costs 10 chips in the
+  first third of the game, 20 in the middle third, 30 at the end.
+- AI players think 2 to 3.5 s and don't call so early, so you get to call.
+- Simulated (`lune run tests/sim_bluff.luau`, you + AI at a normal pace): about 3.6 to 3.8 minutes at every
+  table size. You get a turn where you can call about 11 times (3 players) to 4 times (9 players) per game,
+  and in no game did you never get one. The 9-minute hard stop still caps a slow table.
+- New line under the top strip, always in plain words:
+  - your turn with a claim: "Vega says the whole table has at least 4 Kings (Jokers count). Call Bluff if you
+    don't believe it: fewer, and Vega loses 20 chips; that many or more, and you lose 20 chips. Or raise."
+  - your turn to open: what to claim, the minimum, and what losing costs.
+  - otherwise: round x of y (or LAST ROUND), what a lost call costs, who leads, what the winner gets.
+- The move panel says what you can lose under the buttons.
+
+### Check in Studio
+1. Solo game: the line under the strip explains each turn; the round count shows 1/8.
+2. You get several turns to Call Bluff before the game ends; it ends after round 8 (or when one is left).
+3. Round 4 says a lost call costs 20, round 7 says 30.

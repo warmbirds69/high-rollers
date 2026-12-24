@@ -33,17 +33,23 @@ CalledBluff.MAX_HAND = 5 -- you hold one card per chip, never more than this
 CalledBluff.MIN_PLAYERS = 3
 CalledBluff.MAX_PLAYERS = 9
 
--- Game length. A round ends with one call; after the last round the most chips wins.
-CalledBluff.ROUNDS = 5
-CalledBluff.LOSSES = { 1, 1, 2, 2, 3 } -- stacks lost on a call in round 1, 2, ...
+-- Game length (ayds: short, but long enough that everyone gets to call). A round ends
+-- with one call, so small tables play more rounds. After the last round the most
+-- chips wins. A lost call costs 1 stack in the first third of the game, 2 in the
+-- middle third, 3 at the end.
+CalledBluff.ROUNDS = 8 -- the most rounds (3-4 players)
 CalledBluff.TIME_LIMIT = 9 * 60 -- hard stop (seconds): the game ends on the chips as they are
 CalledBluff.OPEN_SHARE = 0.25 -- the first claim of a round is at least this share of the cards in play
 CalledBluff.TWO_DECKS_AT = 6 -- players
 
--- Stacks a lost call costs in `round` (always the same for everyone at that point).
-function CalledBluff.lossFor(round: number): number
-	local losses = CalledBluff.LOSSES
-	return losses[math.clamp(round, 1, #losses)]
+function CalledBluff.roundsFor(players: number): number
+	return if players <= 4 then 8 elseif players <= 6 then 7 else 6
+end
+
+-- Stacks a lost call costs in `round` of `rounds` (always the same for everyone then).
+function CalledBluff.lossFor(round: number, rounds: number): number
+	local third = math.ceil(rounds / 3)
+	return if round <= third then 1 elseif round <= 2 * third then 2 else 3
 end
 
 function CalledBluff.decksFor(players: number): number
@@ -325,7 +331,8 @@ function CalledBluff.apply(state: State, action: Action, rng: Rng): Reveal?
 	local loser = if actual >= claim.count then caller else claim.by
 	local taker = if loser == caller then claim.by else caller
 	local player = state.players[loser]
-	local lost = math.min(CalledBluff.lossFor(state.round), player.lives)
+	local lost =
+		math.min(CalledBluff.lossFor(state.round, CalledBluff.roundsFor(#state.players)), player.lives)
 	player.lives -= lost
 	state.players[taker].lives += lost
 	local eliminated = player.lives <= 0
@@ -354,7 +361,7 @@ function CalledBluff.apply(state: State, action: Action, rng: Rng): Reveal?
 		state.claim = nil
 		return reveal
 	end
-	if state.round >= CalledBluff.ROUNDS then
+	if state.round >= CalledBluff.roundsFor(#state.players) then
 		CalledBluff.endOnChips(state)
 		return reveal
 	end
@@ -388,9 +395,9 @@ export type Style = "careful" | "reckless" | "sly"
 CalledBluff.STYLES = { "careful", "reckless", "sly" } :: { Style }
 
 local STYLE = {
-	careful = { callMargin = 0.4, stretch = 0, bluff = 0.1 },
-	reckless = { callMargin = 1.6, stretch = 1, bluff = 0.25 },
-	sly = { callMargin = 0.9, stretch = 0.5, bluff = 0.45 },
+	careful = { callMargin = 1.0, stretch = 0.5, bluff = 0.1 },
+	reckless = { callMargin = 2.0, stretch = 1, bluff = 0.25 },
+	sly = { callMargin = 1.4, stretch = 0.8, bluff = 0.45 },
 }
 
 -- How many cards of `rank` the AI expects at the table: its own matches plus the
