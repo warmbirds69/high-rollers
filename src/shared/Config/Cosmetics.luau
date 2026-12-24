@@ -119,7 +119,7 @@ local items: { Item } = {
 	},
 
 	-- Profile frames
-	{ id = "frame_plain", kind = "frame", name = "Plain", colors = { "#3A3642" } },
+	{ id = "frame_plain", kind = "frame", name = "Plain", colors = { "#D6D3DC" } },
 	{
 		id = "frame_gilded",
 		kind = "frame",

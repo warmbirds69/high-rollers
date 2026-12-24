@@ -22,6 +22,7 @@ Theme.Color = table.freeze({
 	ButtonDark = c(Palette.ButtonDark),
 	Outline = c(Palette.Outline),
 	Rim = c(Palette.Rim),
+	PictureEdge = c(Palette.PictureEdge),
 	Gold = c(Palette.Gold),
 	GoldSoft = c(Palette.GoldSoft),
 	GoldBright = c(Palette.GoldBright),

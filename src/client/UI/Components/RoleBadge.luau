@@ -27,7 +27,7 @@ function RoleBadge.new(role: Role, size: number?): Frame
 		Size = UDim2.fromOffset(s, s),
 		Children = {
 			Style.corner(Theme.Radius.Pill),
-			Style.stroke(Theme.Color.Panel, 2),
+			Style.stroke(Theme.Color.PictureEdge, 1.5),
 			Style.icon(spec.icon, math.floor(s * 0.6), spec.tint, {
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5),

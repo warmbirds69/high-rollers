@@ -7,6 +7,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local RoleBadge = require(script.Parent.RoleBadge)
@@ -35,7 +36,7 @@ export type Avatar = {
 }
 
 local RING_COLORS: { [string]: Color3 } = {
-	none = Theme.Color.Line,
+	none = Theme.Color.PictureEdge,
 	gold = Theme.Color.Gold,
 	purple = Theme.Color.Purple,
 	voice = Theme.Color.Success,
@@ -53,7 +54,9 @@ function Avatar.new(props: Props): Avatar
 	local size = props.size or 48
 	local badgeSize = math.max(16, math.floor(size * 0.34))
 
-	local ring = Style.stroke(RING_COLORS.none, if size >= 64 then 3 else 2)
+	-- A small light edge, so the picture stands out from a dark room (ayds).
+	local thin = if size >= 64 then 2.5 elseif size >= 32 then 1.5 else 1
+	local ring = Style.stroke(RING_COLORS.none, thin)
 	local image: ImageLabel = Create("ImageLabel", {
 		Name = "Headshot",
 		BackgroundColor3 = Theme.Color.CardRaised,
@@ -109,7 +112,8 @@ function Avatar.new(props: Props): Avatar
 				stopWatching,
 				CosmeticStyle.watch(currentUserId, "frame", function(item)
 					CosmeticStyle.paint(ring, item)
-					ring.Thickness = if size >= 64 then 4 else 3
+					local plain = item.id == Cosmetics.DEFAULT.frame
+					ring.Thickness = if plain then thin elseif size >= 64 then 4 else 3
 				end)
 			)
 		end
@@ -136,7 +140,7 @@ function Avatar.new(props: Props): Avatar
 			return -- the profile frame owns the ring
 		end
 		ring.Color = RING_COLORS[value]
-		ring.Thickness = if value == "none" then 1 elseif size >= 64 then 3 else 2
+		ring.Thickness = if value == "none" then thin elseif size >= 64 then 3 else 2
 	end
 
 	function self:setRole(role: RoleBadge.Role?)

@@ -16,6 +16,7 @@ local Palette = {
 	ButtonDark = "#45424F", -- fill of neutral buttons and HUD tiles (the bevel shades it down)
 	Outline = "#08070B", -- thick outline around tiles, buttons and lettering
 	Rim = "#4A4757", -- inner edge of neutral tiles and cards
+	PictureEdge = "#D6D3DC", -- light edge around profile pictures and their badges
 
 	-- Accents
 	Gold = "#D4AF37", -- primary actions, featured edge, host crown, focus ring
