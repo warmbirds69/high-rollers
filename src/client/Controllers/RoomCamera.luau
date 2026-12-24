@@ -69,13 +69,34 @@ function RoomCamera.wave(duration: number)
 	waveFrom, waveTime = os.clock(), duration
 end
 
+-- "Pin camera" on a player's card: keep this player in the picture, only on this screen,
+-- until unpinned or they leave. Table-game shots still take over while they run.
+local pinnedUser: number? = nil
+
+function RoomCamera.pin(userId: number?)
+	pinnedUser = userId
+end
+
+function RoomCamera.pinned(): number?
+	return pinnedUser
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	if player.UserId == pinnedUser then
+		pinnedUser = nil
+	end
+end)
+
 function RoomCamera.start(marker: BasePart, folder: Instance)
 	local current: CFrame? = nil
 	local currentFov = BASE_FOV
 
-	-- Who to show: the room's shared cut (server CameraDirector), unless this
+	-- Who to show: whoever this player pinned, else the room's shared cut (server CameraDirector), unless this
 	-- player turned "Camera follows speakers" off in Settings.
 	local function sharedFocus(): number?
+		if pinnedUser then
+			return pinnedUser
+		end
 		if Players.LocalPlayer:GetAttribute("HR_FollowSpeakers") == false then
 			return nil
 		end

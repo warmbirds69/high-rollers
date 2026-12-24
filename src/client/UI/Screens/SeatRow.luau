@@ -1,7 +1,7 @@
 --!nonstrict
 -- Discord-style row of the people at the table, at the bottom centre (the references'
 -- seat bar): title tag on top (the player's equipped title, blank when none), round
--- headshot with the host's crown and voice halo, and the name underneath. Only occupied
+-- headshot with the host's crown, voice halo and karma (if any), and the name underneath. Only occupied
 -- seats are shown; it follows the seats' HR_OccupantUserId attributes and titles.
 
 local Players = game:GetService("Players")
@@ -15,6 +15,7 @@ local Layers = require(script.Parent.Parent.Core.Layers)
 local ScreenState = require(script.Parent.Parent.Core.ScreenState)
 local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
+local KarmaPill = require(script.Parent.Parent.Components.KarmaPill)
 local CosmeticStyle = require(script.Parent.Parent.Core.CosmeticStyle)
 local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
 local ProfileCard = require(script.Parent.ProfileCard)
@@ -127,6 +128,11 @@ function SeatRow.new(options: Options)
 					role = if isHost then "Host" else nil,
 					layoutOrder = 2,
 				})
+				local karma = KarmaPill.new({ userId = userId, hideZero = true })
+				karma.AnchorPoint = Vector2.new(0.5, 1)
+				karma.Position = UDim2.new(0.5, 0, 1, 5)
+				karma.ZIndex = 2
+				karma.Parent = avatar.Instance
 				ProfileCard.attach(avatar.Instance, userId)
 				shown[userId] = avatar
 				paint(userId)

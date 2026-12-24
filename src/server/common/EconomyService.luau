@@ -46,6 +46,26 @@ local function credit(profile: ProfileSchema.Profile, amount: number)
 	profile.economy.credits += math.max(0, math.floor(amount))
 end
 
+-- Takes Credits for a purchase. false (and nothing taken) if the balance is short.
+function EconomyService.spendCredits(player: Player, amount: number): boolean
+	local profile = ProfileService.get(player)
+	if not profile or amount < 0 or profile.economy.credits < amount then
+		return false
+	end
+	profile.economy.credits -= amount
+	publish(player, profile)
+	return true
+end
+
+-- Gives Credits back when what they paid for didn't go through.
+function EconomyService.refundCredits(player: Player, amount: number)
+	local profile = ProfileService.get(player)
+	if profile then
+		credit(profile, amount)
+		publish(player, profile)
+	end
+end
+
 -- Adds XP; announces level-ups, new ranks and Prestige milestones.
 function EconomyService.addXp(player: Player, amount: number, delay: number?)
 	local profile = ProfileService.get(player)

@@ -8,6 +8,7 @@ local Limits = require(script.Parent.Parent.Config.Limits)
 local Activities = require(script.Parent.Parent.Config.Activities)
 local Games = require(script.Parent.Parent.Config.Games)
 local HostActions = require(script.Parent.Parent.Room.HostActions)
+local BoardRules = require(script.Parent.Parent.Social.BoardRules)
 
 -- A player's UserId. Studio test players (Clients and Servers) have negative ids
 -- (-1, -2, ...), so negatives must pass; the server checks the player is here.
@@ -16,6 +17,11 @@ local USER_ID = Validate.number({ min = -1e9, max = 1e15, integer = true })
 local ActivityIds: { any } = {}
 for id in Activities.byId do
 	table.insert(ActivityIds, id)
+end
+
+local BadgeIds: { any } = {}
+for _, badge in BoardRules.BADGES do
+	table.insert(BadgeIds, badge.id)
 end
 
 export type RateSpec = { capacity: number, refillPerSecond: number }
@@ -358,6 +364,76 @@ local Definitions: { [string]: Definition } = {
 		from = "Client",
 		args = { USER_ID },
 		rate = { capacity = 6, refillPerSecond = 1 },
+	},
+
+	-- Karma, comments and bio of a player in this server (Shared/Social/BoardRules).
+	-- { ok, message?, board: Summary, latest: CommentView?, mine: CommentView?, blocked, wait }
+	Board_Get = {
+		kind = "Function",
+		from = "Client",
+		args = { USER_ID },
+		rate = { capacity = 8, refillPerSecond = 1 },
+	},
+
+	-- One page of comments: { ok, message?, comments: { CommentView }, more: boolean }.
+	Board_Comments = {
+		kind = "Function",
+		from = "Client",
+		args = {
+			Validate.struct({
+				userId = USER_ID,
+				sort = Validate.oneOf({ "new", "top" }),
+				page = Validate.number({ min = 1, max = 100, integer = true }),
+			}),
+		},
+		rate = { capacity = 8, refillPerSecond = 1 },
+	},
+
+	-- Leave (or replace) your comment on a player's profile; costs the badge's Credits.
+	-- The server also allows one text a minute per player. { ok, message? }
+	Board_Post = {
+		kind = "Function",
+		from = "Client",
+		args = {
+			Validate.struct({
+				userId = USER_ID,
+				badge = Validate.oneOf(BadgeIds),
+				text = Validate.string({ minLength = 1, maxLength = BoardRules.MAX_COMMENT }),
+			}),
+		},
+		rate = { capacity = 3, refillPerSecond = 0.2 },
+	},
+
+	-- Remove a comment: your own, or any on your profile. { ok, message? }
+	Board_Remove = {
+		kind = "Function",
+		from = "Client",
+		args = { Validate.struct({ userId = USER_ID, by = USER_ID }) },
+		rate = { capacity = 5, refillPerSecond = 0.5 },
+	},
+
+	-- Thumb up (1), down (-1) or none (0) on a comment. { ok, message? }
+	Board_React = {
+		kind = "Function",
+		from = "Client",
+		args = {
+			Validate.struct({ userId = USER_ID, by = USER_ID, value = Validate.oneOf({ -1, 0, 1 }) }),
+		},
+		rate = { capacity = 5, refillPerSecond = 0.5 },
+	},
+
+	-- Change your bio ("" clears it). { ok, message? }
+	Board_SetBio = {
+		kind = "Function",
+		from = "Client",
+		args = { Validate.string({ maxLength = BoardRules.MAX_BIO }) },
+		rate = { capacity = 3, refillPerSecond = 0.2 },
+	},
+
+	-- Everyone: this player's board changed (userId).
+	Board_Changed = {
+		kind = "Event",
+		from = "Server",
 	},
 
 	-- The player's own Roblox mic mute changed (their client is the only one that
