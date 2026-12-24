@@ -44,6 +44,7 @@ function SettingsPanel.new(): Panel.Panel
 	})
 	local motionToggle = Toggle.new(current.reducedMotion)
 	local followToggle = Toggle.new(current.followSpeakers)
+	local soundToggle = Toggle.new(current.roomSound)
 
 	Panel.section("Display", 1).Parent = panel.Body
 	Panel.field("Interface size", "Scales every panel and button.", sizeDropdown.Instance, 2).Parent =
@@ -58,11 +59,13 @@ function SettingsPanel.new(): Panel.Panel
 		4
 	).Parent =
 		panel.Body
+	Panel.field("Room music", "Quiet music and background sounds in rooms.", soundToggle.Instance, 5).Parent =
+		panel.Body
 
-	Panel.section("Voice", 5).Parent = panel.Body
+	Panel.section("Voice", 6).Parent = panel.Body
 	local voiceChip = Chip.new({ text = "Checking", tone = "neutral", icon = "mic" })
 	local voiceRow =
-		Panel.field("Roblox voice chat", VoiceController.describe("checking"), voiceChip.Instance, 6)
+		Panel.field("Roblox voice chat", VoiceController.describe("checking"), voiceChip.Instance, 7)
 	voiceRow.Parent = panel.Body
 	VoiceController.Status:observe(function(status)
 		local hint = voiceRow:FindFirstChild("Hint", true)
@@ -82,12 +85,17 @@ function SettingsPanel.new(): Panel.Panel
 	end)
 
 	Style.text("Meta", `Signed in as @{Players.LocalPlayer.Name}`, {
-		LayoutOrder = 7,
+		LayoutOrder = 8,
 		TextColor3 = Theme.Color.TextMuted,
 	}).Parent =
 		panel.Body
 
-	local function send(overrides: { uiScale: number?, reducedMotion: boolean?, followSpeakers: boolean? })
+	local function send(overrides: {
+		uiScale: number?,
+		reducedMotion: boolean?,
+		followSpeakers: boolean?,
+		roomSound: boolean?,
+	})
 		local now = SettingsController.current()
 		SettingsController.request({
 			uiScale = overrides.uiScale or now.uiScale,
@@ -97,6 +105,7 @@ function SettingsPanel.new(): Panel.Panel
 			followSpeakers = if overrides.followSpeakers ~= nil
 				then overrides.followSpeakers
 				else now.followSpeakers,
+			roomSound = if overrides.roomSound ~= nil then overrides.roomSound else now.roomSound,
 		})
 	end
 
@@ -109,6 +118,9 @@ function SettingsPanel.new(): Panel.Panel
 	followToggle.Changed:Connect(function(value)
 		send({ followSpeakers = value })
 	end)
+	soundToggle.Changed:Connect(function(value)
+		send({ roomSound = value })
+	end)
 
 	-- Reflect what the server accepted (also corrects the controls if a request was refused).
 	local player = Players.LocalPlayer
@@ -117,10 +129,12 @@ function SettingsPanel.new(): Panel.Panel
 		sizeDropdown:set(tostring(accepted.uiScale))
 		motionToggle:set(accepted.reducedMotion)
 		followToggle:set(accepted.followSpeakers)
+		soundToggle:set(accepted.roomSound)
 	end
 	player:GetAttributeChangedSignal("HR_UiScale"):Connect(sync)
 	player:GetAttributeChangedSignal("HR_ReducedMotion"):Connect(sync)
 	player:GetAttributeChangedSignal("HR_FollowSpeakers"):Connect(sync)
+	player:GetAttributeChangedSignal("HR_RoomSound"):Connect(sync)
 
 	return panel
 end

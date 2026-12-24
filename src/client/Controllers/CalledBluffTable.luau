@@ -205,10 +205,7 @@ local function drawSeat(state, index: number, faces: { number }?)
 		chip.Parent = chips
 	end
 	chips.Parent = model
-	local anchor = tableSeats[p.seat]
-	if p.bot and anchor then
-		badge(model, anchor, BluffHud.BOT_EMOJI, 4.2, "Robot", false)
-	end
+	-- AI players are real characters sitting in their seats now (server TableBots).
 	local claim = state.claim
 	if claim and claim.by == index and not faces then
 		badge(model, area, `{claim.count} × {CalledBluff.RANK_LETTERS[claim.rank]}`, 1.6, "Claim", true)
@@ -446,6 +443,7 @@ local function moveChip(fromSeat: number, toSeat: number)
 end
 
 local lastState = nil
+local pushPile: (number, CFrame, number, boolean) -> ()
 
 ---------------------------------------------------------------- the dealer's deal
 
@@ -616,14 +614,20 @@ local function runDeal(state)
 	local firstCard: BasePart? = nil
 	if d.shuffle then
 		local spot = theDeck.spot
-		RoomCamera.setShot({
-			get = function()
-				local at = spot.Position + Vector3.new(0, 0.9, 0)
-				return CFrame.lookAt(spot.Position + spot.LookVector * 3.4 + Vector3.new(0, 0.45, 0), at)
-			end,
-			fov = 46,
-			ease = 8,
-		})
+		-- After the House Prize push (which has its own shot).
+		task.delay(math.max(0, d.start - workspace:GetServerTimeNow()), function()
+			if runningDeal ~= token then
+				return
+			end
+			RoomCamera.setShot({
+				get = function()
+					local at = spot.Position + Vector3.new(0, 0.9, 0)
+					return CFrame.lookAt(spot.Position + spot.LookVector * 3.4 + Vector3.new(0, 0.45, 0), at)
+				end,
+				fov = 46,
+				ease = 8,
+			})
+		end)
 	end
 
 	local keys = Dealer.SHUFFLE_KEYS
@@ -637,7 +641,12 @@ local function runDeal(state)
 		local t = workspace:GetServerTimeNow() - d.start
 		local left, right = Dealer.hand("Left"), Dealer.hand("Right")
 		local flat = theDeck.spot.Rotation
-		if d.shuffle and t >= keys.lift and t < keys.down and left and right then
+		if t < 0 then
+			-- He's still pushing the House Prize in: the deck isn't out yet.
+			local hidden = theDeck.spot * CFrame.new(0, -4, 0)
+			placeHalf(theDeck.left, hidden)
+			placeHalf(theDeck.right, hidden)
+		elseif d.shuffle and t >= keys.lift and t < keys.down and left and right then
 			-- The two halves ride in his hands.
 			placeHalf(
 				theDeck.left,
@@ -793,17 +802,6 @@ local function tableCentre(): CFrame?
 	return CFrame.new(c.X, y, c.Z)
 end
 
-local function trayStart(): CFrame?
-	local tray = marker("ChipTray")
-	local centre = tableCentre()
-	if not (tray and centre) then
-		return centre
-	end
-	-- Just in front of the dealer's tray, on the felt.
-	local from = tray.Position:Lerp(centre.Position, 0.18)
-	return CFrame.new(from.X, centre.Y, from.Z)
-end
-
 local function clearPile()
 	if pile then
 		pile:Destroy()
@@ -862,22 +860,7 @@ local function buildPile(at: CFrame, amount: number, lucky: boolean)
 	shine.LightEmission = 1
 	shine.EmissionDirection = Enum.NormalId.Top
 	shine.Parent = root
-	local tag = badge(
-		model,
-		root,
-		if lucky then `✦ LUCKY · {amount}` else `HOUSE PRIZE · {amount}`,
-		1.9,
-		"PrizeTag",
-		true
-	)
-	tag.Size = UDim2.fromOffset(220, 30)
-	if lucky then
-		local label = tag:FindFirstChildOfClass("TextLabel")
-		if label then
-			label.BackgroundColor3 = Theme.Color.Purple
-			label.TextColor3 = Theme.Color.Text
-		end
-	end
+	-- No label over the pile: the strip at the top of the screen says how much it is.
 	model.Parent = folder
 	pile = model
 	pileAmount = amount
@@ -923,6 +906,84 @@ local function slidePile(from: CFrame, to: CFrame, duration: number)
 		:Play()
 end
 
+-- The dealer pushes the House Prize in: the pile sits in front of him, his hands land
+-- on it, he leans in and drives it forward (the pile rides his hands), lets go, and it
+-- glides to the middle, slowing with the felt's friction, then bumps and settles. The
+-- camera (each player's own) stays low on him, follows the slide and shakes on landing.
+function pushPile(at: number, centre: CFrame, amount: number, lucky: boolean)
+	local root = Dealer.root() :: BasePart
+	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z).Unit
+	local start = CFrame.new(Vector3.new(root.Position.X, centre.Y, root.Position.Z) + look * 1.9)
+	buildPile(start, amount, lucky)
+	local model = pile
+	if not model or not model.PrimaryPart then
+		return
+	end
+	local pileRoot = model.PrimaryPart :: BasePart
+	pileRoot.Anchored = true
+	Dealer.perform("push", at)
+	local keys = Dealer.PUSH_KEYS
+	local released: CFrame? = nil
+	local landed = false
+	local cameraOn = false
+	local conn
+	conn = RunService.RenderStepped:Connect(function()
+		if pile ~= model or not pileRoot.Parent then
+			conn:Disconnect()
+			return
+		end
+		local t = workspace:GetServerTimeNow() - at
+		if t >= 0 and not cameraOn then
+			cameraOn = true
+			RoomCamera.setShot({
+				get = function()
+					local p = pileRoot.Position
+					return CFrame.lookAt(
+						p - look * 0.2 + Vector3.new(0, 0.5, 0) + root.CFrame.RightVector * 3.2 + look * 2.6,
+						Vector3.new(p.X, p.Y + 1.1, p.Z) - look * 0.6
+					)
+				end,
+				fov = 50,
+				ease = 9,
+			})
+		end
+		local left, right = Dealer.hand("Left"), Dealer.hand("Right")
+		if t < keys.contact or not (left and right) then
+			pileRoot.CFrame = start
+		elseif t < keys.release then
+			-- Riding his hands: just in front of them, on the felt.
+			local mid = (left.Position + right.Position) / 2
+			local onHands = CFrame.new(Vector3.new(mid.X, centre.Y, mid.Z) + look * 0.62)
+			local f = math.clamp((t - keys.contact) / 0.12, 0, 1)
+			local base = if released then released else start
+			pileRoot.CFrame = base:Lerp(onHands, f)
+			if f >= 1 then
+				released = onHands
+			end
+		elseif t < keys.landed then
+			local from = released or start
+			local f = (t - keys.release) / (keys.landed - keys.release)
+			local glide = 1 - (1 - f) ^ 3 -- friction slows it down
+			pileRoot.CFrame = from:Lerp(centre, glide)
+		else
+			if not landed then
+				landed = true
+				pileRoot.CFrame = centre
+					* CFrame.new(0, 0.06, 0)
+					* CFrame.Angles(math.rad(3), 0, math.rad(-2))
+				TweenService:Create(
+					pileRoot,
+					TweenInfo.new(0.35, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out),
+					{ CFrame = centre }
+				):Play()
+				RoomCamera.kick(0.3, 0.3)
+				sparkle(pileRoot, 24, Theme.Color.GoldSoft)
+			end
+			conn:Disconnect()
+		end
+	end)
+end
+
 -- Every state: keep the pile in the middle, rebuild it if the prize changes, and slide
 -- it in from the tray when the match starts.
 local function updatePile(state)
@@ -946,14 +1007,15 @@ local function updatePile(state)
 		return
 	end
 	shownRound = state.round
-	local from = if newRound then trayStart() or centre else centre
-	buildPile(from, amount, state.lucky == true)
-	if newRound then
-		task.spawn(function()
-			slidePile(from, centre, 1.1)
-			RoomCamera.kick(0.12, 0.2)
-		end)
+	local d = state.deal
+	local pushAt = if d and d.shuffle and d.start then d.start - CalledBluff.PUSH_TIME else nil
+	local root = Dealer.root()
+	if newRound and pushAt and root and workspace:GetServerTimeNow() < pushAt + 0.5 then
+		pushPile(pushAt, centre, amount, state.lucky == true)
+		return
 	end
+	-- Joined mid-match (or no dealer): the pile is simply there.
+	buildPile(centre, amount, state.lucky == true)
 end
 
 local function onPrize(data)
@@ -964,6 +1026,12 @@ local function onPrize(data)
 	local centre = tableCentre()
 	if not (area and centre) then
 		return
+	end
+	-- The dealer applauds the winner.
+	local droot = Dealer.root()
+	if droot then
+		local rel = droot.CFrame:PointToObjectSpace(area.Position)
+		Dealer.perform("clap", nil, { yaw = math.clamp(math.deg(math.atan2(-rel.X, -rel.Z)), -70, 70) })
 	end
 	local model = pile
 	model:SetAttribute("Leaving", true)
@@ -1016,6 +1084,18 @@ local function onReveal(data)
 	end
 	BluffHud.onReveal(data, lastState.you)
 	revealing = true
+	-- The dealer points at whoever lost the call.
+	local loserSeat = lastState.players[data.loser] and lastState.players[data.loser].seat
+	local loserArea = loserSeat and marker(`CardArea_{loserSeat}`)
+	local droot = Dealer.root()
+	if loserArea and droot then
+		local rel = droot.CFrame:PointToObjectSpace(loserArea.Position)
+		Dealer.perform(
+			"point",
+			workspace:GetServerTimeNow() + 1.2,
+			{ yaw = math.clamp(math.deg(math.atan2(-rel.X, -rel.Z)), -70, 70) }
+		)
+	end
 	for i, hand in data.hands do
 		local player = lastState.players[i]
 		if player then
@@ -1089,10 +1169,6 @@ local function onReveal(data)
 			end
 		end
 	end
-	-- Short line in the chat area for anyone who missed it.
-	local loser = data.names[data.loser] or "?"
-	local taker = data.names[data.taker] or "?"
-	Toast.show(`{loser} loses a chip to {taker}{if data.eliminated then " and is out" else ""}.`, "info", 4)
 	task.delay(4.6, function()
 		revealing = false
 		drawAll(lastState)
@@ -1112,7 +1188,24 @@ function CalledBluffTable.start(roomMap: Model, context, rail)
 		end
 		if state.active then
 			runDeal(state)
+			-- The dealer watches whoever's turn it is.
+			Dealer.setFocus(function()
+				local s = lastState
+				local p = s and s.active and s.players and s.players[s.turn]
+				if not p then
+					return nil
+				end
+				local who = not p.bot and game:GetService("Players"):GetPlayerByUserId(p.id)
+				local character = who and who.Character
+				local h = character and character:FindFirstChild("Head")
+				if h and h:IsA("BasePart") then
+					return h.Position
+				end
+				local seat = tableSeats[p.seat]
+				return if seat then seat.Position + Vector3.new(0, 2.2, 0) else nil
+			end)
 		else
+			Dealer.setFocus(nil)
 			dealPlan = nil
 			runningDeal += 1
 			if deck then

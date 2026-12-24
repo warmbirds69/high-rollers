@@ -262,6 +262,8 @@ function RoomHeader.new(options: Options)
 		-- Picking a specific seat is a host tool (moderators later).
 		changeSeat.Instance.Visible = hostId ~= 0 and hostId == player.UserId and not inMatch
 		leave.Instance.Visible = not inMatch
+		-- Players in a match get the slim match strip here instead (BluffHud).
+		root.Visible = not inMatch
 	end
 
 	leaveTable.Activated:Connect(function()

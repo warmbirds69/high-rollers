@@ -29,6 +29,7 @@ local Log = require(ReplicatedStorage.Shared.Util.Log)
 local EconomyService = require(script.Parent.Parent.Common.EconomyService)
 local SeatService = require(script.Parent.SeatService)
 local ChipService = require(script.Parent.ChipService)
+local TableBots = require(script.Parent.TableBots)
 
 local CalledBluffService = {}
 
@@ -114,6 +115,16 @@ end
 
 local function broadcast()
 	local m = match
+	-- The AI players sit at the table as real characters.
+	local bots = {}
+	if m then
+		for _, p in m.state.players do
+			if p.bot then
+				table.insert(bots, { seat = p.seat, name = p.name })
+			end
+		end
+	end
+	TableBots.sync(bots)
 	for _, player in Players:GetPlayers() do
 		if m then
 			NetServer.fire("Bluff_State", player, view(m, indexOfPlayer(m, player)))
@@ -134,12 +145,14 @@ local function deal(m: Match, shuffle: boolean)
 		count += #p.hand
 	end
 	m.handsHidden = false
-	m.deal = { start = workspace:GetServerTimeNow() + 0.4, shuffle = shuffle, first = s.turn }
+	-- At the start of a match he first pushes the House Prize in, then shuffles.
+	local lead = 0.4 + (if shuffle then CalledBluff.PUSH_TIME else 0)
+	m.deal = { start = workspace:GetServerTimeNow() + lead, shuffle = shuffle, first = s.turn }
 	m.dealing = true
 	m.token += 1
 	local token = m.token
 	broadcast()
-	task.delay(0.4 + CalledBluff.dealTime(count, shuffle), function()
+	task.delay(lead + CalledBluff.dealTime(count, shuffle), function()
 		if match ~= m or m.token ~= token then
 			return
 		end

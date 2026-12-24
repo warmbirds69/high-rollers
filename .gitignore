@@ -7,3 +7,4 @@ build/
 roblox.d.luau
 .DS_Store
 node_modules/
+assets/models/changed.glb

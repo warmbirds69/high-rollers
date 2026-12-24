@@ -18,7 +18,8 @@ ProfileSchema.VERSION = 1
 ProfileSchema.VISIT_GAP_SECONDS = 30 * 60
 
 -- followSpeakers: the room camera cuts to whoever talks (false = fixed room view).
-export type Settings = { uiScale: number, reducedMotion: boolean, followSpeakers: boolean }
+-- roomSound: the room's quiet music and background sounds.
+export type Settings = { uiScale: number, reducedMotion: boolean, followSpeakers: boolean, roomSound: boolean }
 
 -- Equipped cosmetics (Config/Cosmetics ids; "" = the default item). Kept as plain
 -- strings here so this module stays pure; Cosmetics.resolve checks the ids on use.
@@ -58,7 +59,7 @@ export type Profile = {
 local UI_SCALES = { 0.9, 1, 1.1, 1.25 }
 
 function ProfileSchema.defaultSettings(): Settings
-	return { uiScale = 1, reducedMotion = false, followSpeakers = true }
+	return { uiScale = 1, reducedMotion = false, followSpeakers = true, roomSound = true }
 end
 
 function ProfileSchema.newEconomy(): Economy
@@ -120,6 +121,9 @@ local function settings(value: any): Settings
 		end
 		if type(value.followSpeakers) == "boolean" then
 			result.followSpeakers = value.followSpeakers
+		end
+		if type(value.roomSound) == "boolean" then
+			result.roomSound = value.roomSound
 		end
 	end
 	return result

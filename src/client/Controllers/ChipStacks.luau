@@ -2,7 +2,7 @@
 -- Everyone's Table Chips as real chip towers in the room (drawn locally by every client
 -- from each player's HR_Chips attribute, so they cost the server nothing).
 --   * At the table: on the felt in front of the seat (Markers/CardArea_<n>).
---   * In the audience: on the floor beside the chair.
+--   * In the audience: on the floor in front of the sofa, up to one row of towers.
 -- The stack counts like real chips (ChipRules.towers): the balance in 1,000 / 500 / 100 /
 -- 25 / 5 / 1 chips, largest first, each value in its own towers. Spending takes those
 -- chips off (big chips are broken into change), so the stack always matches the balance.
@@ -240,30 +240,31 @@ local function newPiece(value: number, bare: boolean?): BasePart
 end
 
 -- Where a user's towers stand: CFrame on the surface, X along the row of towers.
-local function baseFor(userId: number): CFrame?
+-- The second value is how many towers fit there.
+local function baseFor(userId: number): (CFrame?, number)
 	if not context then
-		return nil
+		return nil, 0
 	end
 	local player = Players:GetPlayerByUserId(userId)
 	local spot = player and Seating.decode(tostring(player:GetAttribute("HR_Spot") or ""))
 	if not spot then
-		return nil
+		return nil, 0
 	end
 	if spot.kind == "table" then
 		local markers = map:FindFirstChild("Markers")
 		local area = markers and markers:FindFirstChild(`CardArea_{spot.index}`)
 		if area and area:IsA("BasePart") then
 			-- On the felt just inside the card area (towers fill towards the centre).
-			return area.CFrame * CFrame.new(0, area.Size.Y / 2, -(area.Size.Z / 2 + 0.55))
+			return area.CFrame * CFrame.new(0, area.Size.Y / 2, -(area.Size.Z / 2 + 0.55)), math.huge
 		end
-		return nil
+		return nil, 0
 	end
 	local chair = context.audienceSpots[spot.index]
 	if not chair then
-		return nil
+		return nil, 0
 	end
-	-- Floor beside the chair (the seat is about 1.8 studs above its riser).
-	return chair.CFrame * CFrame.new(2.1, -1.75, -0.4)
+	-- On the step in front of the sofa, between two spots: there is room for one row.
+	return chair.CFrame * CFrame.new(2.5, -1.78, -1.95), COLUMNS
 end
 
 -- The chip's resting CFrame: tower t (1-based), level l (1-based). Towers stand in a
@@ -305,7 +306,7 @@ local function render(stack: Stack, animate: boolean)
 	local player = Players:GetPlayerByUserId(stack.userId)
 	local balance = if player then player:GetAttribute("HR_Chips") else 0
 	balance = if type(balance) == "number" then balance else 0
-	local base = baseFor(stack.userId)
+	local base, room = baseFor(stack.userId)
 	if not base then
 		clearStack(stack)
 		stack.base = nil
@@ -320,6 +321,9 @@ local function render(stack: Stack, animate: boolean)
 	local at = stack.base :: CFrame
 
 	local wanted = ChipRules.towers(balance)
+	while #wanted > room do
+		table.remove(wanted)
+	end
 	local drops = 0
 	for t = 1, math.max(#wanted, #stack.towers) do
 		local want = wanted[t]

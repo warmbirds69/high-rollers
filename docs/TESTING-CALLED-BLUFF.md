@@ -84,3 +84,22 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
 3. After each call, the next round is dealt again (no camera this time).
 4. Win: the toast says "+N chips (House Prize ... + ... match chips)". The next game's prize is 100 higher.
 5. Hover a black chip stack: it outlines and shows whose chips and how many.
+
+## Update 3 (2026-12-24): the dealer runs the game, AI players are real characters
+
+- The dealer has his own warm spotlight and a violet rim light, and his face and hands now have skin colour
+  (before, his head showed up black).
+- Game start: the House Prize pile sits in front of him, he puts both hands on it, leans in and pushes it to
+  the middle of the table; it glides, bumps and settles. The camera stays low beside the pile. Then he shuffles.
+- During the game he turns his head and body to watch whoever's turn it is.
+- When a call is revealed he points at the player who lost it. When someone wins, he applauds them.
+- AI players are real R15 characters in the Mr. Robot bundle, sitting in their seats. The floating robot
+  icons over the table are gone.
+
+### Check in Studio
+1. Start a solo game: 3 robots appear sitting in the AI seats, facing the table, in the same sitting pose as players.
+   If one stands, the Output says "didn't sit" or "sit animation failed"; send me that line.
+2. The dealer pushes the gold pile in with his hands; it follows his hands, then slides on and settles.
+3. Watch him look at each player as the turn moves round. After a reveal he points at the loser.
+4. Win or lose the game: he claps towards the winner.
+5. Known: the room camera still sits behind him. The map thread is moving it (or him) so you see his face.
