@@ -9,7 +9,10 @@
 -- shown in every server (nil = session only). Everything is cosmetic; nothing is random.
 -- unique: one per room server (Legendary); while someone owns it nobody else can buy it.
 -- needs: a worn category the player must have first (for example "drink").
--- Drinks are mocktails.
+-- Drinks are soda and grape juice, in name, look and text: Roblox allows alcohol, and acting
+-- drunk, only in 18+ experiences. So no beer, champagne or "shots" in here.
+-- roundPrice: what a round of that drink costs. Everyone at the table gets one and drinks it
+-- on the spot; drinks they already hold are untouched.
 -- Colours are hex strings so this file loads in unit tests.
 
 export type Category = string -- "seat" | "drink" | "nameplate" | "aura" | "entrance" | "reaction"
@@ -24,6 +27,7 @@ export type Item = {
 	price: number,
 	kind: Kind,
 	sips: number?,
+	roundPrice: number?,
 	cooldown: number?,
 	uses: number?,
 	icon: string?, -- rail icon for "uses" items
@@ -88,25 +92,39 @@ local items: { Item } = {
 	-- Drinks: huge, held in your hand; click an empty part of the screen to chug, press Q
 	-- to toast (free while you hold one).
 	{
+		id = "drink_fizz",
+		category = "drink",
+		name = "Fizz Pop",
+		description = "A little glass of sparkling soda. Down it in one.",
+		tier = "Common",
+		price = 40,
+		kind = "sips",
+		sips = 1,
+		roundPrice = 150,
+		colors = { "#F054AA", GOLD },
+	},
+	{
 		id = "drink_soda",
 		category = "drink",
-		name = "Draft Soda Pitcher",
-		description = "A giant pitcher of draft soda with a foamy head. 8 big chugs.",
+		name = "Frosty Soda Mug",
+		description = "A huge glass mug of ice-cold soda with a foamy head. 8 big chugs.",
 		tier = "Rare",
 		price = 250,
 		kind = "sips",
 		sips = 8,
+		roundPrice = 500,
 		colors = { "#6B3A1E", "#F4E6C8" },
 	},
 	{
 		id = "drink_grape",
 		category = "drink",
 		name = "Sparkling Grape Juice",
-		description = "A huge bottle of fizzing sparkling grape juice. 16 big chugs.",
+		description = "A huge gold-topped bottle of sparkling grape juice. 16 big chugs.",
 		tier = "Exclusive",
 		price = 600,
 		kind = "sips",
 		sips = 16,
+		roundPrice = 1200,
 		colors = { "#7B2FBF", GOLD },
 	},
 
@@ -301,7 +319,29 @@ function SessionShop.isWorn(category: string): boolean
 	return SessionShop.ATTRIBUTE[category] ~= nil
 end
 
-export type Refusal = "Unknown" | "NotKeepsake" | "Owned" | "TooPoor" | "Cooldown" | "Taken" | "Needs" | "NoUses"
+-- A round for the table, in seconds from the moment it is poured: the drinks land, everyone
+-- slams them down, lifts them, has emptied them, puts them down, and it's over.
+SessionShop.ROUND_TIMES = table.freeze({
+	land = 0.6,
+	slam = 1.45,
+	lift = 1.8,
+	empty = 3.7,
+	down = 4.1,
+	over = 4.9,
+})
+SessionShop.ROUND_COOLDOWN = 12 -- between rounds in one room
+
+export type Refusal =
+	"Unknown"
+	| "NotKeepsake"
+	| "Owned"
+	| "TooPoor"
+	| "Cooldown"
+	| "Taken"
+	| "Needs"
+	| "NoUses"
+	| "NoTable"
+	| "RoundSoon"
 
 -- What the room knows about a purchase: `taken` = another player owns this unique item;
 -- `hasNeed` = the player has the item's `needs` category (for example a drink).
@@ -349,6 +389,30 @@ function SessionShop.check(
 		return false, "TooPoor", item.price
 	end
 	return true, nil, item.price
+end
+
+-- Whether a round of `item` can be bought now. seated: players at the table; lastRound:
+-- os.clock() of the room's last round (nil = none yet).
+function SessionShop.checkRound(
+	item: Item?,
+	balance: number,
+	seated: number,
+	lastRound: number?,
+	now: number
+): (boolean, Refusal?, number?)
+	if not item or not item.roundPrice then
+		return false, "Unknown", nil
+	end
+	if seated < 1 then
+		return false, "NoTable", nil
+	end
+	if lastRound and now - lastRound < SessionShop.ROUND_COOLDOWN then
+		return false, "RoundSoon", nil
+	end
+	if balance < item.roundPrice then
+		return false, "TooPoor", item.roundPrice
+	end
+	return true, nil, item.roundPrice
 end
 
 -- Whether a "uses" item can be played now: plays left, the cooldown, and its `needs`.
@@ -407,6 +471,8 @@ SessionShop.REFUSAL_TEXT = table.freeze({
 	Cooldown = "Give it a few seconds.",
 	Taken = "Someone in this room already has that. Only one per room.",
 	Needs = "You need a drink in your hand first.",
+	NoTable = "Nobody is sitting at the table yet.",
+	RoundSoon = "A round was just poured. Give it a few seconds.",
 	NoUses = "You're out of those. Get more in the Chip shop.",
 } :: { [string]: string })
 

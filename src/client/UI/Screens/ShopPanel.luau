@@ -2,7 +2,7 @@
 -- The chip shop (Config/SessionShop), opened from the room's left rail or the chip pill
 -- in the room header. Tabs per category; each item shows its tier, price and state:
 --   Buy (session) · Keep (keepsake, saved for good, asks to confirm) · Wear / Worn
---   Buy 5 (emote packs, played from the left rail: ReactionRail)
+--   Round (drinks: one for everyone at the table) · Buy 5 (emote packs, played from the left rail: ReactionRail)
 -- Every purchase is a server request (Shop_Buy / Shop_Equip); the server checks it.
 
 local Players = game:GetService("Players")
@@ -20,6 +20,7 @@ local Tabs = require(script.Parent.Parent.Components.Tabs)
 local Button = require(script.Parent.Parent.Components.Button)
 local Chip = require(script.Parent.Parent.Components.Chip)
 local Toast = require(script.Parent.Parent.Components.Toast)
+local DrinkModels = require(script.Parent.Parent.Parent.Controllers.DrinkModels)
 local PanelHost = require(script.Parent.PanelHost)
 
 local ShopPanel = {}
@@ -107,6 +108,35 @@ local function request(name: string, payload, onOk: (() -> ())?)
 	end)
 end
 
+-- The drink itself, in 3D, in place of an icon.
+local function drinkPicture(item): GuiObject?
+	local drink = DrinkModels.build(item.id, 1)
+	if not drink then
+		return nil
+	end
+	DrinkModels.place(drink, CFrame.new())
+	DrinkModels.pour(drink, 0)
+	local view = Create("ViewportFrame", {
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(44, 44),
+		Ambient = Color3.fromRGB(190, 180, 205),
+		LightColor = Color3.fromRGB(255, 244, 224),
+		LightDirection = Vector3.new(1, -1, 1.5),
+	})
+	local tall = drink.spec.height + (if drink.foam then 0.3 else 0)
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 20
+	local middle = Vector3.new(if item.id == "drink_soda" then 0.2 else 0, tall / 2, 0)
+	local far = math.max(tall, if item.id == "drink_soda" then 1.9 else 0) * 3.2
+	camera.CFrame = CFrame.lookAt(middle + Vector3.new(0, 0.12, -1).Unit * far, middle)
+	camera.Parent = view
+	view.CurrentCamera = camera
+	drink.model.Parent = view
+	return view
+end
+
 local function swatch(item): Frame
 	local frame = Create("Frame", {
 		BackgroundColor3 = Theme.Color.CardRaised,
@@ -119,10 +149,11 @@ local function swatch(item): Frame
 		table.insert(colors, Color3.fromHex(h))
 	end
 	local art = SWATCH_ART[item.id] or SWATCH_ART[item.category] or "star"
-	local image = Style.art(art, 38, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-	})
+	local image = (item.category == "drink" and drinkPicture(item))
+		or Style.art(art, 38, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+		})
 	image.Parent = frame
 	local ring = Style.stroke(colors[1] or Theme.Color.Line, 2)
 	ring.Parent = frame
@@ -209,6 +240,18 @@ local function row(item, order: number, owned, kept, worn): Frame
 			).Parent =
 				actions
 		end
+		if item.roundPrice then
+			-- One each for everyone at the table.
+			actionButton(
+				`Round · {ChipRules.format(item.roundPrice)}`,
+				if have >= item.roundPrice then "primary" else "secondary",
+				3,
+				function()
+					request("Shop_Round", { itemId = item.id }, PanelHost.hide) -- out of the way to watch
+				end
+			).Parent =
+				actions
+		end
 		if item.keepsakePrice and not kept and not owned then
 			local keepPrice = ChipRules.format(item.keepsakePrice)
 			local confirming = confirmKeep == item.id
@@ -259,7 +302,7 @@ local function row(item, order: number, owned, kept, worn): Frame
 	if item.kind == "sips" and owned and type(sipsLeft) == "number" then
 		local label = Style.text(
 			"Meta",
-			`{sipsLeft} chugs left`,
+			if sipsLeft == 1 then "1 chug left" else `{sipsLeft} chugs left`,
 			{ LayoutOrder = 4, TextColor3 = Theme.Color.GoldSoft }
 		)
 		label.Parent = tags

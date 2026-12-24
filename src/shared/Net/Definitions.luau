@@ -110,6 +110,24 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 2, refillPerSecond = 0.5 },
 	},
 
+	-- Buy everyone at the table a drink. { ok, message? }
+	Shop_Round = {
+		kind = "Function",
+		from = "Client",
+		args = {
+			Validate.struct({
+				itemId = Validate.string({ maxLength = 40 }),
+			}),
+		},
+		rate = { capacity = 4, refillPerSecond = 1 },
+	},
+
+	-- Everyone: a round is poured (buyer's name, itemId, server time it starts).
+	Shop_RoundPoured = {
+		kind = "Event",
+		from = "Server",
+	},
+
 	-- Everyone: play a one-off shop effect (userId, itemId).
 	Shop_Effect = {
 		kind = "Event",
