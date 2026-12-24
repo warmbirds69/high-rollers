@@ -5,7 +5,7 @@
 -- TableBots.sync({ { seat, name } }) puts a character in every listed seat and removes
 -- the rest; table games call it whenever their players change. The look is built once
 -- and cloned. They never collide and aren't Players, so seating code ignores them.
--- Clients pose them seated (Controllers/DealerController).
+-- They sit in an invisible seat of their own and play the standard sit animation.
 
 local Workspace = game:GetService("Workspace")
 
@@ -31,21 +31,9 @@ local function seatPart(index: number): BasePart?
 	return if seat and seat:IsA("BasePart") then seat else nil
 end
 
-local function tableCentre(): Vector3
-	local env = RoomStateService.environment()
-	local map = Workspace:FindFirstChild(env.mapName)
-	local markers = map and map:FindFirstChild("Markers")
-	local sum, n = Vector3.zero, 0
-	if markers then
-		for _, child in markers:GetChildren() do
-			if child:IsA("BasePart") and string.sub(child.Name, 1, 9) == "CardArea_" then
-				sum += child.Position
-				n += 1
-			end
-		end
-	end
-	return if n > 0 then sum / n else Vector3.zero
-end
+-- The R15 sit animation from Roblox's default Animate script: the same pose a player
+-- gets in a seat. Played on the server, so every client sees it.
+local SIT_ANIMATION = "rbxassetid://2506281703"
 
 local function place(seatIndex: number, name: string): Model?
 	local seat = seatPart(seatIndex)
@@ -58,14 +46,45 @@ local function place(seatIndex: number, name: string): Model?
 	bot:SetAttribute("HR_BotName", name)
 	bot:SetAttribute("HR_Seat", seatIndex)
 	local root = bot:FindFirstChild("HumanoidRootPart") :: BasePart
-	-- Hips just above the cushion, a little back in the chair, facing the table.
-	local top = seat.Position + seat.CFrame.UpVector * (seat.Size.Y / 2)
-	local centre = tableCentre()
-	local flat = Vector3.new(centre.X - top.X, 0, centre.Z - top.Z)
-	local back = if flat.Magnitude > 0.1 then -flat.Unit * 0.25 else Vector3.zero
-	local at = top + back + Vector3.new(0, 0.4 + root.Size.Y / 2, 0)
-	bot:PivotTo(CFrame.lookAt(at, Vector3.new(centre.X, at.Y, centre.Z)))
+	local humanoid = bot:FindFirstChildOfClass("Humanoid") :: Humanoid
+	-- They sit for real, like players: an invisible seat of their own on top of the
+	-- map's chair (the map seats are watched by SeatService and only take players).
+	local own = Instance.new("Seat")
+	own.Name = "BotSeat"
+	own.Size = seat.Size
+	own.CFrame = seat.CFrame
+	own.Transparency = 1
+	own.Anchored = true
+	own.CanCollide = false
+	own.CanQuery = false
+	own.CanTouch = false
+	own.Parent = bot
+	bot:PivotTo(seat.CFrame * CFrame.new(0, 2.5, 0))
+	root.Anchored = false
 	bot.Parent = folder
+	own:Sit(humanoid)
+	local animator = humanoid:FindFirstChildOfClass("Animator")
+	if animator then
+		local animation = Instance.new("Animation")
+		animation.AnimationId = SIT_ANIMATION
+		local ok, track = pcall(function()
+			return animator:LoadAnimation(animation)
+		end)
+		if ok and track then
+			track.Looped = true
+			track.Priority = Enum.AnimationPriority.Core
+			track:Play(0)
+		else
+			Log.warn("TableBots", `sit animation failed: {tostring(track)}`)
+		end
+	end
+	task.delay(1, function()
+		if bot.Parent and humanoid.SeatPart ~= own then
+			Log.warn("TableBots", `AI player in seat {seatIndex} didn't sit; holding it in place`)
+			root.Anchored = true
+			bot:PivotTo(seat.CFrame * CFrame.new(0, 1.6, 0))
+		end
+	end)
 	return bot
 end
 

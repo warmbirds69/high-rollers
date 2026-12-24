@@ -97,7 +97,8 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
   icons over the table are gone.
 
 ### Check in Studio
-1. Start a solo game: 3 robots appear sitting in the AI seats, facing the table (not floating or sunk in the chair).
+1. Start a solo game: 3 robots appear sitting in the AI seats, facing the table, in the same sitting pose as players.
+   If one stands, the Output says "didn't sit" or "sit animation failed"; send me that line.
 2. The dealer pushes the gold pile in with his hands; it follows his hands, then slides on and settles.
 3. Watch him look at each player as the turn moves round. After a reveal he points at the loser.
 4. Win or lose the game: he claps towards the winner.
