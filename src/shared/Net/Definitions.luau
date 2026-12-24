@@ -284,13 +284,15 @@ local Definitions: { [string]: Definition } = {
 	},
 
 	-- Player asks to move: to a specific table seat or audience spot, or (index omitted)
-	-- to any free one. The server decides; players never seat themselves.
+	-- to any free one. quick = the Quick seat button: any open table seat but their own.
+	-- The server decides; players never seat themselves.
 	Seat_Request = {
 		kind = "Event",
 		from = "Client",
 		args = {
 			Validate.struct({
 				kind = Validate.oneOf({ "table", "audience" }),
+				quick = Validate.optional(Validate.boolean()),
 				index = Validate.optional(Validate.number({
 					min = 1,
 					max = math.max(Limits.Room.TableSeats, Limits.Room.AudienceSpots),

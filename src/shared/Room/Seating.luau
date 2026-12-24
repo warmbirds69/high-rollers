@@ -185,6 +185,27 @@ function Seating.request(
 	return state.byUser[userId], nil
 end
 
+-- Quick seat: which open table seat to give this player. From the audience, the host's own
+-- seat for the host, else the first open one. Already at the table: the next open seat round
+-- it. nil = nothing open. Seats AI players hold are never open.
+function Seating.quick(state: State, userId: number, isHost: boolean): number?
+	local current = state.byUser[userId]
+	local from = if current and current.kind == "table" then current.index else 0
+	local function open(index: number): boolean
+		return state.table[index] == nil and not state.held[index] and (index ~= state.hostSeat or isHost)
+	end
+	if from == 0 and isHost and open(state.hostSeat) then
+		return state.hostSeat
+	end
+	for step = 1, state.tableCount do
+		local index = (from + step - 1) % state.tableCount + 1
+		if open(index) then
+			return index
+		end
+	end
+	return nil
+end
+
 -- Spot <-> attribute string, e.g. "table:3" / "audience:12".
 function Seating.encode(spot: Spot?): string
 	if spot == nil then
