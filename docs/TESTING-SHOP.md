@@ -8,7 +8,7 @@ Replaces the chip, price and Keepsake notes in TESTING-M9.md.
 - One shop with a choice at the top: **Chip shop** or **Credits shop**.
 - Seats, nameplates, auras and entrances are bought once and kept for good. There is no separate
   "Keep" price any more. Buy asks you to press Confirm first.
-- Unused emotes are saved. A drink is gone when you finish it or leave.
+- Emotes are free: everyone has the Emote Wheel. Unused emotes from packs came back as chips. A drink is gone when you finish it or leave.
 - Royal Throne: you own it for good, but only one can be on show in a room at a time.
 - Credits shop: 4 speaking borders, 4 frames and 4 titles, at 250, 600, 1,500 and 4,000 Credits.
 
@@ -20,7 +20,7 @@ Replaces the chip, price and Keepsake notes in TESTING-M9.md.
 | Nameplates | 300 / 1,000 / 4,000 for one visit | 100 / 300 / 1,000 for good |
 | Drinks: Fizz Pop / Soda / Grape | 40 / 250 / 600 | 15 / 50 / 100 |
 | Rounds: Fizz Pop / Soda / Grape | 150 / 500 / 1,200 | 50 / 150 / 300 |
-| Emotes (5 plays) | 150 | 40 |
+| Emotes | 150 for 5 | free |
 
 An hour in a room pays up to 300 chips. House Prizes are extra, from 100.
 
@@ -30,13 +30,14 @@ and anything you buy in Studio are never saved to your real profile.
 - [ ] Shop opens with Chip shop and Credits shop at the top, each with its own tabs.
 - [ ] Buy a seat: Buy, then Confirm. It appears on your chair and the button says Worn.
 - [ ] Credits shop: buy a border, a frame and a title. Your picture, profile card and title change.
+- [ ] The Emotes button is on the left as soon as you join, without buying anything. G or that button
+      opens a round wheel cut into 8 slices. The slice you point at lights up. Pick one: everyone
+      sees it and the wheel closes. Clicking the middle or outside the wheel closes it too.
 - [ ] The Club panel has a "Spend Credits in the shop" button that opens the Credits shop.
 
 ## Robux shop, in Studio
 The Robux shop tab only shows in the real game once a pass is on sale (ROBUX-SHOP.md). In Studio it
 always shows, with a "Test it (Studio)" button instead of a price. It costs nothing.
-- [ ] Emote Wheel: press Test it. One Emotes button appears on the left. G or that button opens a ring
-      of 8 emotes. Pick one: everyone sees it and the ring closes. Clicking elsewhere closes it too.
 - [ ] VIP: press Test it. Four gold items appear under it with Wear buttons.
 
 ## In the published game (publish both places)

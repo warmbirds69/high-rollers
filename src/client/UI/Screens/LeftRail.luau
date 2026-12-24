@@ -43,7 +43,7 @@ function LeftRail.new(): LeftRail
 		},
 		Parent = Layers.get().Main,
 	})
-	-- Emotes add tiles: on a short screen they shrink so the last one stays on it.
+	-- On a short screen they shrink so the last one stays on it.
 	Layers.applyScale(root, nil, function(screen)
 		return Vector2.new(math.huge, screen.Y - Theme.Space.L * 2)
 	end)

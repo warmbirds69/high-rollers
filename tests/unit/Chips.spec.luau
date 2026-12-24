@@ -109,23 +109,15 @@ return function()
 			end
 		end)
 
-		H.test("reactions are packs of plays with a cooldown", function()
-			H.equal(confetti.uses, 5, "five plays a pack")
-			H.equal((SessionShop.check(confetti, 500, true)), true, "buy more any time")
-			local _, none = SessionShop.checkUse(confetti, 0, nil, 0)
-			H.equal(none, "NoUses", "out of plays")
-			local _, reason = SessionShop.checkUse(confetti, 3, 10, 12)
+		H.test("emotes are free for everyone, with a cooldown, and never sold", function()
+			local _, sold = SessionShop.check(confetti, 500, false)
+			H.equal(sold, "Unknown", "not in the chip shop")
+			H.equal((SessionShop.checkUse(confetti, nil, 0)), true, "first one")
+			local _, reason = SessionShop.checkUse(confetti, 10, 12)
 			H.equal(reason, "Cooldown", "too soon")
-			H.equal((SessionShop.checkUse(confetti, 3, 10, 16)), true, "after")
-		end)
-
-		H.test("uses round-trip through the attribute", function()
-			local text =
-				SessionShop.encodeUses({ reaction_hearts = 2, drink_toast = 5, reaction_confetti = 0 })
-			H.equal(text, "drink_toast=5,reaction_hearts=2", "sorted, zeros dropped")
-			local back = SessionShop.decodeUses(text)
-			H.equal(back.drink_toast, 5, "toast")
-			H.equal(back.reaction_hearts, 2, "hearts")
+			H.equal((SessionShop.checkUse(confetti, 10, 16)), true, "after")
+			local _, chair = SessionShop.checkUse(SessionShop.get("seat_velvet"), nil, 0)
+			H.equal(chair, "Unknown", "only emotes play")
 		end)
 
 		H.test("one Royal Throne per room", function()
@@ -135,11 +127,8 @@ return function()
 			H.equal((SessionShop.check(royal, 99999, false, { taken = false })), true, "free")
 		end)
 
-		H.test("drinks: a number of chugs, again once finished; needs-a-drink rule", function()
+		H.test("drinks: a number of chugs, again once finished", function()
 			local coupe = SessionShop.get("drink_soda")
-			-- An item that needs a drink in hand (none in the shop right now; the rule stays).
-			local toast =
-				{ id = "test_toast", kind = "uses", needs = "drink", cooldown = 0, price = 1 } :: any
 			H.equal(coupe.sips, 8, "8 chugs")
 			H.equal(
 				(SessionShop.get("drink_grape") :: any).sips > coupe.sips,
@@ -149,10 +138,6 @@ return function()
 			local _, active = SessionShop.check(coupe, 999, true)
 			H.equal(active, "Owned", "still drinking")
 			H.equal((SessionShop.check(coupe, 999, false)), true, "after it runs out")
-			H.equal((SessionShop.check(toast, 999, false)), true, "toasts can be bought any time")
-			local _, needs = SessionShop.checkUse(toast, 5, nil, 0, { hasNeed = false })
-			H.equal(needs, "Needs", "no glass")
-			H.equal((SessionShop.checkUse(toast, 5, nil, 0, { hasNeed = true })), true, "glass")
 		end)
 
 		H.test("a round: needs someone at the table, the chips and a pause between rounds", function()
@@ -184,11 +169,14 @@ return function()
 			for _, item in wheel do
 				H.equal(type(item.symbol), "string", `{item.id} symbol`)
 			end
-			H.equal((SessionShop.checkUse(wheel[8], math.huge, nil, 0)), true, "no pack needed")
+			H.equal(Passes.get("emotes"), nil, "no pass for it")
 		end)
 
 		H.test("catalogue is sane", function()
 			for _, item in SessionShop.items do
+				if item.kind == "emote" then
+					continue
+				end
 				if item.pass then
 					H.equal(Passes.get(item.pass) ~= nil, true, `{item.id} pass exists`)
 					local _, sold = SessionShop.check(item, 10 ^ 9, false)

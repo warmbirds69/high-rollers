@@ -66,19 +66,23 @@ return function()
 			H.equal(ProfileSchema.migrate({ version = 1, chips = 0 }, 100).chips, 0, "spent stays spent")
 		end)
 
-		H.test("chip limits, emote plays and Credits items are kept and cleaned", function()
+		H.test("chip limits and Credits items are kept and cleaned", function()
 			local p = ProfileSchema.migrate({
 				chipPay = { windowStart = 50, earned = 300, hostEarned = -4, soloPrizes = { 9, "x", 12 } },
-				emotePlays = { reaction_hearts = 3, reaction_sick = 0, bad = "2" },
 				clubItems = { "border_ice", "border_ice", 4 },
 			}, 100)
 			H.equal(p.chipPay.earned, 300, "earned")
 			H.equal(p.chipPay.hostEarned, 0, "bad number reset")
 			H.equal(#p.chipPay.soloPrizes, 2, "prizes")
-			H.equal(p.emotePlays.reaction_hearts, 3, "plays")
-			H.equal(p.emotePlays.reaction_sick, nil, "none left")
-			H.equal(p.emotePlays.bad, nil, "bad type")
 			H.equal(#p.clubItems, 1, "deduped")
+		end)
+
+		H.test("unused emote plays come back as chips, once", function()
+			local old =
+				{ version = 1, chips = 100, emotePlays = { reaction_hearts = 3, reaction_sick = 2, x = "2" } }
+			local p = ProfileSchema.migrate(old, 100)
+			H.equal(p.chips, 140, "5 plays at 8 chips")
+			H.equal(ProfileSchema.migrate(p, 200).chips, 140, "not again")
 		end)
 
 		H.test("formatCount adds thousands commas", function()
