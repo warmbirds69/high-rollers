@@ -303,6 +303,12 @@ local function header(order: number): Frame
 							TextColor3 = Color3.fromHex(rank.color),
 						}),
 						Style.text("BodyStrong", `·  {levelText}`, { LayoutOrder = 2 }),
+						if player and player:GetAttribute("HR_VIP") == true
+							then Style.text("BodyStrong", "·  VIP", {
+								LayoutOrder = 3,
+								TextColor3 = Theme.Color.GoldBright,
+							})
+							else nil,
 					}),
 					Create("Frame", {
 						Name = "Xp",
@@ -335,6 +341,12 @@ local function thumb(up: boolean, count: number, active: boolean, order: number,
 		then Theme.Color.TextMuted
 		elseif up then Theme.Color.GoldBright
 		else Theme.Color.DangerSoft
+	local arrow = Style.icon("chevron-down", 18, color, { LayoutOrder = 1 })
+	if up then
+		-- Flipped by reading the picture bottom to top (a list layout ignores Rotation).
+		arrow.ImageRectOffset += Vector2.new(0, arrow.ImageRectSize.Y)
+		arrow.ImageRectSize *= Vector2.new(1, -1)
+	end
 	local button = Create("TextButton", {
 		Name = if up then "Up" else "Down",
 		Text = "",
@@ -352,7 +364,7 @@ local function thumb(up: boolean, count: number, active: boolean, order: number,
 				Enum.HorizontalAlignment.Center,
 				Enum.VerticalAlignment.Center
 			),
-			Style.icon("chevron-down", 18, color, { LayoutOrder = 1, Rotation = if up then 180 else 0 }),
+			arrow,
 			Style.text("BodyStrong", tostring(count), { LayoutOrder = 2, TextColor3 = color }),
 		},
 	})
@@ -636,7 +648,7 @@ end
 -- Lets an outside tap close the panel, except while there is something typed.
 local function keepOpen(value: boolean)
 	if panel then
-		(panel :: any).keepOpen = value
+		panel.keepOpen = value
 	end
 end
 

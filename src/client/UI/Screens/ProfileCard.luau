@@ -204,6 +204,9 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 				Enum.VerticalAlignment.Center
 			),
 			KarmaPill.new({ userId = userId, layoutOrder = 0 }),
+			if target and target:GetAttribute("HR_VIP") == true
+				then Chip.new({ text = "VIP", tone = "gold", icon = "star", layoutOrder = 1 }).Instance
+				else nil,
 			if isHost
 				then Chip.new({ text = "Host", tone = "gold", icon = "crown", layoutOrder = 1 }).Instance
 				else nil,
