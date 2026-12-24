@@ -12,6 +12,7 @@ local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
+local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
 local BotPortrait = require(script.Parent.Parent.Components.BotPortrait)
 local VoiceController = require(script.Parent.Parent.Parent.Controllers.VoiceController)
@@ -20,25 +21,57 @@ local BluffBoard = {}
 
 local SIZE = 44
 local ROW_W = 168
+local ROW_W_PHONE = 130
+local GAP = 6
+
+local TOP = 52 -- on a phone, level with the bottom of the match strip
 
 local root: Frame? = nil
+local grid: UIGridLayout
+local shown = 0 -- how many players
 local rows: { [number]: any } = {} -- by player id
 local spin = 0
 
+-- One column; on a phone narrower rows, and two columns for a full table.
+function BluffBoard.layOut()
+	local frame = root
+	if not frame then
+		return
+	end
+	local phone = Viewport.isPhone()
+	local width = if phone then ROW_W_PHONE else ROW_W
+	local columns = if phone and shown > 5 then 2 else 1
+	grid.CellSize = UDim2.fromOffset(width, SIZE + 8)
+	grid.FillDirectionMaxCells = columns
+	frame.Size = UDim2.fromOffset(columns * (width + GAP), 0)
+	frame.AnchorPoint = Vector2.new(0, if phone then 0 else 0.5)
+	frame.Position = if phone
+		then UDim2.fromOffset(60 - Layers.Edge:get().X, TOP)
+		else UDim2.new(0, 70, 0.55, 0)
+end
+
 local function build()
+	grid = Create("UIGridLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		CellPadding = UDim2.fromOffset(GAP, GAP),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	})
 	local frame = Create("Frame", {
 		Name = "CalledBluffBoard",
 		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 70, 0.55, 0),
-		Size = UDim2.fromOffset(ROW_W, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Visible = false,
-		Children = { Style.list(Enum.FillDirection.Vertical, 8) },
+		Children = { grid },
 		Parent = Layers.get().Main,
 	})
-	Layers.applyScale(frame)
+	Layers.applyScale(frame, nil, function(screen)
+		-- A phone keeps the corner below for Sort and Tag out (BluffHud).
+		local below = if Viewport.isPhone() then 92 else 0
+		return Vector2.new(math.huge, screen.Y - TOP - 8 - below)
+	end)
 	root = frame
+	Viewport.Breakpoint.Changed:Connect(BluffBoard.layOut)
+	Layers.Edge.Changed:Connect(BluffBoard.layOut)
 	RunService.RenderStepped:Connect(function(dt)
 		if not frame.Visible then
 			return
@@ -187,6 +220,10 @@ function BluffBoard.render(state)
 	local frame = root :: Frame
 	local active = state and state.active
 	frame.Visible = active == true
+	if active and shown ~= #state.players then
+		shown = #state.players
+		BluffBoard.layOut()
+	end
 	local seen = {}
 	if active then
 		for i, p in state.players do

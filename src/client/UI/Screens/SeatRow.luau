@@ -12,6 +12,8 @@ local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
+local ScreenState = require(script.Parent.Parent.Core.ScreenState)
+local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
 local CosmeticStyle = require(script.Parent.Parent.Core.CosmeticStyle)
 local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
@@ -25,8 +27,7 @@ export type Options = {
 }
 
 local AVATAR_SIZE = 72
--- Centred in the space left of the chat column.
-local CENTER_OFFSET = -196
+local SIDE = 72 -- kept free on both sides, for the left rail
 
 local SeatRow = {}
 
@@ -65,7 +66,6 @@ function SeatRow.new(options: Options)
 		Name = "SeatRow",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, CENTER_OFFSET, 1, -Theme.Space.M),
 		Size = UDim2.fromOffset(0, 0),
 		AutomaticSize = Enum.AutomaticSize.XY,
 		Children = {
@@ -78,7 +78,18 @@ function SeatRow.new(options: Options)
 		},
 		Parent = Layers.get().Main,
 	})
-	Layers.applyScale(root)
+	-- Always in the true centre of the screen, however many are seated. A long row shrinks
+	-- before it reaches the chat column, or the left rail when the chat is closed.
+	local _, refit = Layers.applyScale(root, nil, function(screen)
+		local side = math.max(SIDE, ScreenState.ChatWidth:get() + Theme.Space.S)
+		return Vector2.new(screen.X - side * 2, math.huge)
+	end)
+	local function place()
+		root.Position = UDim2.new(0.5, 0, 1, if Viewport.isPhone() then -2 else -Theme.Space.M)
+	end
+	Viewport.Breakpoint.Changed:Connect(place)
+	place()
+	ScreenState.ChatWidth.Changed:Connect(refit)
 
 	-- Live voice state on the avatars: green ring while talking, mic-off badge when muted.
 	local shown: { [number]: any } = {}

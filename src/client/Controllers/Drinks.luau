@@ -9,7 +9,9 @@
 --     A drink you were already holding waits until the round is over.
 --
 -- The drink follows a path worked out each frame and the right arm reaches for it with an
--- IKControl, so it needs no uploaded animations (a KeyframeSequence registered on the client
+-- IKControl, the waist and head turning by set angles. Nothing here may read where the head or
+-- hand is right now: they follow the drink, so a drink that follows them back shakes. Places are
+-- worked out from the pose at rest (`headAt`) and the angles. It needs no uploaded animations (a KeyframeSequence registered on the client
 -- only plays in Studio). R6 avatars get the drink but their arm stays still.
 -- The server clears HR_Drink when the drink is finished.
 
@@ -37,6 +39,8 @@ local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local CHUG_TIME, TOAST_TIME = 2.2, 1.9
 local GULPS = { 0.55, 1.05, 1.55 } -- in a chug
 local ROUND = SessionShop.ROUND_TIMES
+local HEAD_TIP = math.rad(32) -- head right back
+local LEAN, TURN = math.rad(28), math.rad(22) -- over the table, right shoulder first
 
 ---------------------------------------------------------------- small helpers
 
@@ -118,8 +122,10 @@ end
 type Rig = {
 	arm: IKControl,
 	look: IKControl,
+	lean: IKControl,
 	handTarget: Attachment,
 	lookTarget: Attachment,
+	leanTarget: Attachment,
 }
 
 local function control(
@@ -138,7 +144,6 @@ local function control(
 	ik.Target = target
 	ik.Weight = 0
 	ik.SmoothTime = 0
-	ik.Priority = 5
 	ik.Parent = humanoid
 	return ik
 end
@@ -147,7 +152,8 @@ local function rigFor(character: Model, root: BasePart, head: BasePart): Rig?
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local arm = character:FindFirstChild("RightUpperArm")
 	local hand = character:FindFirstChild("RightHand")
-	if not (humanoid and arm and hand) then
+	local torso = character:FindFirstChild("UpperTorso")
+	if not (humanoid and arm and hand and torso) then
 		return nil
 	end
 	local handTarget = Instance.new("Attachment")
@@ -156,12 +162,20 @@ local function rigFor(character: Model, root: BasePart, head: BasePart): Rig?
 	local lookTarget = Instance.new("Attachment")
 	lookTarget.Name = "HR_LookTarget"
 	lookTarget.Parent = root
-	return {
+	local leanTarget = Instance.new("Attachment")
+	leanTarget.Name = "HR_LeanTarget"
+	leanTarget.Parent = root
+	local rig = {
 		arm = control(humanoid, "HR_DrinkArm", Enum.IKControlType.Position, arm, hand, handTarget),
-		look = control(humanoid, "HR_DrinkLook", Enum.IKControlType.LookAt, head, head, lookTarget),
+		look = control(humanoid, "HR_DrinkLook", Enum.IKControlType.Rotation, head, head, lookTarget),
+		lean = control(humanoid, "HR_DrinkLean", Enum.IKControlType.Rotation, torso, torso, leanTarget),
 		handTarget = handTarget,
 		lookTarget = lookTarget,
+		leanTarget = leanTarget,
 	}
+	-- The waist first, then what hangs from it.
+	rig.lean.Priority, rig.look.Priority, rig.arm.Priority = 1, 2, 3
+	return rig
 end
 
 ---------------------------------------------------------------- who has a drink
@@ -180,6 +194,9 @@ type Holder = {
 	spot: CFrame?, -- where a round's drink lands on the table
 	from: Vector3?, -- and where it comes from
 	reach: number, -- how far the arm is on the drink, 0..1
+	headAt: Vector3, -- the head at rest, in the root's space
+	tip: number, -- how far the head is tipped back, 0..1
+	lean: number, -- how far they lean over the table, 0..1
 }
 
 local holders: { [Model]: Holder } = {}
@@ -208,6 +225,9 @@ local function holderFor(character: Model, player: Player?): Holder?
 		spot = nil,
 		from = nil,
 		reach = 0,
+		headAt = root.CFrame:PointToObjectSpace(head.Position),
+		tip = 0,
+		lean = 0,
 	}
 	holders[character] = holder
 	return holder
@@ -222,8 +242,10 @@ local function release(holder: Holder)
 	if rig then
 		rig.arm:Destroy()
 		rig.look:Destroy()
+		rig.lean:Destroy()
 		rig.handTarget:Destroy()
 		rig.lookTarget:Destroy()
+		rig.leanTarget:Destroy()
 	end
 end
 
@@ -233,6 +255,9 @@ local function setShown(drink: DrinkModels.Drink, shown: boolean)
 end
 
 local function begin(holder: Holder, action: string, late: number?)
+	if holder.tip == 0 and holder.lean == 0 then
+		holder.headAt = holder.root.CFrame:PointToObjectSpace(holder.head.Position)
+	end
 	holder.action = action
 	holder.started = os.clock() - (late or 0)
 	holder.done = {}
@@ -261,19 +286,29 @@ local function rest(holder: Holder, drink): CFrame
 	return heldAt(holder, drink, Vector3.new(1.05, low, -1.25))
 end
 
--- At the mouth, tipped back `tilt` degrees: the near edge of the opening touches the lips.
-local function atMouth(holder: Holder, drink, tilt: number): CFrame
-	local head = holder.head
-	local size = head.Size.Y
-	local facing = holder.root.CFrame.Rotation
-	local lips = head.Position + facing * Vector3.new(0, -0.22 * size, -0.56 * head.Size.Z)
+-- At the mouth, tipped back `tilt` degrees with the head tipped `tip` (0..1): the near edge
+-- of the opening touches the lips.
+local function atMouth(holder: Holder, drink, tilt: number, tip: number): CFrame
+	local size = holder.head.Size
+	local neck = holder.headAt - Vector3.new(0, size.Y / 2, 0)
+	local lips = CFrame.new(neck)
+		* CFrame.Angles(tip * HEAD_TIP, 0, 0)
+		* Vector3.new(0, 0.28 * size.Y, -0.56 * size.Z)
 	local edge = Vector3.new(0, drink.spec.height, drink.spec.lip) * drink.scale
-	return CFrame.new(lips) * facing * CFrame.Angles(math.rad(tilt), 0, 0) * CFrame.new(-edge)
+	return holder.root.CFrame * CFrame.new(lips) * CFrame.Angles(math.rad(tilt), 0, 0) * CFrame.new(-edge)
 end
 
 -- Tilt while drinking: further back as it empties, with a bob for each swallow.
 local function drinkingTilt(p: number): number
-	return 48 + 52 * p + 7 * math.sin(p * math.pi * 6)
+	return 48 + 52 * p + 4 * math.sin(p * math.pi * 6)
+end
+
+-- How far someone leans over the table `t` seconds into a round: in to take the drink and slam
+-- it, upright to drink it, in again to put it down.
+local function roundLean(t: number): number
+	local first = over(t, ROUND.land * 0.4, ROUND.land) * (1 - over(t, ROUND.lift, ROUND.lift + 0.45))
+	local last = over(t, ROUND.empty, ROUND.down) * (1 - over(t, ROUND.down, ROUND.down + 0.5))
+	return math.max(first, last)
 end
 
 local function swallow(holder: Holder, drink, n: number)
@@ -299,7 +334,7 @@ local function chugPose(holder: Holder, drink, t: number): (CFrame, number, numb
 			drink.rate = math.max(0.02, (drink.fill - drink.target) / 1.3)
 		end
 	end
-	return rest(holder, drink):Lerp(atMouth(holder, drink, drinkingTilt(p) * up), up), 1, up
+	return rest(holder, drink):Lerp(atMouth(holder, drink, drinkingTilt(p) * up, up), up), 1, up
 end
 
 local function toastPose(holder: Holder, drink, t: number): (CFrame, number, number)
@@ -356,14 +391,14 @@ local function roundPose(holder: Holder, drink, t: number): (CFrame, number, num
 				swallow(holder, drink, n)
 			end
 		end
-		return spot:Lerp(atMouth(holder, drink, drinkingTilt(p) * up), up), 1, up
+		return spot:Lerp(atMouth(holder, drink, drinkingTilt(p) * up, up), up), 1, up
 	end
 	local down = over(t, T.empty, T.down)
 	if t >= T.down and once(holder, "down") then
 		Sfx.play("drinkClink", { at = drink.root, volume = 0.6, speed = 1.1 })
 		popFace(holder.head, "😋")
 	end
-	local from = atMouth(holder, drink, drinkingTilt(1) * (1 - down))
+	local from = atMouth(holder, drink, drinkingTilt(1) * (1 - down), 1 - down)
 	return from:Lerp(spot, down), 1 - over(t, T.down, T.down + 0.35), 1 - down
 end
 
@@ -409,21 +444,19 @@ local function step(holder: Holder, dt: number)
 	-- The arm eases on and off the drink, so it never snaps.
 	holder.reach += (want - holder.reach) * (1 - math.exp(-dt * 16))
 	if rig then
-		-- Leaning in from the waist to reach the table; otherwise only the arm moves.
-		local from =
-			holder.character:FindFirstChild(if action == "round" then "UpperTorso" else "RightUpperArm")
-		if from and rig.arm.ChainRoot ~= from then
-			rig.arm.ChainRoot = from
-		end
 		if drink then
 			rig.handTarget.WorldPosition = DrinkModels.point(drink, drink.spec.grip)
 		end
 		rig.arm.Weight = holder.reach
 		rig.arm.Enabled = holder.reach > 0.01
-		local ahead = holder.root.CFrame.Rotation * Vector3.new(0, math.sin(tip * 0.7), -math.cos(tip * 0.7))
-		rig.lookTarget.WorldPosition = holder.head.Position + ahead * 10
-		rig.look.Weight = math.min(1, tip * 2)
-		rig.look.Enabled = tip > 0.01
+		local lean = if action == "round" then roundLean(t) else 0
+		rig.leanTarget.CFrame = CFrame.Angles(0, lean * TURN, 0) * CFrame.Angles(-lean * LEAN, 0, 0)
+		rig.lean.Weight = math.min(1, lean * 4)
+		rig.lean.Enabled = lean > 0
+		rig.lookTarget.CFrame = CFrame.Angles(tip * HEAD_TIP, 0, 0)
+		rig.look.Weight = math.min(1, tip * 4)
+		rig.look.Enabled = tip > 0
+		holder.tip, holder.lean = tip, lean
 	end
 	if not drink and holder.reach < 0.01 then
 		release(holder)

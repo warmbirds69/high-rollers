@@ -33,6 +33,7 @@ export type TopBar = {
 	setMenuOpen: (self: TopBar, open: boolean) -> (),
 	setServersOpen: (self: TopBar, open: boolean) -> (),
 	setChatOpen: (self: TopBar, open: boolean) -> (),
+	setChatUnread: (self: TopBar, count: number) -> (),
 }
 
 local PILL_HEIGHT = 44
@@ -245,6 +246,8 @@ function TopBar.new(): TopBar
 	local left: Frame = Create("Frame", {
 		Name = "Left",
 		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(0, 0.5),
 		Size = UDim2.new(0.5, 0, 0, PILL_HEIGHT),
 		Children = {
 			Style.list(
@@ -325,6 +328,10 @@ function TopBar.new(): TopBar
 
 	function self:setChatOpen(open: boolean)
 		chat:setVariant(if open then "active" else "ghost")
+	end
+
+	function self:setChatUnread(count: number)
+		chat:setBadge(count)
 	end
 
 	return self

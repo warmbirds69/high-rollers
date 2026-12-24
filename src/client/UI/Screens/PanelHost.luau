@@ -53,7 +53,9 @@ local function attach(panel: Panel.Panel)
 	end
 	attached[panel] = true
 	panel.Instance.Parent = Layers.get().Panels
-	Layers.applyScale(panel.Instance)
+	Layers.applyScale(panel.Instance, nil, function(screen)
+		return Vector2.new(screen.X - 24, math.huge) -- Panel fits its own height
+	end)
 	panel.CloseRequested:Connect(function()
 		if current == panel then
 			PanelHost.hide()

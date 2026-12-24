@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Viewport = require(script.Parent.Parent.UI.Core.Viewport)
 local Layers = require(script.Parent.Parent.UI.Core.Layers)
+local ScreenState = require(script.Parent.Parent.UI.Core.ScreenState)
 local Icons = require(script.Parent.Parent.UI.Core.Icons)
 local Toast = require(script.Parent.Parent.UI.Components.Toast)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
@@ -96,11 +97,27 @@ function UIController.start()
 	end)
 
 	-- Chat column (right). Always open when you join (ayds); the chat button hides it.
+	-- A phone has no room for it beside the game: there it starts closed, the button counts
+	-- what you missed, and it steps aside when a table game waits for your move.
 	local chat = ChatPanel.new()
-	chat:setVisible(true)
+	chat:setVisible(not Viewport.isPhone())
 	topBar:setChatOpen(chat:isVisible())
+	local unread = 0
 	chat.VisibilityChanged:Connect(function(visible)
 		topBar:setChatOpen(visible)
+		unread = 0
+		topBar:setChatUnread(0)
+	end)
+	chat.Received:Connect(function()
+		if not chat:isVisible() then
+			unread += 1
+			topBar:setChatUnread(unread)
+		end
+	end)
+	ScreenState.MyTurn.Changed:Connect(function(myTurn)
+		if myTurn and Viewport.isPhone() and not chat:isTyping() then
+			chat:setVisible(false)
+		end
 	end)
 	topBar.ChatActivated:Connect(function()
 		chat:setVisible(not chat:isVisible())

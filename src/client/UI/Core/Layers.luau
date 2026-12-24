@@ -31,6 +31,13 @@ export type LayerSet = {
 -- Combined UI scale (viewport base scale x the player's Interface Size).
 Layers.Scale = Value.new(1)
 
+-- How many pixels a docked element may move outward past the Main layer's left (X) and right
+-- (Y) side. Phones keep the same margin on both sides for the camera, though only one side
+-- has it. 0 on everything else.
+Layers.Edge = Value.new(Vector2.zero)
+local EDGE_MARGIN = 10 -- left free on the side without the camera, for the rounded corners
+local CAMERA = 50 -- how far the camera reaches in from the edge, at most
+
 local created: LayerSet? = nil
 
 local function userScale(): number
@@ -72,23 +79,54 @@ function Layers.get(): LayerSet
 
 	local set: LayerSet = {
 		-- Above Dim, like Roblox's own buttons, so an open panel never makes it look disabled.
-		TopBar = makeLayer("HR_TopBar", 27, Enum.ScreenInsets.None, true),
+		-- TopbarInset is measured inside the notch-safe area, so this layer has to be too.
+		TopBar = makeLayer("HR_TopBar", 27, Enum.ScreenInsets.DeviceSafeInsets, true),
 		Main = makeLayer("HR_Main", 20, Enum.ScreenInsets.CoreUISafeInsets, false),
 		Dim = makeLayer("HR_Dim", 24, Enum.ScreenInsets.None, true),
 		Panels = makeLayer("HR_Panels", 25, Enum.ScreenInsets.DeviceSafeInsets, true),
 		Overlay = makeLayer("HR_Overlay", 30, Enum.ScreenInsets.DeviceSafeInsets, true),
 	}
 
+	-- Lets docked elements use Layers.Edge.
+	set.Main.ClipToDeviceSafeArea = false
+
 	local function rescale()
 		Layers.Scale:set(Viewport.BaseScale:get() * userScale())
 	end
 	Viewport.BaseScale.Changed:Connect(rescale)
+
+	local function measureEdge()
+		if not Viewport.isPhone() then
+			Layers.Edge:set(Vector2.zero)
+			return
+		end
+		local left = set.Main.AbsolutePosition.X - set.Dim.AbsolutePosition.X
+		local right = set.Dim.AbsoluteSize.X - set.Main.AbsoluteSize.X - left
+		-- LandscapeLeft has the top of the phone, and so the camera, on the right.
+		local orientation = playerGui.CurrentScreenOrientation
+		local function room(inset: number, free: boolean): number
+			return math.max(0, inset - (if free then EDGE_MARGIN else CAMERA))
+		end
+		Layers.Edge:set(
+			Vector2.new(
+				room(left, orientation == Enum.ScreenOrientation.LandscapeLeft),
+				room(right, orientation == Enum.ScreenOrientation.LandscapeRight)
+			)
+		)
+	end
+	for _, gui in { set.Main, set.Dim } do
+		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(measureEdge)
+		gui:GetPropertyChangedSignal("AbsolutePosition"):Connect(measureEdge)
+	end
+	playerGui:GetPropertyChangedSignal("CurrentScreenOrientation"):Connect(measureEdge)
+	Viewport.Breakpoint.Changed:Connect(measureEdge)
 	player:GetAttributeChangedSignal("HR_UiScale"):Connect(rescale)
 	rescale()
 
 	for _, gui in { set.TopBar, set.Main, set.Dim, set.Panels, set.Overlay } do
 		gui.Parent = playerGui
 	end
+	measureEdge()
 	created = set
 	return set
 end
@@ -120,14 +158,49 @@ end
 -- Adds a UIScale to a top-level element that follows Layers.Scale.
 -- The element scales around its AnchorPoint, so anchor it where it should stay put.
 -- `cap` limits the scale (the top bar never grows past 1 because its row height is fixed).
-function Layers.applyScale(object: GuiObject, cap: number?): UIScale
+-- `limit` gets the size of the element's ScreenGui and returns the most pixels the element
+-- may take; it shrinks below the normal scale when it would be bigger. Also returns a
+-- function that checks the limit again, for limits that depend on more than the screen.
+function Layers.applyScale(
+	object: GuiObject,
+	cap: number?,
+	limit: ((Vector2) -> Vector2)?
+): (UIScale, () -> ())
 	local uiScale: UIScale = Create("UIScale", { Name = "LayerScale", Parent = object })
-	local function update(value: number)
-		uiScale.Scale = if cap then math.min(cap, value) else value
+	local function update()
+		local value = Layers.Scale:get()
+		if cap then
+			value = math.min(cap, value)
+		end
+		local gui = object:FindFirstAncestorWhichIsA("ScreenGui")
+		if limit and gui then
+			local natural = object.AbsoluteSize / uiScale.Scale
+			local most = limit(gui.AbsoluteSize)
+			if natural.X > 0 and natural.Y > 0 then
+				value = math.min(value, most.X / natural.X, most.Y / natural.Y)
+			end
+			value = math.max(value, 0.3)
+			-- Text sizes round, so the natural size wobbles a little with the scale.
+			if math.abs(value - uiScale.Scale) < 0.01 then
+				return
+			end
+		end
+		uiScale.Scale = value
 	end
-	local disconnect = Layers.Scale:observe(update)
-	object.Destroying:Connect(disconnect)
-	return uiScale
+	update()
+	local connections = { Layers.Scale.Changed:Connect(update) }
+	if limit then
+		-- The ScreenGui's own size: it settles later than the camera's.
+		local gui = object:FindFirstAncestorWhichIsA("ScreenGui") or Layers.get().Main
+		table.insert(connections, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update) :: any)
+		table.insert(connections, object:GetPropertyChangedSignal("AbsoluteSize"):Connect(update) :: any)
+	end
+	object.Destroying:Connect(function()
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+	end)
+	return uiScale, update
 end
 
 -- Finds the popover container of the ScreenGui that holds `object`.
