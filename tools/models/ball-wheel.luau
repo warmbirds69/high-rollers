@@ -45,15 +45,20 @@ end
 local wheel = Instance.new("Model")
 wheel.Name = "BallWheel"
 wheel:SetAttribute("HR_Radius", 7.86) -- to the outside of the foot, before scaling
-local root = base(Instance.new("Part"), "Root", wheel)
-root.Size = Vector3.new(0.2, 0.2, 0.2)
-root.CFrame = CFrame.new()
-root.Transparency = 1
-wheel.PrimaryPart = root
+-- An invisible part at the wheel's middle, so the model turns and scales about it.
+local function middle(model)
+	local root = base(Instance.new("Part"), "Root", model)
+	root.Size = Vector3.new(0.2, 0.2, 0.2)
+	root.CFrame = CFrame.new()
+	root.Transparency = 1
+	model.PrimaryPart = root
+end
+middle(wheel)
 
 local target = Instance.new("Model")
 target.Name = "Target"
 target.Parent = wheel
+middle(target)
 
 local names = {}
 for name in LOOK do

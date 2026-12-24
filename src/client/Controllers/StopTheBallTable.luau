@@ -64,8 +64,8 @@ end
 
 ---------------------------------------------------------------- camera
 
--- Looks down on the wheel from the room camera's side, as close as the screen allows
--- with room left for the strip above and the button below.
+-- Looks down on the wheel from the room camera's side, as close as the screen allows, with
+-- the whole wheel between the strip at the top and the button at the bottom.
 local function wheelView(focus: Vector3, zoom: number): CFrame
 	local r = rig :: BallWheel.Rig
 	local camera = workspace.CurrentCamera
@@ -76,10 +76,16 @@ local function wheelView(focus: Vector3, zoom: number): CFrame
 	local size = camera.ViewportSize
 	local half = math.tan(math.rad(FOV / 2))
 	local radius = W.outer * r.scale
-	local distance = math.max(radius * 1.32 / half, radius * 1.08 / (half * size.X / math.max(size.Y, 1)))
-	local pitch = math.rad(56)
+	local top, bottom = BallHud.clearArea(size.Y)
+	local pitch = math.rad(58)
+	-- 1.12: the near half of the wheel looks bigger than the far half.
+	local tall = radius * math.sin(pitch) * 1.12 / (half * (bottom - top))
+	local wide = radius * 1.08 / (half * size.X / math.max(size.Y, 1))
+	local distance = math.max(tall, wide)
 	local offset = side * math.cos(pitch) + Vector3.new(0, math.sin(pitch), 0)
-	return CFrame.lookAt(focus + offset * distance * zoom, focus)
+	-- Tip the camera so the wheel sits in the middle of the clear area, not of the screen.
+	local tip = math.atan(half * (top + bottom - 1))
+	return CFrame.lookAt(focus + offset * distance * zoom, focus) * CFrame.Angles(tip, 0, 0)
 end
 
 local function followWheel()

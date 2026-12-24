@@ -185,7 +185,7 @@ function BallWheel.new(parent: Instance, spot: TableSpot.Spot): Rig
 	function self:setMine(index: number?)
 		local ball = if index then balls[index] else nil
 		tag.Adornee = ball :: any
-		tag.Parent = ball :: any
+		tag.Parent = if ball then model else nil :: any
 	end
 
 	function self:setTarget(angle: number?, clock: number)

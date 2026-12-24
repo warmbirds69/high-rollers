@@ -23,6 +23,7 @@ local GamePicker = {}
 
 local CARD_W = 292
 local PICTURE_H = 176
+local TAP_H = 58 -- still a comfortable tap once the UI is scaled down for a phone
 local ABOVE_SEATS = 8 -- gap between the button and the row of people at the table
 
 local panel: Panel.Panel? = nil
@@ -54,6 +55,7 @@ end
 
 local function card(entry: Games.Game, order: number): Frame
 	local button = Button.new({ text = "Play", variant = "primary", layoutOrder = 4, width = UDim.new(1, 0) })
+	button.Instance.Size = UDim2.new(1, 0, 0, TAP_H)
 	button.Activated:Connect(function()
 		play(entry.id, button)
 	end)
@@ -134,6 +136,7 @@ function GamePicker.start(folder: Instance)
 		Button.new({ text = "Play Game", variant = "primary", size = "large", width = UDim.new(0, 210) })
 	local instance = button.Instance
 	instance.Name = "PlayGame"
+	instance.Size = UDim2.fromOffset(220, TAP_H)
 	instance.AnchorPoint = Vector2.new(0.5, 1)
 	instance.Visible = false
 	instance.Parent = main

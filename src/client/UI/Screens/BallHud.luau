@@ -6,6 +6,7 @@
 --   * for the player who was just knocked out: the choice of how the next round is played
 
 local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -21,8 +22,10 @@ local BallWheel = require(script.Parent.Parent.Parent.Controllers.BallWheel)
 
 local BallHud = {}
 
-local STRIP_TOP = 70 -- under the room header
+local STRIP_TOP = 4 -- while you play the room header hides and the strip takes its place
+local STRIP_BELOW_HEADER = 70
 local STRIP_H = 44
+local BUTTON_H = 64
 local STRIP_W = 470
 local ROW_H = 26
 local PRESS = "HR_StopBall"
@@ -33,6 +36,7 @@ local onPick: (string) -> () = function() end
 local rows: { any } = {}
 local popToken = 0
 local canPress = false
+local stripBottom = 0
 
 local function name(state, index: number, me: number?): string
 	return if index == me then "You" else state.players[index].name
@@ -135,6 +139,7 @@ local function build()
 
 	local stop = Button.new({ text = "STOP", variant = "primary", size = "large", width = UDim.new(0, 220) })
 	stop.Instance.Name = "StopBall"
+	stop.Instance.Size = UDim2.fromOffset(240, BUTTON_H) -- easy to hit on a phone too
 	stop.Instance.AnchorPoint = Vector2.new(0.5, 1)
 	stop.Instance.Position = UDim2.new(0.5, 0, 1, -Theme.Space.XL)
 	stop.Instance.Visible = false
@@ -215,6 +220,13 @@ end
 function BallHud.start(press: () -> (), pick: (string) -> ())
 	onPress = press
 	onPick = pick
+end
+
+-- The part of the screen the HUD leaves free, as fractions of its height from the top.
+function BallHud.clearArea(height: number): (number, number)
+	local below = (BUTTON_H + Theme.Space.XL + 8) * Layers.Scale:get()
+	local inset = GuiService:GetGuiInset().Y -- the strip is placed below Roblox's top bar
+	return (stripBottom + inset + 6) / height, 1 - below / height
 end
 
 -- A word that slams in under the strip and fades.
@@ -341,6 +353,10 @@ function BallHud.render(state, round, me: number?)
 			if seatRow then
 				seatRow.Visible = true
 			end
+			local header = ui.main:FindFirstChild("RoomHeader")
+			if header then
+				header.Visible = true
+			end
 			Toast.setTop(nil)
 		end
 		return
@@ -349,10 +365,18 @@ function BallHud.render(state, round, me: number?)
 		build()
 	end
 	local scale = Layers.Scale:get()
-	ui.strip.Position = UDim2.new(0.5, 0, 0, STRIP_TOP * scale)
-	ui.pop.Position = UDim2.new(0.5, 0, 0, (STRIP_TOP + STRIP_H + 6) * scale)
+	-- Playing: more room for the wheel. Knocked out or watching: the header (with Leave).
+	local header = ui.main:FindFirstChild("RoomHeader")
+	local playing = me ~= nil and not state.players[me].out
+	if header then
+		header.Visible = not playing
+	end
+	local top = if playing then STRIP_TOP else STRIP_BELOW_HEADER
+	stripBottom = (top + STRIP_H) * scale
+	ui.strip.Position = UDim2.new(0.5, 0, 0, top * scale)
+	ui.pop.Position = UDim2.new(0.5, 0, 0, (top + STRIP_H + 6) * scale)
 	ui.strip.Visible = true
-	Toast.setTop(STRIP_TOP + STRIP_H + 76)
+	Toast.setTop(top + STRIP_H + 76)
 	local seatRow = ui.main:FindFirstChild("SeatRow")
 	if seatRow then
 		seatRow.Visible = false -- the players on the left take its place
