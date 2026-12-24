@@ -269,7 +269,20 @@ local function buyRound(player: Player, request: { itemId: string }): Result
 	return { ok = true }
 end
 
--- One play of an emote.
+-- When each player last took a chug: os.clock().
+local lastSip: { [Player]: number } = {}
+local SIP_TIME = 2.4 -- the chug, then the drink goes if that was the last
+
+-- Whether this player is drinking right now, their own drink or a round.
+local function drinking(player: Player, now: number): boolean
+	if now - (lastSip[player] or -math.huge) < SIP_TIME then
+		return true
+	end
+	local spot = Seating.decode(tostring(player:GetAttribute("HR_Spot") or ""))
+	return roundOn(now) and spot ~= nil and spot.kind == "table"
+end
+
+-- One play of an emote; not in the middle of a drink.
 local function use(player: Player, request: { itemId: string }): Result
 	local item = SessionShop.get(request.itemId)
 	local left = usesLeft[player]
@@ -278,6 +291,9 @@ local function use(player: Player, request: { itemId: string }): Result
 		return { ok = false, message = SessionShop.REFUSAL_TEXT.Unknown }
 	end
 	local now = os.clock()
+	if drinking(player, now) then
+		return { ok = false, message = "Finish your drink first." }
+	end
 	local ok, reason = SessionShop.checkUse(item, left[item.id] or 0, uses[item.id], now, {
 		hasNeed = hasNeed(player, item),
 	})
@@ -339,7 +355,6 @@ function SessionShopService.init()
 	NetServer.handle("Shop_Round", buyRound)
 	-- A chug of your drink: a short cooldown, only while holding one. The last chug
 	-- finishes the drink (after its animation).
-	local lastSip: { [Player]: number } = {}
 	NetServer.on("Shop_Sip", function(player: Player)
 		local now = os.clock()
 		local left = drinkSips[player]
@@ -358,7 +373,7 @@ function SessionShopService.init()
 		player:SetAttribute(SessionShop.SIPS_ATTRIBUTE, left)
 		NetServer.fireAll("Shop_Effect", player.UserId, "sip")
 		if left <= 0 then
-			task.delay(2.4, function()
+			task.delay(SIP_TIME, function()
 				if drinkSips[player] == 0 then
 					finishDrink(player)
 					NetServer.fireAll("Shop_Announce", `{player.DisplayName} finished their drink`)
