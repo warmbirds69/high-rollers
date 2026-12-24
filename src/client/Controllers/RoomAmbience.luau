@@ -1,8 +1,8 @@
 --!strict
 -- Keeps the room gently alive on this client: breathing glows, firelight, candles, a slow
 -- chandelier, blinking city beacons, and quiet lounge sound. Map parts opt in with an
--- HR_Ambient attribute (tools/maps/gold-room). "Reduce motion" holds the movement still and
--- Settings > "Room music" turns the sound off.
+-- HR_Ambient attribute (tools/maps/gold-room). "Reduce motion" and "Potato mode" hold
+-- the movement still, and Settings > "Room music" turns the sound off.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -88,7 +88,7 @@ local function movement(map: Instance)
 			return
 		end
 		waited = 0
-		local still = me:GetAttribute("HR_ReducedMotion") == true
+		local still = me:GetAttribute("HR_ReducedMotion") == true or me:GetAttribute("HR_PotatoMode") == true
 		if still and wasStill then
 			return
 		end

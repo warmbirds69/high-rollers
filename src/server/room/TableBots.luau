@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local Log = require(game:GetService("ReplicatedStorage").Shared.Util.Log)
 local RoomStateService = require(script.Parent.RoomStateService)
 local DealerService = require(script.Parent.DealerService)
+local SeatService = require(script.Parent.SeatService)
 
 local TableBots = {}
 
@@ -138,8 +139,19 @@ local function buildTemplate()
 	end)
 end
 
-function TableBots.sync(list: { { seat: number, name: string } })
+-- hold = true (Called Bluff): their seats are held right away, even before the look is
+-- built, so nobody joining, changing seat or being moved by the host lands in an AI
+-- player's chair; people take one over only by tagging in. Without hold (Stop the Ball),
+-- sitting down in an AI player's seat takes it over, and the game removes that AI player.
+function TableBots.sync(list: { { seat: number, name: string } }, hold: boolean?)
 	wanted = list
+	local seats = {}
+	if hold then
+		for _, w in list do
+			table.insert(seats, w.seat)
+		end
+	end
+	SeatService.holdSeats(seats)
 	if not folder then
 		local f = Instance.new("Folder")
 		f.Name = "HR_TableBots"

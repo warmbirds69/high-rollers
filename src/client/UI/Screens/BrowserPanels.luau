@@ -261,6 +261,7 @@ export type Browser = {
 	games: Panel.Panel,
 	rooms: Panel.Panel,
 	openGames: () -> (),
+	browse: () -> (), -- straight to the rooms while there is only one game
 	CreateRequested: Signal.Signal<>,
 }
 
@@ -402,7 +403,7 @@ function BrowserPanels.new(host, canCreate: boolean): Browser
 				"No open rooms yet",
 				if canCreate
 					then "Start one and you'll be the host. Others will see it here."
-					else "Head back to the Lounge to start one.",
+					else "Go back to the menu to start one.",
 				1
 			)
 			if canCreate then
@@ -494,6 +495,14 @@ function BrowserPanels.new(host, canCreate: boolean): Browser
 		openGames = function()
 			host.show(games)
 			task.spawn(loadGames)
+		end,
+		browse = function()
+			if #order == 1 then
+				openRooms(order[1])
+			else
+				host.show(games)
+				task.spawn(loadGames)
+			end
 		end,
 		CreateRequested = createRequested,
 	}

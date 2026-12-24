@@ -8,7 +8,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 
-export type Settings = { uiScale: number, reducedMotion: boolean, followSpeakers: boolean, roomSound: boolean }
+export type Settings = {
+	uiScale: number,
+	reducedMotion: boolean,
+	followSpeakers: boolean,
+	roomSound: boolean,
+	potatoMode: boolean,
+}
 
 local SettingsController = {}
 
@@ -24,6 +30,7 @@ function SettingsController.current(): Settings
 		reducedMotion = reduced == true,
 		followSpeakers = player:GetAttribute("HR_FollowSpeakers") ~= false,
 		roomSound = player:GetAttribute("HR_RoomSound") ~= false,
+		potatoMode = player:GetAttribute("HR_PotatoMode") == true,
 	}
 end
 

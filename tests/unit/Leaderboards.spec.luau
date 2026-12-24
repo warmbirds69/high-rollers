@@ -12,6 +12,11 @@ end
 
 return function()
 	H.suite("Leaderboards", function()
+		H.test("chips get thousands commas", function()
+			H.equal(Leaderboards.format(board("Chips"), 950), "950", "small")
+			H.equal(Leaderboards.format(board("Chips"), 1234567), "1,234,567", "large")
+		end)
+
 		H.test("rooms read naturally", function()
 			H.equal(Leaderboards.format(board("Hosts"), 1), "1 room", "one")
 			H.equal(Leaderboards.format(board("Hosts"), 12), "12 rooms", "many")

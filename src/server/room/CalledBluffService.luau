@@ -130,7 +130,7 @@ local function broadcast()
 			end
 		end
 	end
-	TableBots.sync(bots)
+	TableBots.sync(bots, true)
 	for _, player in Players:GetPlayers() do
 		if m then
 			NetServer.fire("Bluff_State", player, view(m, indexOfPlayer(m, player)))
@@ -506,7 +506,19 @@ local function handToBot(m: Match, index: number)
 	m.humans[index] = nil
 	p.bot = true
 	p.id = -100 - index
+	-- A name nobody at the table has (two "Vega"s was confusing).
+	local used = {}
+	for _, other in m.state.players do
+		used[other.name] = true
+	end
 	p.name = BOT_NAMES[((index - 1) % #BOT_NAMES) + 1]
+	for k = 0, #BOT_NAMES - 1 do
+		local name = BOT_NAMES[((index - 1 + k) % #BOT_NAMES) + 1]
+		if not used[name] then
+			p.name = name
+			break
+		end
+	end
 	m.styles[index] = "careful"
 	if not humansLeft(m) then
 		stopEarly(m)

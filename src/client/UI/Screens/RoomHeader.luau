@@ -123,7 +123,7 @@ function RoomHeader.new(options: Options)
 		Button.new({ text = "Change seat", variant = "secondary", art = "seat", layoutOrder = 6 })
 	Tooltip.attach(changeSeat.Instance, "Pick a table seat or watch from the audience")
 	local leave = Button.new({ text = "Leave", variant = "danger", art = "leave", layoutOrder = 7 })
-	Tooltip.attach(leave.Instance, "Back to the Lounge")
+	Tooltip.attach(leave.Instance, "Back to the menu")
 
 	-- Your Table Chips: a gold chip and the balance. Opens the chip shop.
 	local chipText = Style.text("Button", "0", { LayoutOrder = 2, TextColor3 = Theme.Color.GoldSoft })

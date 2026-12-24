@@ -1,5 +1,5 @@
 --!strict
--- Moves players between the Lounge and rooms, with retries and readable failures.
+-- Moves players between the menu and rooms, with retries and readable failures.
 -- Roblox only allows teleports in the published game, never in Studio.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,7 +12,7 @@ local Log = require(ReplicatedStorage.Shared.Util.Log)
 
 local Teleporter = {}
 
-Teleporter.STUDIO_MESSAGE = "Moving between the Lounge and rooms only works in the published game. "
+Teleporter.STUDIO_MESSAGE = "Moving between the menu and rooms only works in the published game. "
 	.. "Play from the Roblox app to test this."
 
 local FAILED_MESSAGE = "Couldn't move you right now. Please try again."

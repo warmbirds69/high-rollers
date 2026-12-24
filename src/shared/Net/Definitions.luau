@@ -39,6 +39,7 @@ local Definitions: { [string]: Definition } = {
 				reducedMotion = Validate.boolean(),
 				followSpeakers = Validate.boolean(),
 				roomSound = Validate.boolean(),
+				potatoMode = Validate.boolean(),
 			}),
 		},
 		rate = { capacity = 5, refillPerSecond = 1 },

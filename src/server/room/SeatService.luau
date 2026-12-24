@@ -250,7 +250,7 @@ function SeatService.place(player: Player, kind: Seating.Kind, index: number?): 
 		return true
 	end
 	local oldSpot = if current then { kind = current.kind, index = current.index } else nil
-	local spot = Seating.request(state, player.UserId, kind, index, true)
+	local spot = Seating.request(state, player.UserId, kind, index, true, true)
 	if not spot then
 		return false
 	end
@@ -259,6 +259,21 @@ function SeatService.place(player: Player, kind: Seating.Kind, index: number?): 
 	publish(player)
 	task.spawn(sitPlayer, player)
 	return true
+end
+
+-- Table games: the seats their AI players sit in. Nobody else is seated there.
+function SeatService.holdSeats(seats: { number })
+	Seating.setHeld(state, seats)
+end
+
+-- Who sits at table seat `index`, counting AI players: a real player's userId, -1 for
+-- an AI player, 0 when it's free.
+function SeatService.tableTaken(index: number): number
+	local userId = Seating.occupant(state, "table", index)
+	if userId then
+		return userId
+	end
+	return if Seating.isHeld(state, index) then -1 else 0
 end
 
 function SeatService.hostSeat(): number
