@@ -1,7 +1,8 @@
 --!nonstrict
 -- Square icon button with an optional count badge (top-right, gold).
 -- Variants: "surface" (chunky charcoal tile), "ghost" (no fill until hovered), "active"
--- (purple, selected state), "danger" (red tile: close buttons).
+-- (purple, selected state), "danger" (red tile: close buttons), "feature" (bright purple
+-- with a glint passing over it now and then: the one button we want people to notice).
 -- With `label` the icon moves up and a short outlined caption sits under it (HUD rail).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,7 +16,7 @@ local Interact = require(script.Parent.Parent.Core.Interact)
 local Icons = require(script.Parent.Parent.Core.Icons)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 
-export type Variant = "surface" | "ghost" | "active" | "danger"
+export type Variant = "surface" | "ghost" | "active" | "danger" | "feature"
 
 export type Props = {
 	icon: string,
@@ -54,7 +55,7 @@ function IconButton.new(props: Props): IconButton
 	if props.label then
 		caption = Style.text("Button", props.label, {
 			Name = "Caption",
-			TextSize = 11,
+			TextSize = if variant == "feature" then 14 else 11,
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = UDim2.new(0.5, 0, 1, -3),
 			ZIndex = 2,
@@ -112,9 +113,37 @@ function IconButton.new(props: Props): IconButton
 		},
 	})
 
+	if variant == "feature" then
+		rim.Thickness = Theme.Size.RimWidth + 1
+		local band: UIGradient = Create("UIGradient", {
+			Rotation = 25,
+			Offset = Vector2.new(-1, 0),
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.4, 1),
+				NumberSequenceKeypoint.new(0.5, 0.45),
+				NumberSequenceKeypoint.new(0.6, 1),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		})
+		Create("Frame", {
+			Name = "Glint",
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 2,
+			Children = { Style.corner(Theme.Radius.Control), band },
+			Parent = root,
+		})
+		-- Crosses the tile in the first second or so; the rest of the loop is off it.
+		Motion.loop(band, 5, { Offset = Vector2.new(7, 0) })
+	end
+
 	local function refresh()
 		local fill, alpha, tint
-		if variant == "active" then
+		if variant == "feature" then
+			fill, alpha, tint =
+				if hovering then Theme.Color.PurpleSoft else Theme.Color.PurpleBright, 0, Color3.new(1, 1, 1)
+		elseif variant == "active" then
 			fill, alpha, tint = Theme.Color.PurpleBright, 0, Color3.new(1, 1, 1)
 		elseif variant == "danger" then
 			fill, alpha, tint =
@@ -139,6 +168,7 @@ function IconButton.new(props: Props): IconButton
 			then Color3.new(1, 1, 1)
 			elseif variant == "active" then Theme.Color.PurpleSoft
 			elseif variant == "danger" then Theme.Color.DangerSoft
+			elseif variant == "feature" then Theme.Color.GoldSoft
 			else Theme.Color.Gold
 	end
 

@@ -46,8 +46,8 @@ function BluffBoard.layOut()
 	frame.Size = UDim2.fromOffset(columns * (width + GAP), 0)
 	frame.AnchorPoint = Vector2.new(0, if phone then 0 else 0.5)
 	frame.Position = if phone
-		then UDim2.fromOffset(60 - Layers.Edge:get().X, TOP)
-		else UDim2.new(0, 70, 0.55, 0)
+		then UDim2.fromOffset(64 - Layers.Edge:get().X, TOP)
+		else UDim2.new(0, 78, 0.55, 0)
 end
 
 local function build()

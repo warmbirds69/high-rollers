@@ -8,7 +8,6 @@ local Places = require(ReplicatedStorage.Shared.Config.Places)
 local UIController = require(script.Parent.UIController)
 local MenuBackdrop = require(script.Parent.MenuBackdrop)
 local PanelHost = require(script.Parent.Parent.UI.Screens.PanelHost)
-local CreateRoomPanel = require(script.Parent.Parent.UI.Screens.CreateRoomPanel)
 local JoinCodePanel = require(script.Parent.Parent.UI.Screens.JoinCodePanel)
 local MenuScreen = require(script.Parent.Parent.UI.Screens.MenuScreen)
 
@@ -24,14 +23,9 @@ function LoungeController.start()
 	if Places.kindOf(game.PlaceId) ~= "Lounge" and ReplicatedStorage:FindFirstChild("HR_Room") then
 		return -- an unpublished Room place file
 	end
-	local browser = UIController.browser
-	assert(browser, "UIController.start must run first")
-
-	local create = CreateRoomPanel.new()
+	local browser, create = UIController.browser, UIController.createRoom
+	assert(browser and create, "UIController.start must run first")
 	local join = JoinCodePanel.new()
-	browser.CreateRequested:Connect(function()
-		PanelHost.show(create)
-	end)
 
 	task.spawn(MenuBackdrop.start) -- decoration only: never holds up the menu
 

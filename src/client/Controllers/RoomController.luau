@@ -120,7 +120,7 @@ function RoomController.start()
 		onAudienceMic()
 		local rail = UIController.rail
 		if rail then
-			local shopButton = rail:add("ChipShop", "shop", "Shop", "Chip shop", 3)
+			local shopButton = rail:add("ChipShop", "shop", "Shop", "Chip shop", 3, true)
 			shopButton.Activated:Connect(ShopPanel.toggle)
 			ReactionRail.start(rail) -- emote plays, click to chug, Q to toast
 		end

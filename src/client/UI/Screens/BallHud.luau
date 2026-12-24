@@ -145,7 +145,7 @@ local function build()
 	end)
 	-- Beside the left rail, which sits nearer the edge on a phone.
 	local function boardLeft(): number
-		return if Viewport.isPhone() then 60 - Layers.Edge:get().X else 74
+		return if Viewport.isPhone() then 64 - Layers.Edge:get().X else 78
 	end
 	local function place()
 		board.Position = UDim2.new(0, boardLeft(), 0.5, if Viewport.isPhone() then 20 else 0) -- clear of the strip

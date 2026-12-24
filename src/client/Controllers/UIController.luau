@@ -22,6 +22,8 @@ local LeftRail = require(script.Parent.Parent.UI.Screens.LeftRail)
 local SettingsPanel = require(script.Parent.Parent.UI.Screens.SettingsPanel)
 local ChatPanel = require(script.Parent.Parent.UI.Screens.ChatPanel)
 local BrowserPanels = require(script.Parent.Parent.UI.Screens.BrowserPanels)
+local CreateRoomPanel = require(script.Parent.Parent.UI.Screens.CreateRoomPanel)
+local Panel = require(script.Parent.Parent.UI.Components.Panel)
 local PlayersPanel = require(script.Parent.Parent.UI.Screens.PlayersPanel)
 local ClubPanel = require(script.Parent.Parent.UI.Screens.ClubPanel)
 
@@ -31,6 +33,7 @@ local UIController = {}
 UIController.topBar = nil :: TopBar.TopBar?
 UIController.rail = nil :: LeftRail.LeftRail?
 UIController.browser = nil :: BrowserPanels.Browser?
+UIController.createRoom = nil :: Panel.Panel?
 
 -- Roblox's own chat window and player list sit where our chat column and settings go.
 -- Our chat uses TextChatService underneath, so filtering and bubble chat are unchanged.
@@ -127,8 +130,13 @@ function UIController.start()
 
 	-- Servers browser, in every place.
 	topBar:setServersShown(not inLounge) -- the menu has its own button
-	local browser = BrowserPanels.new(PanelHost, inLounge)
+	local browser = BrowserPanels.new(PanelHost)
 	UIController.browser = browser
+	local createRoom = CreateRoomPanel.new()
+	browser.CreateRequested:Connect(function()
+		PanelHost.show(createRoom)
+	end)
+	UIController.createRoom = createRoom
 	topBar.ServersActivated:Connect(function()
 		local open = PanelHost.current()
 		if open == browser.games or open == browser.rooms then

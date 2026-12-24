@@ -1,5 +1,5 @@
 --!nonstrict
--- Lounge: create a room. The server filters the name, opens a new private server of the
+-- Create a room, from the menu or from inside another room. The server filters the name, opens a new private server of the
 -- Room place, saves its record and teleports the creator there as host.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

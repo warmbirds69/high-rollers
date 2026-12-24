@@ -19,15 +19,17 @@ export type LeftRail = {
 		art: string,
 		label: string,
 		tooltip: string,
-		order: number
+		order: number,
+		feature: boolean? -- bigger and brighter than the rest
 	) -> IconButton.IconButton,
 	remove: (self: LeftRail, id: string) -> (),
 }
 
 local LeftRail = {}
 
--- Kept under the 70px where the Called Bluff scoreboard starts.
+-- The scoreboards (BluffBoard, BallHud) start 78px in, or 64 on a phone.
 local TILE = 56
+local FEATURE_TILE = 66
 
 function LeftRail.new(): LeftRail
 	local root: Frame = Create("Frame", {
@@ -60,7 +62,8 @@ function LeftRail.new(): LeftRail
 		art: string,
 		label: string,
 		tooltip: string,
-		order: number
+		order: number,
+		feature: boolean?
 	): IconButton.IconButton
 		assert(not buttons[id], `rail button {id} already exists`)
 		local button = IconButton.new({
@@ -68,7 +71,8 @@ function LeftRail.new(): LeftRail
 			art = art,
 			label = label,
 			accessibleName = id,
-			size = TILE,
+			size = if feature then FEATURE_TILE else TILE,
+			variant = if feature then "feature" else "surface",
 			layoutOrder = order,
 		})
 		Tooltip.attach(button.Instance, tooltip, "right")
