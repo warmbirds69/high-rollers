@@ -1,7 +1,7 @@
 --!nonstrict
 -- The first screen of HIGH ROLLERS, over the live Gold Room (Controllers/MenuBackdrop):
 --   left    the logo and three big buttons: create a room, join a room, enter a code
---   right   the busiest live rooms, each with a Join button (gives way to the chat)
+--   right   the busiest live rooms, each with a Join button
 --   bottom  a strip that scrolls the top chips, the other leaders and the live rooms
 -- Data comes from ReplicatedStorage.HR_Lounge (MenuService). Nothing here is made up:
 -- with no rooms or no leaders it says so or leaves them out.
@@ -22,7 +22,6 @@ local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
 local Motion = require(script.Parent.Parent.Core.Motion)
 local Interact = require(script.Parent.Parent.Core.Interact)
-local ScreenState = require(script.Parent.Parent.Core.ScreenState)
 local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
 local Button = require(script.Parent.Parent.Components.Button)
@@ -582,17 +581,6 @@ function MenuScreen.start(data: Folder, actions: Actions)
 				refitRight()
 			end)
 		)
-
-		-- The chat opens in the same corner, down to the bottom of the screen.
-		local function makeWay()
-			local open = ScreenState.ChatOpen:get()
-			panel.Visible = not open
-			bar.Visible = not (open and phone) -- too narrow to share the bottom row
-			bar.Size = UDim2.new(1, -ScreenState.ChatWidth:get(), 0, stripHeight)
-		end
-		table.insert(connections, ScreenState.ChatWidth.Changed:Connect(makeWay))
-		table.insert(connections, ScreenState.ChatOpen.Changed:Connect(makeWay))
-		makeWay()
 
 		local function card(entry, order: number): Frame
 			local full = entry.players >= entry.maxPlayers

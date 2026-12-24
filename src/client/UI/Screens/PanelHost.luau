@@ -1,7 +1,7 @@
 --!nonstrict
 -- Shows one panel at a time over the live 3D room, with a soft screen dim behind it.
 -- The room stays visible: the dim is partial and panels are translucent.
--- Close paths: the panel's close button, clicking the dim, gamepad B.
+-- Close paths: the panel's close button, clicking the dim (unless it has keepOpen), gamepad B.
 
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
@@ -41,7 +41,9 @@ local function getDim(): TextButton
 		Parent = Layers.get().Dim,
 	})
 	button.Activated:Connect(function()
-		PanelHost.hide()
+		if current and not current.keepOpen then
+			PanelHost.hide()
+		end
 	end)
 	dim = button
 	return button

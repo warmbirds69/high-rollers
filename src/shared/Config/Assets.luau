@@ -17,4 +17,7 @@ Assets.GameDealersRun = 118270030809223
 Assets.GameStopTheBall = 100690567806431
 Assets.GameCalledBluff = 91405872862315
 
+-- assets/rooms/*.jpg: the picture of each room on Create a room (Config/Environments).
+Assets.RoomGoldRoom = 71635975887331
+
 return table.freeze(Assets)

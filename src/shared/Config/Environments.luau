@@ -3,6 +3,8 @@
 -- that supports them (Config/Activities arrives with Milestone 10).
 -- mapName is the Model under Workspace built from assets/maps/<mapName>.rbxm.
 
+local Assets = require(script.Parent.Assets)
+
 export type Environment = {
 	id: string,
 	displayName: string,
@@ -10,6 +12,7 @@ export type Environment = {
 	tableSeats: number,
 	audienceSpots: number,
 	hostSeat: number,
+	picture: number, -- image id shown on Create a room (0 = none yet)
 }
 
 local Environments: { [string]: Environment } = {
@@ -20,6 +23,7 @@ local Environments: { [string]: Environment } = {
 		tableSeats = 9,
 		audienceSpots = 16,
 		hostSeat = 5,
+		picture = Assets.RoomGoldRoom,
 	}),
 }
 

@@ -6,9 +6,12 @@
 -- owner through Player attributes:
 --   HR_Credits, HR_XP, HR_Prestige        (everyone can see level and rank)
 --   HR_VaultStreak, HR_VaultDay           (the vault panel)
--- Credits only come from the fixed rewards here; nothing here spends them yet.
+-- Credits only come from the fixed rewards here and are only spent in the Credits shop
+-- (CosmeticsService). Studio tests start with EconomyRules.STUDIO_CREDITS, never saved
+-- (ProfileService puts the real wallet back into every Studio save).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local EconomyRules = require(ReplicatedStorage.Shared.Economy.EconomyRules)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
@@ -189,6 +192,9 @@ end
 
 function EconomyService.start()
 	ProfileService.Loaded:Connect(function(player, profile)
+		if RunService:IsStudio() then
+			profile.economy.credits = EconomyRules.STUDIO_CREDITS
+		end
 		applyAllowance(player, profile)
 		publish(player, profile)
 		if EconomyRules.canClaimVault(profile.economy.vault, os.time()) then

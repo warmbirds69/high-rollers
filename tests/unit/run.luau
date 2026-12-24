@@ -13,6 +13,7 @@ for _, suite in
 		require("./CircleFit.spec"),
 		require("./JoinCode.spec"),
 		require("./Profile.spec"),
+		require("./ProfileService.spec"),
 		require("./Economy.spec"),
 		require("./Board.spec"),
 		require("./BoardService.spec"),
@@ -31,6 +32,5 @@ do
 	suite()
 end
 
-if not H.finish() then
-	process.exit(1)
-end
+-- Exits by itself: the pretend servers in ProfileService.spec would keep saving forever.
+process.exit(if H.finish() then 0 else 1)
