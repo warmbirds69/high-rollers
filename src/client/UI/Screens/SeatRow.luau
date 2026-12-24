@@ -26,7 +26,7 @@ export type Options = {
 }
 
 local AVATAR_SIZE = 72
-local SIDE = 72 -- kept free for the left rail, and as much on the right
+local SIDE = 72 -- kept free on both sides, for the left rail
 
 local SeatRow = {}
 
@@ -78,14 +78,13 @@ function SeatRow.new(options: Options)
 		},
 		Parent = Layers.get().Main,
 	})
-	-- Centred in the space left of the chat column, and never wider than that space.
+	-- Always in the true centre of the screen, however many are seated. A long row shrinks
+	-- before it reaches the chat column, or the left rail when the chat is closed.
 	local _, refit = Layers.applyScale(root, nil, function(screen)
-		return Vector2.new(screen.X - ScreenState.ChatWidth:get() - SIDE * 2, math.huge)
+		local side = math.max(SIDE, ScreenState.ChatWidth:get() + Theme.Space.S)
+		return Vector2.new(screen.X - side * 2, math.huge)
 	end)
-	ScreenState.ChatWidth:observe(function(width: number)
-		root.Position = UDim2.new(0.5, -width / 2, 1, -Theme.Space.M)
-		refit()
-	end)
+	ScreenState.ChatWidth.Changed:Connect(refit)
 
 	-- Live voice state on the avatars: green ring while talking, mic-off badge when muted.
 	local shown: { [number]: any } = {}
