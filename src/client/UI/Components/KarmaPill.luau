@@ -1,5 +1,5 @@
 --!nonstrict
--- A player's karma in a small pill with a gold star, followed live (Player attribute
+-- A player's karma in a small white pill with a gold star, followed live (Player attribute
 -- HR_Karma). hideZero = show nothing while they have none (the seat row).
 
 local Players = game:GetService("Players")
@@ -18,7 +18,7 @@ function KarmaPill.new(props: Props): Frame
 	local value = Style.text("Button", "0", { LayoutOrder = 2, TextSize = 14 })
 	local pill: Frame = Create("Frame", {
 		Name = "Karma",
-		BackgroundColor3 = Theme.Color.Panel,
+		BackgroundColor3 = Color3.new(1, 1, 1),
 		Size = UDim2.fromOffset(0, 22),
 		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = props.layoutOrder or 0,
@@ -42,7 +42,7 @@ function KarmaPill.new(props: Props): Frame
 		local karma = player and player:GetAttribute("HR_Karma")
 		local n = if type(karma) == "number" then karma else 0
 		value.Text = if n < 0 then `−{-n}` else tostring(n)
-		value.TextColor3 = if n < 0 then Theme.Color.DangerSoft else Theme.Color.GoldSoft
+		value.TextColor3 = if n < 0 then Theme.Color.Danger else Theme.Color.Panel
 		pill.Visible = n ~= 0 or not props.hideZero
 	end
 	if player then
