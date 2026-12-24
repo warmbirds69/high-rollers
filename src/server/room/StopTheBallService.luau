@@ -224,7 +224,7 @@ local function showResult(m: Match, round: StopTheBall.Round)
 			return
 		end
 		local twist: StopTheBall.Twist = m.nextTwist or "warm"
-		local at = table.find(m.twists :: { string }, twist)
+		local at = table.find(m.twists :: any, twist)
 		if at then
 			table.remove(m.twists, at)
 		end
