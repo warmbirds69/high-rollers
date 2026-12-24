@@ -16,6 +16,12 @@ function CosmeticStyle.item(userId: number, kind: Cosmetics.Kind): Cosmetics.Ite
 	return Cosmetics.resolve(kind, id)
 end
 
+-- The ids you bought with Credits.
+function CosmeticStyle.bought(): { string }
+	local text = Players.LocalPlayer:GetAttribute(Cosmetics.BOUGHT_ATTRIBUTE)
+	return if type(text) == "string" and text ~= "" then string.split(text, ",") else {}
+end
+
 function CosmeticStyle.colors(item: Cosmetics.Item): { Color3 }
 	local result = {}
 	for _, hex in item.colors do
@@ -25,7 +31,7 @@ function CosmeticStyle.colors(item: Cosmetics.Item): { Color3 }
 end
 
 -- Paints a Frame's background or a UIStroke's colour with the item: one colour, or a
--- diagonal gradient (a UIGradient child named HR_Gradient) for two-colour items.
+-- diagonal gradient (a UIGradient child named HR_Gradient) for items with more.
 function CosmeticStyle.paint(target: Instance, item: Cosmetics.Item)
 	local colors = CosmeticStyle.colors(item)
 	local property = if target:IsA("UIStroke")
@@ -42,7 +48,11 @@ function CosmeticStyle.paint(target: Instance, item: Cosmetics.Item)
 			created.Parent = target
 			gradient = created
 		end
-		(gradient :: UIGradient).Color = ColorSequence.new(colors[1], colors[2])
+		local points = {}
+		for i, color in colors do
+			table.insert(points, ColorSequenceKeypoint.new((i - 1) / (#colors - 1), color))
+		end
+		(gradient :: UIGradient).Color = ColorSequence.new(points)
 	else
 		if gradient then
 			gradient:Destroy()

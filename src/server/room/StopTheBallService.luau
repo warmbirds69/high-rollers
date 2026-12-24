@@ -173,7 +173,7 @@ local function finishMatch(m: Match, winner: number)
 		local player = if p.bot then nil else Players:GetPlayerByUserId(p.id)
 		if player and p.presses > 0 then
 			if i == winner then
-				if not m.solo or TableGame.takeSoloPrize(player) then
+				if not m.solo or ChipService.takeSoloPrize(player) then
 					ChipService.give(player, StopTheBall.PRIZE, "house prize")
 				else
 					NetServer.fire(

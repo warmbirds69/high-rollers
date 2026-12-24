@@ -4,13 +4,16 @@
 --
 -- Credits (CR) are saved in the profile and only ever come from the fixed rewards
 -- below: no randomness, never bought with Robux, never traded. Prestige (PR) comes
--- only from level milestones and can't be bought or exchanged. Credits will buy
--- club cosmetics (shop milestone); nothing stakes them on an outcome.
+-- only from level milestones and can't be bought or exchanged. Credits buy borders,
+-- frames and titles in the Credits shop (Config/Cosmetics); nothing stakes them on an
+-- outcome.
 
 local EconomyRules = {}
 
 local DAY = 86400
 EconomyRules.DAY = DAY
+
+EconomyRules.STUDIO_CREDITS = 50000 -- Studio tests only (RunService:IsStudio), never saved
 
 ---------------------------------------------------------------- Daily Vault
 -- One claim per UTC day. Claiming on consecutive days builds a streak; the reward

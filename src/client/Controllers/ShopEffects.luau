@@ -345,6 +345,9 @@ local function playReaction(userId: number, itemId: string)
 	elseif item.id == "reaction_sick" then
 		floaters(head, "🤮", Color3.new(1, 1, 1))
 		splash(head, hex(item))
+	elseif item.symbol then
+		floaters(head, item.symbol, Color3.new(1, 1, 1))
+		sparkBurst(head, hex(item))
 	end
 end
 
