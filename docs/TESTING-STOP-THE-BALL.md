@@ -15,6 +15,9 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
   players it pays 3 times an hour, shared with Called Bluff.
 - Sit down at an AI player's seat and you take over its ball. Leave the table and an AI player
   takes over yours.
+- **Leave game** (press twice, under the list of players): you stay in your seat and a bot plays your
+  ball on. The game goes on while a real person is in it and ends when only bots are left. You're
+  back in from the next game.
 
 ## Checklist
 1. As the host, a gold **Play Game** button sits at the bottom centre when no game is running.

@@ -162,6 +162,15 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 4, refillPerSecond = 0.5 },
 	},
 
+	-- Leave the game you're playing at the table, whichever it is, and stay in your seat.
+	-- An AI player plays your spot on. Returns { ok, message? }.
+	Game_Leave = {
+		kind = "Function",
+		from = "Client",
+		args = {},
+		rate = { capacity = 3, refillPerSecond = 0.5 },
+	},
+
 	-- Stop the Ball. State: the whole match (everyone sees the same). Press: stop my ball
 	-- (round number, tick I pressed at). Brake: a ball was stopped { round, index, tick }.
 	-- Pick: the knocked-out player chooses the next round's twist.
@@ -202,15 +211,8 @@ local Definitions: { [string]: Definition } = {
 		},
 		rate = { capacity = 6, refillPerSecond = 2 },
 	},
-	-- Tag out (an AI player keeps your spot; you go to the audience) or tag in (take
-	-- over an AI player's spot and seat mid-match).
-	Bluff_TagOut = {
-		kind = "Function",
-		from = "Client",
-		args = {},
-		rate = { capacity = 2, refillPerSecond = 0.2 },
-	},
-	Bluff_TagIn = {
+	-- Take over an AI player's spot and seat mid-match.
+	Bluff_Join = {
 		kind = "Function",
 		from = "Client",
 		args = {},

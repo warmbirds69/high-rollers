@@ -5,7 +5,10 @@
 --
 -- Also counts the House Prizes paid to people playing alone, shared by every game.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 
 local TableGame = {}
 
@@ -39,6 +42,24 @@ function TableGame.release(name: string)
 	if current == name then
 		current = nil
 		publish()
+	end
+end
+
+-- What the AI player that plays on for someone who left is called.
+function TableGame.standInName(name: string): string
+	return `{name}'s bot`
+end
+
+-- Tells everyone else that this player left the game.
+function TableGame.announceLeave(player: Player)
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			NetServer.fire(
+				"Economy_Notice",
+				other,
+				`{player.DisplayName} left the game. A bot plays on for them.`
+			)
+		end
 	end
 end
 

@@ -53,6 +53,7 @@ type Match = {
 	solo: boolean, -- only one human at the start
 	moves: { [number]: number }, -- moves each human made in their current spot
 	settled: { [number]: boolean }, -- humans already rewarded / released
+	out: { [number]: boolean }, -- UserIds knocked out who then left the match
 	lastReveal: any?,
 	deal: { start: number, shuffle: boolean, first: number }?, -- the dealer's latest deal
 	dealing: boolean, -- cards are still landing (no moves yet)
@@ -71,7 +72,7 @@ local function tableIndexOf(player: Player): number?
 	return if spot and spot.kind == "table" then spot.index else nil
 end
 
-local function view(m: Match, forIndex: number?): { [string]: any }
+local function view(m: Match, forIndex: number?, canJoin: boolean): { [string]: any }
 	local s = m.state
 	local list = {}
 	for i, p in s.players do
@@ -96,6 +97,7 @@ local function view(m: Match, forIndex: number?): { [string]: any }
 		deadline = m.deadline,
 		revealing = m.revealing,
 		you = forIndex,
+		canJoin = canJoin,
 		hand = if forIndex and not m.handsHidden then table.clone(s.players[forIndex].hand) else nil,
 		winner = s.winner,
 		winners = s.winners,
@@ -119,6 +121,26 @@ local function indexOfPlayer(m: Match, player: Player): number?
 	return nil
 end
 
+-- An AI player's spot this person could take over: still in, and nobody else is sitting
+-- in its seat (someone who left the game keeps their chair).
+local function canTake(m: Match, index: number, mySeat: number?): boolean
+	local p = m.state.players[index]
+	return p.bot and p.lives > 0 and (p.seat == mySeat or SeatService.tableOccupant(p.seat) == 0)
+end
+
+local function canJoin(m: Match, player: Player): boolean
+	local mySeat = tableIndexOf(player)
+	if not mySeat or m.state.phase ~= "claim" or m.out[player.UserId] then
+		return false
+	end
+	for i in m.state.players do
+		if canTake(m, i, mySeat) then
+			return true
+		end
+	end
+	return false
+end
+
 local function broadcast()
 	local m = match
 	-- The AI players sit at the table as real characters.
@@ -133,7 +155,8 @@ local function broadcast()
 	TableBots.sync(bots, true)
 	for _, player in Players:GetPlayers() do
 		if m then
-			NetServer.fire("Bluff_State", player, view(m, indexOfPlayer(m, player)))
+			local index = indexOfPlayer(m, player)
+			NetServer.fire("Bluff_State", player, view(m, index, not index and canJoin(m, player)))
 		else
 			NetServer.fire("Bluff_State", player, { active = false })
 		end
@@ -196,8 +219,8 @@ local function payPrize(m: Match, index: number, share: number)
 	})
 end
 
--- A human is done with this match (out, forfeited, or it ended): free their seat and,
--- unless they forfeited, pay the fixed reward.
+-- A human is done with this match (out, left, or it ended): free their seat and,
+-- unless they left early, pay the fixed reward.
 local function settle(m: Match, index: number, reward: boolean)
 	if m.settled[index] then
 		return
@@ -206,7 +229,7 @@ local function settle(m: Match, index: number, reward: boolean)
 	local player = m.humans[index]
 	if player and player.Parent then
 		player:SetAttribute("HR_InMatch", nil)
-		-- Tagging in at the very end doesn't earn a reward: play a few moves first.
+		-- Joining at the very end doesn't earn a reward: play a few moves first.
 		if reward and (m.moves[index] or 0) >= MIN_MOVES_FOR_REWARD then
 			EconomyService.gameReward(
 				player,
@@ -232,7 +255,8 @@ local function finish(m: Match)
 	end
 	local winner = s.winner and s.players[s.winner]
 	Log.info("Bluff", `match over, winner {if winner then winner.name else "?"}`)
-	task.delay(8, function()
+	-- Nobody left in it to see the end: free the table right away.
+	task.delay(if next(m.humans) then 8 else 0, function()
 		if match == m then
 			match = nil
 			broadcast()
@@ -442,6 +466,7 @@ function CalledBluffService.begin(player: Player, bots: number): Result
 		humans = humanByIndex,
 		solo = humanCount <= 1,
 		settled = {},
+		out = {},
 		moves = {},
 		dealing = true,
 		handsHidden = false,
@@ -498,31 +523,21 @@ local function onAct(player: Player, request: { kind: string, count: number?, ra
 	return { ok = true }
 end
 
--- An AI player takes over spot `index` (the human tagged out or left): same chips,
--- same cards. The match ends if no human is left in it.
+-- An AI player takes over spot `index` (the human left): same chips, same cards. The
+-- match ends if no human is left in it.
 local function handToBot(m: Match, index: number)
 	local p = m.state.players[index]
 	m.settled[index] = true
 	m.humans[index] = nil
 	p.bot = true
 	p.id = -100 - index
-	-- A name nobody at the table has (two "Vega"s was confusing).
-	local used = {}
-	for _, other in m.state.players do
-		used[other.name] = true
-	end
-	p.name = BOT_NAMES[((index - 1) % #BOT_NAMES) + 1]
-	for k = 0, #BOT_NAMES - 1 do
-		local name = BOT_NAMES[((index - 1 + k) % #BOT_NAMES) + 1]
-		if not used[name] then
-			p.name = name
-			break
-		end
-	end
+	p.name = TableGame.standInName(p.name)
 	m.styles[index] = "careful"
-	if not humansLeft(m) then
+	if m.revealing then
+		broadcast() -- the end of the reveal checks who is left
+	elseif not humansLeft(m) then
 		stopEarly(m)
-	elseif m.state.turn == index and not m.revealing then
+	elseif m.state.turn == index and not m.dealing then
 		m.token += 1
 		schedule()
 	else
@@ -530,23 +545,36 @@ local function handToBot(m: Match, index: number)
 	end
 end
 
--- Tag out: an AI player keeps your spot going and you go to the audience. No reward.
-local function onTagOut(player: Player): Result
+-- Leave game: an AI player plays your spot on (no reward) and you stay in your seat. If
+-- you were already knocked out, you just stop being in the match.
+function CalledBluffService.leave(player: Player): Result
 	local m = match
 	local index = m and indexOfPlayer(m, player)
-	if not (m and index) or m.settled[index] then
-		return { ok = false, message = "You're not playing in this match." }
+	if not (m and index) then
+		return { ok = false, message = "You're not playing in this game." }
 	end
-	player:SetAttribute("HR_InMatch", nil)
-	handToBot(m, index)
-	SeatService.place(player, "audience", nil)
-	Log.info("Bluff", `{player.Name} tagged out`)
+	if m.state.phase == "over" then
+		return { ok = false, message = "The game is already finishing." }
+	end
+	Log.info("Bluff", `{player.Name} left the game`)
+	if CalledBluff.alive(m.state, index) then
+		player:SetAttribute("HR_InMatch", nil)
+		handToBot(m, index)
+		if match == m and m.state.phase ~= "over" then
+			TableGame.announceLeave(player)
+		end
+	else
+		settle(m, index, true)
+		m.out[player.UserId] = true
+		m.humans[index] = nil
+		broadcast()
+	end
 	return { ok = true }
 end
 
--- Tag in: take over an AI player's spot mid-match (their chips and cards). You move
--- into their seat. Anyone at the table who isn't playing can tag in.
-local function onTagIn(player: Player): Result
+-- Join a running match: take over an AI player's spot (their chips and cards). You move
+-- into their seat. Anyone at the table who isn't playing can, unless they were knocked out.
+local function onJoin(player: Player): Result
 	local m = match
 	if not m or m.state.phase ~= "claim" then
 		return { ok = false, message = "No match to join right now." }
@@ -555,7 +583,10 @@ local function onTagIn(player: Player): Result
 		return { ok = false, message = "You're already playing." }
 	end
 	if not tableIndexOf(player) then
-		return { ok = false, message = "Join the table to tag in." }
+		return { ok = false, message = "Sit at the table to join in." }
+	end
+	if m.out[player.UserId] then
+		return { ok = false, message = "You were knocked out. Wait for the next game." }
 	end
 	if m.revealing then
 		return { ok = false, message = "Wait for the cards to go down." }
@@ -563,7 +594,7 @@ local function onTagIn(player: Player): Result
 	local mySeat = tableIndexOf(player)
 	local pick = nil
 	for i, p in m.state.players do
-		if p.bot and p.lives > 0 and not m.humans[i] then
+		if canTake(m, i, mySeat) then
 			if p.seat == mySeat or not pick then
 				pick = i
 			end
@@ -584,8 +615,8 @@ local function onTagIn(player: Player): Result
 	m.moves[pick] = 0
 	m.styles[pick] = nil
 	player:SetAttribute("HR_InMatch", true)
-	Log.info("Bluff", `{player.Name} tagged in at seat {spot.seat}`)
-	if m.state.turn == pick then
+	Log.info("Bluff", `{player.Name} joined at seat {spot.seat}`)
+	if m.state.turn == pick and not m.dealing then
 		m.token += 1
 		schedule() -- restart the turn clock for a human
 	else
@@ -596,23 +627,38 @@ end
 
 function CalledBluffService.init()
 	NetServer.handle("Bluff_Act", onAct)
-	NetServer.handle("Bluff_TagOut", onTagOut)
-	NetServer.handle("Bluff_TagIn", onTagIn)
+	NetServer.handle("Bluff_Join", onJoin)
 end
 
 function CalledBluffService.start()
 	Players.PlayerAdded:Connect(function(player)
 		local m = match
-		NetServer.fire("Bluff_State", player, if m then view(m, nil) else { active = false })
+		NetServer.fire("Bluff_State", player, if m then view(m, nil, false) else { active = false })
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		local m = match
 		local index = m and indexOfPlayer(m, player)
-		if m and index then
-			-- Their spot plays on as an AI player; someone else can tag in.
+		if not (m and index) or m.state.phase == "over" then
+			return -- a finished match pays whoever is still here
+		end
+		if CalledBluff.alive(m.state, index) then
 			handToBot(m, index)
+		else
+			m.humans[index] = nil
 		end
 	end)
+	-- Who can join, and where, changes as people move.
+	local function watch(player: Player)
+		player:GetAttributeChangedSignal("HR_Spot"):Connect(function()
+			if match then
+				task.defer(broadcast)
+			end
+		end)
+	end
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
+	Players.PlayerAdded:Connect(watch)
 end
 
 return CalledBluffService

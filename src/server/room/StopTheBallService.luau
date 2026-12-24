@@ -11,7 +11,8 @@
 -- saw it (up to LAG_ALLOWANCE ago), so a slow connection doesn't move their ball.
 --
 -- The House Prize is put up by the house; nobody pays in. Sitting down at an AI player's
--- seat takes over its ball, and an AI player takes over when someone leaves theirs.
+-- seat takes over its ball, and an AI player takes over when someone leaves theirs. Whoever
+-- presses Leave game keeps their seat; an AI player plays their ball from then on.
 --
 -- Remotes: Ball_State, Ball_Brake (to everyone), Ball_Press, Ball_Pick (from players).
 
@@ -63,6 +64,7 @@ type Match = {
 	picked: boolean,
 	winner: number?,
 	solo: boolean,
+	left: { [number]: boolean }, -- UserIds of people who pressed Leave game
 }
 
 local match: Match? = nil
@@ -333,6 +335,7 @@ function StopTheBallService.begin(player: Player, bots: number): Result
 		twists = table.clone(StopTheBall.LATER_TWISTS) :: any,
 		picked = false,
 		solo = humans == 1,
+		left = {},
 	}
 	match = m
 	Log.info("Ball", `{player.Name} started a match: {#list} balls, {humans} people`)
@@ -385,12 +388,12 @@ local function onSeats()
 	local changed = false
 	for i, p in m.players do
 		local userId = SeatService.tableOccupant(p.seat)
-		local person = if userId ~= 0 then Players:GetPlayerByUserId(userId) else nil
+		local person = if userId ~= 0 and not m.left[userId] then Players:GetPlayerByUserId(userId) else nil
 		if person and person.UserId ~= p.id then
 			p.id, p.name, p.bot, p.presses = person.UserId, person.DisplayName, false, 0
 			changed = true
 		elseif not person and not p.bot then
-			p.id, p.name, p.bot = -100 - p.seat, BOT_NAMES[((i - 1) % #BOT_NAMES) + 1], true
+			p.id, p.name, p.bot = -100 - p.seat, TableGame.standInName(p.name), true
 			changed = true
 			planBot(m, i)
 		end
@@ -401,9 +404,40 @@ local function onSeats()
 	if humansHere(m) then
 		broadcast()
 	else
-		Log.info("Ball", "everyone left the table: match stopped")
+		Log.info("Ball", "only AI players left: match stopped")
 		stop()
 	end
+end
+
+-- Leave game: an AI player plays this person's ball on and they stay in their seat. With
+-- only AI players left the match ends.
+function StopTheBallService.leave(player: Player): Result
+	local m = match
+	local entry: Entry? = nil
+	if m then
+		for _, p in m.players do
+			if p.id == player.UserId then
+				entry = p
+			end
+		end
+	end
+	if not (m and entry) then
+		return { ok = false, message = "You're not playing in this game." }
+	end
+	if m.phase == "over" then
+		return { ok = false, message = "The game is already finishing." }
+	end
+	-- Knocked out: they finished their game, so they get what finishing gives.
+	if entry.out and entry.presses > 0 then
+		EconomyService.gameReward(player, "Stop the Ball", false, m.solo)
+	end
+	m.left[player.UserId] = true
+	Log.info("Ball", `{player.Name} left the game`)
+	onSeats()
+	if match == m then
+		TableGame.announceLeave(player)
+	end
+	return { ok = true }
 end
 
 function StopTheBallService.init()

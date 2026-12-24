@@ -13,13 +13,14 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
   claimer does, and the other one of the two takes it. You're out at 0. The last player in wins.
 - The host or a mod starts it with the gold **Play Game** button. Only players at the table play. While you're in a match you can't leave
   your seat (Leave table, Change seat and Leave are hidden).
-- **Tag out** (click twice): an AI player takes over your spot with your chips and cards, and you
-  move to the audience. Leaving the game does the same.
-- **Tag in**: anyone at the table who isn't playing can take over an AI player's spot mid-match
-  (Tag in under the claim banner). You move into that seat.
+- **Leave game** (press twice, bottom left): a bot plays your spot on with your chips and cards, and
+  you stay in your seat. No robot sits in your chair while you're in it. It works when you're
+  knocked out too.
+- **Join game**: anyone at the table who isn't playing (and wasn't knocked out) can take over a bot's
+  spot mid-match (Join game under the claim banner). You move into that seat.
 - The match keeps going while at least one human is in it; it stops when none are left.
 - Rewards are fixed: +50 Credits for finishing, +30 for a win, plus XP, if you made at least 2
-  moves in your spot. Tagging out gives nothing.
+  moves in your spot. Leaving before you are out gives nothing.
   Solo games pay Credits 3 times a day.
 - Not in the game, on purpose: betting chips, raising stakes, all-in, or a pot players pay into. That is simulated gambling under Roblox rules. The House Prize is put up by the house only.
 
@@ -38,7 +39,7 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
    taker's stack with a shockwave and camera shake, everything on the table jumps, and the
    taker's chips float back into their stack one by one, glowing purple. Camera returns after.
 5. Win 2+ calls in a row: "🔥 ON FIRE ×n" over your hand, with flickering flames under it.
-6. Try Leave table during a match: it's hidden, and seat moves are refused. Tag out: you go to the audience and an AI keeps your spot. Join table and press the star (or Tag in): you take an AI spot back.
+6. Try Leave table during a match: it's hidden, and seat moves are refused. Press Leave game twice: you stay in your seat. Alone, the game ends right away; with other people in it, it goes on and Join game puts you back in.
 7. Win: WINNER! + confetti, then Credits in a toast.
 
 ## 50 red chips, House Prize and the dealer (2026-12-24)

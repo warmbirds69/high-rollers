@@ -10,7 +10,7 @@
 --   * A spot holds one player; a player holds one spot.
 --   * A table seat an AI player sits in is HELD: nobody is given it (join, Change seat,
 --     host moves) until the AI player leaves it. Only a table game can put a player there,
---     when they take over that AI player's spot (tag in).
+--     when they take over that AI player's spot (joining the game).
 
 export type Kind = "table" | "audience"
 export type Spot = { kind: Kind, index: number }

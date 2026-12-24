@@ -4,14 +4,14 @@
 --     sway a little, and you can drag them into any order, or Sort them
 --     (order is only on your screen; the server doesn't care)
 --   * the move panel to the right, only on your turn: count – +, rank J Q K A, Raise,
---     Call Bluff. Tag out sits on the left with Sort
+--     Call Bluff. Leave game sits on the left with Sort
 --   * the match strip: one slim line at the very top with the prize, the claim, whose
 --     turn it is and the turn timer. It turns purple on your turn and tells the reveal
 --   * the juice: a small TRUE!/BLUFF! slam under the strip, hot-streak flames, and a
 --     confetti burst for a win
 -- Nothing here may sit over the middle of the table: that belongs to the 3D game. Off
 -- turn the hand sinks, with its corners still showing; hover to bring it up.
--- Moves are requests to the server (Bluff_Act / Bluff_Forfeit), which checks them.
+-- Moves are requests to the server (Bluff_Act / Game_Leave), which checks them.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -28,6 +28,7 @@ local ScreenState = require(script.Parent.Parent.Core.ScreenState)
 local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Button = require(script.Parent.Parent.Components.Button)
+local LeaveGame = require(script.Parent.Parent.Components.LeaveGame)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local PlayingCard = require(script.Parent.Parent.Components.PlayingCard)
 local Sfx = require(script.Parent.Parent.Parent.Controllers.Sfx)
@@ -467,31 +468,20 @@ local function build()
 		ZIndex = 60,
 		Parent = hand,
 	})
-	local forfeit: TextButton = Create("TextButton", {
-		Text = "Tag out",
-		TextSize = 13,
-		FontFace = Theme.Font.Label,
-		TextColor3 = Theme.Color.TextMuted,
-		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(150, 34),
-		LayoutOrder = 2,
-		BackgroundColor3 = Theme.Color.ButtonDark,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Children = { Chunky.ink(nil), Style.corner(Theme.Radius.Control) },
-	})
+	local leaveGame = LeaveGame.new(2)
 	local toolsList = Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Right)
 	local toolsScale: UIScale = Create("UIScale", {})
 	local tools: Frame = Create("Frame", {
 		Name = "Tools",
 		BackgroundTransparency = 1,
 		-- Same width as the move panel so the hand sits exactly in the middle.
-		Size = UDim2.fromOffset(196, 80),
+		Size = UDim2.fromOffset(196, 86),
 		LayoutOrder = 1,
 		Children = {
 			toolsList,
 			toolsScale,
 			pill("Sort", 1, sortHand),
-			forfeit,
+			leaveGame.Instance,
 		},
 		Parent = dock,
 	})
@@ -643,16 +633,10 @@ local function build()
 		tools.Parent = if phone then main else dock
 		tools.AnchorPoint = Vector2.new(0, 1)
 		tools.Position = UDim2.new(0, 60 - edge.X, 1, -8)
-		tools.Size = if phone then UDim2.fromOffset(84, 86) else UDim2.fromOffset(196, 80)
+		tools.Size = if phone then UDim2.fromOffset(LeaveGame.WIDTH, 86) else UDim2.fromOffset(196, 86)
 		toolsList.HorizontalAlignment = if phone
 			then Enum.HorizontalAlignment.Left
 			else Enum.HorizontalAlignment.Right
-		-- The same words as text on a computer, a button to tap on a phone.
-		forfeit.Size = if phone then UDim2.fromOffset(84, 40) else UDim2.fromOffset(150, 34)
-		forfeit.BackgroundTransparency = if phone then 0.2 else 1
-		forfeit.TextXAlignment = if phone then Enum.TextXAlignment.Center else Enum.TextXAlignment.Right
-		forfeit.TextWrapped = phone
-		forfeit.TextColor3 = if phone then Theme.Color.Text else Theme.Color.TextMuted
 		rankRow.Size = UDim2.fromOffset(0, if phone then 50 else 44)
 		for _, entry in rankButtons do
 			entry.button.Size = UDim2.fromOffset(37, if phone then 50 else 44)
@@ -677,22 +661,6 @@ local function build()
 	call.Activated:Connect(function()
 		invoke("Bluff_Act", { kind = "call" })
 	end)
-	local confirmUntil = 0
-	forfeit.Activated:Connect(function()
-		if os.clock() < confirmUntil then
-			confirmUntil = 0
-			invoke("Bluff_TagOut")
-		else
-			confirmUntil = os.clock() + 3
-			forfeit.Text = if Viewport.isPhone() then "Tap again" else "Click again to tag out"
-			forfeit.TextColor3 = Theme.Color.Danger
-			task.delay(3, function()
-				forfeit.Text = "Tag out"
-				forfeit.TextColor3 = if Viewport.isPhone() then Theme.Color.Text else Theme.Color.TextMuted
-			end)
-		end
-	end)
-
 	-- Reveals and wins: under the strip, above the table.
 	local slam = Create("TextLabel", {
 		Name = "BluffSlam",
@@ -711,15 +679,15 @@ local function build()
 		},
 		Parent = main,
 	})
-	-- Tag in: for people at the table who aren't playing, while AI players are in.
-	local tagIn = Button.new({ text = "Tag in", variant = "primary", art = "players", layoutOrder = 5 })
-	tagIn.Instance.Parent = bannerRow
-	tagIn.Activated:Connect(function()
-		invoke("Bluff_TagIn")
+	-- Join game: for people at the table who aren't playing, while an AI spot is free.
+	local join = Button.new({ text = "Join game", variant = "primary", art = "players", layoutOrder = 5 })
+	join.Instance.Parent = bannerRow
+	join.Activated:Connect(function()
+		invoke("Bluff_Join")
 	end)
 
 	ui = {
-		tagIn = tagIn,
+		join = join,
 		main = main,
 		banner = banner,
 		bannerWho = bannerWho,
@@ -738,7 +706,7 @@ local function build()
 		rankButtons = rankButtons,
 		raise = raise,
 		call = call,
-		forfeit = forfeit,
+		leaveGame = leaveGame,
 		slam = slam,
 		info = info,
 	}
@@ -930,19 +898,9 @@ function BluffHud.render(state)
 		seatRow.Visible = not active -- the scoreboard and your hand take its place
 	end
 	ui.banner.Visible = active
-	local me = game:GetService("Players").LocalPlayer
-	local spot = me:GetAttribute("HR_Spot")
-	local atTable = type(spot) == "string" and string.sub(spot, 1, 6) == "table:"
-	local botSpot = false
-	if active and state.phase == "claim" then
-		for _, p in state.players do
-			if p.bot and p.lives > 0 then
-				botSpot = true
-			end
-		end
-	end
-	ui.tagIn.Instance.Visible = active and state.you == nil and atTable and botSpot
-	local playing = active and state.you ~= nil and (state.players[state.you].lives > 0)
+	ui.join.Instance.Visible = active and state.canJoin == true
+	-- Knocked out, the dock stays for Leave game (there are no cards or moves in it).
+	local playing = active and state.you ~= nil
 	ui.dock.Visible = playing
 	local phone = Viewport.isPhone()
 	ui.tools.Visible = playing
@@ -1045,7 +1003,7 @@ function BluffHud.render(state)
 	tucked = not myTurn
 	ui.panel.Visible = myTurn
 	ScreenState.MyTurn:set(myTurn)
-	ui.forfeit.Visible = not over
+	ui.leaveGame.Instance.Visible = not over
 	-- Nothing to sort while the cards are face up on the table.
 	ui.tools.Button.Visible = state.hand ~= nil and #state.hand > 0
 

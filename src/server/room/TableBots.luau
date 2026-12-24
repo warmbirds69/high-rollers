@@ -2,6 +2,9 @@
 -- The AI players at the table are real R15 characters (ayds 2026-12-24: the Mr. Robot
 -- bundle), sitting in the seat they play from. No floating robot icons any more.
 --
+-- A listed seat with a person in it gets no character: they left the game but kept their
+-- chair, and the AI player only plays their spot. It sits down once they get up.
+--
 -- TableBots.sync({ { seat, name } }) puts a character in every listed seat and removes
 -- the rest; table games call it whenever their players change. The look is built once
 -- and cloned. They never collide and aren't Players, so seating code ignores them.
@@ -95,6 +98,9 @@ end
 local function apply()
 	local keep: { [number]: boolean } = {}
 	for _, w in wanted do
+		if SeatService.tableOccupant(w.seat) ~= 0 then
+			continue
+		end
 		keep[w.seat] = true
 		local have = placed[w.seat]
 		if have and have:GetAttribute("HR_BotName") ~= w.name then
@@ -141,7 +147,7 @@ end
 
 -- hold = true (Called Bluff): their seats are held right away, even before the look is
 -- built, so nobody joining, changing seat or being moved by the host lands in an AI
--- player's chair; people take one over only by tagging in. Without hold (Stop the Ball),
+-- player's chair; people take one over only by joining the game. Without hold (Stop the Ball),
 -- sitting down in an AI player's seat takes it over, and the game removes that AI player.
 function TableBots.sync(list: { { seat: number, name: string } }, hold: boolean?)
 	wanted = list
@@ -157,6 +163,14 @@ function TableBots.sync(list: { { seat: number, name: string } }, hold: boolean?
 		f.Name = "HR_TableBots"
 		f.Parent = Workspace
 		folder = f
+		for index = 1, SeatService.tableSeatCount() do
+			local seat = seatPart(index)
+			if seat then
+				seat:GetAttributeChangedSignal("HR_OccupantUserId"):Connect(function()
+					task.defer(apply)
+				end)
+			end
+		end
 	end
 	if not template then
 		buildTemplate()

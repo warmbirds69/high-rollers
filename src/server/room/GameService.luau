@@ -23,6 +23,20 @@ local STARTERS: { [string]: (Player, number) -> Result } = {
 	StopTheBall = StopTheBallService.begin,
 }
 
+local LEAVERS: { [string]: (Player) -> Result } = {
+	CalledBluff = CalledBluffService.leave,
+	StopTheBall = StopTheBallService.leave,
+}
+
+-- Out of the game but still in their seat. The game goes on while a person is left in it.
+local function leave(player: Player): Result
+	local current = TableGame.current()
+	if not current then
+		return { ok = false, message = "No game is running." }
+	end
+	return LEAVERS[current](player)
+end
+
 local function start(player: Player, gameId: string, bots: number): Result
 	local someoneInCharge = false
 	for _, other in Players:GetPlayers() do
@@ -46,9 +60,10 @@ end
 
 function GameService.init()
 	for _, id in Games.ids do
-		assert(STARTERS[id], `no starter for game {id}`)
+		assert(STARTERS[id] and LEAVERS[id], `no starter or leaver for game {id}`)
 	end
 	NetServer.handle("Game_Start", start)
+	NetServer.handle("Game_Leave", leave)
 end
 
 return GameService
