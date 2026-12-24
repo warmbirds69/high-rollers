@@ -173,16 +173,9 @@ function UIController.start()
 	end)
 
 	if RunService:IsStudio() then
-		-- The gallery is a development tool; it is never built in live servers.
+		-- The gallery is a development tool (F8, no button); it is never built in live servers.
 		local Gallery = require(script.Parent.Parent.UI.Gallery.Gallery)
 		local gallery = Gallery.new()
-		local galleryButton = rail:add("Gallery", "grid", "Gallery", "UI Gallery (F8)", 100)
-		galleryButton.Activated:Connect(function()
-			PanelHost.toggle(gallery)
-		end)
-		PanelHost.Changed:Connect(function(panel)
-			galleryButton:setVariant(if panel == gallery then "active" else "surface")
-		end)
 		if not Icons.isAtlasUploaded() then
 			-- Studio-only reminder: without the uploaded atlas every icon is invisible.
 			Toast.show("Icons need the atlas upload: docs/TESTING-M1.md step 0.1", "error", 10)
