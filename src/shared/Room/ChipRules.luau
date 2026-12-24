@@ -24,8 +24,8 @@ ChipRules.WINDOW = 3600
 -- takes real chips away (and breaks bigger chips into change), so the stack always
 -- adds up to the balance. Very large balances stop growing at MAX_PIECES chips.
 ChipRules.DENOMINATIONS = table.freeze({ 1000, 500, 100, 25, 5, 1 })
-ChipRules.TOWER_HEIGHT = 20
-ChipRules.MAX_PIECES = 300
+ChipRules.TOWER_HEIGHT = 10 -- low enough to see the table and the players over them
+ChipRules.MAX_PIECES = 120
 
 export type Earner = { windowStart: number, earned: number, hostEarned: number }
 

@@ -48,21 +48,57 @@
       "$className": "Lighting",
       "$properties": {
         "ClockTime": 0,
-        "Brightness": 2,
+        "Brightness": 0,
         "Ambient": [
-          0.2,
-          0.17,
-          0.15
+          0.306,
+          0.275,
+          0.329
         ],
         "OutdoorAmbient": [
-          0.12,
-          0.1,
-          0.1
+          0.118,
+          0.11,
+          0.133
         ],
         "EnvironmentDiffuseScale": 0.35,
         "EnvironmentSpecularScale": 0.6,
         "GlobalShadows": true,
-        "ExposureCompensation": -0.25
+        "ExposureCompensation": 0,
+        "LightingStyle": "Realistic",
+        "PrioritizeLightingQuality": false
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0,
+          "Haze": 0,
+          "Glare": 0
+        }
+      },
+      "Bloom": {
+        "$className": "BloomEffect",
+        "$properties": {
+          "Intensity": 0.35,
+          "Size": 20,
+          "Threshold": 1.6
+        }
+      },
+      "DepthOfField": {
+        "$className": "DepthOfFieldEffect",
+        "$properties": {
+          "Enabled": false
+        }
+      },
+      "SunRays": {
+        "$className": "SunRaysEffect",
+        "$properties": {
+          "Enabled": false
+        }
+      },
+      "Grade": {
+        "$className": "ColorCorrectionEffect",
+        "$properties": {
+          "Contrast": 0.03
+        }
       }
     },
     "VoiceChatService": {

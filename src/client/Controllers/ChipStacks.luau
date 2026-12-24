@@ -2,13 +2,14 @@
 -- Everyone's Table Chips as real chip towers in the room (drawn locally by every client
 -- from each player's HR_Chips attribute, so they cost the server nothing).
 --   * At the table: on the felt in front of the seat (Markers/CardArea_<n>).
---   * In the audience: on the floor beside the chair.
+--   * In the audience: on the floor in front of the sofa, up to one row of towers.
 -- The stack counts like real chips (ChipRules.towers): the balance in 1,000 / 500 / 100 /
 -- 25 / 5 / 1 chips, largest first, each value in its own towers. Spending takes those
 -- chips off (big chips are broken into change), so the stack always matches the balance.
 -- New chips drop on, spent chips slide off, and tall towers sway.
--- Each chip is a coloured body with a lighter face inlay and six edge spots, like a
--- casino chip; the spots are welded to the body so the chip moves as one piece.
+-- Each chip is a chunky disc with square gold inserts that stand a little proud of the rim,
+-- a gold ring and an inlay on its face; they are welded to the body so the chip moves as
+-- one piece. A thin gap between chips keeps every chip in a tower readable.
 -- Hover a pile with the mouse: it gets a gold outline and a tag with whose chips they
 -- are and how many.
 
@@ -23,33 +24,34 @@ local Seating = require(ReplicatedStorage.Shared.Room.Seating)
 
 local ChipStacks = {}
 
-local PIECE_H = 0.14
+local PIECE_H = 0.14 -- height of one level in a tower
+local BODY_H = 0.122 -- the chip itself; the rest is the gap to the next chip
 local PIECE_D = 0.8
 local TOWER_GAP = 0.92
 local COLUMNS = 4
-local WOBBLE_FROM = 14 -- chips; taller towers sway
+local WOBBLE_FROM = 8 -- chips; taller towers sway
+local ANIMATE_WITHIN = 20 -- studs from the camera; towers further away stand still
 local MAX_DROPS = 10 -- animate at most this many new chips at once
 
 -- Chip looks. Your own Table Chips (every value) are the HIGH ROLLERS crown chip:
--- purple fading to blue (it shifts slowly, like an animated skin), gold edge inserts and
--- a gold crown on the top chip of each tower. Value 0 is the match chip used inside
--- table games: black with wide gold inserts and a gold ring, so it never looks like
--- your own chips.
+-- royal purple (it shifts slowly towards violet, like an animated skin), gold inserts and a
+-- gold crown on the top chip of each tower. Value 0 is the match chip used inside table
+-- games: black with fewer, wider gold inserts, so it never looks like your own chips.
 type Look = {
 	body: Color3,
 	face: Color3,
-	spot: Color3,
-	ring: boolean?, -- gold ring round a black centre on the face
-	spotSize: Vector3?,
-	shimmer: boolean?, -- purple <-> blue colour drift + crown on top
+	bars: number, -- gold bars through the chip; each one shows as two inserts on the rim
+	barWidth: number,
+	shimmer: boolean?, -- purple <-> violet colour drift + crown on top
 }
-local GOLD = Color3.fromRGB(226, 182, 64)
-local PURPLE = Color3.fromRGB(132, 72, 236)
-local BLUE = Color3.fromRGB(70, 120, 255)
+local GOLD = Color3.fromRGB(186, 134, 62)
+local PURPLE = Color3.fromRGB(92, 40, 178)
+local VIOLET = Color3.fromRGB(70, 48, 200)
 local CROWN_CHIP: Look = {
 	body = PURPLE,
-	face = Color3.fromRGB(152, 104, 246),
-	spot = GOLD,
+	face = Color3.fromRGB(74, 30, 146),
+	bars = 4,
+	barWidth = 0.13,
 	shimmer = true,
 }
 local STYLE: { [number]: Look } = {
@@ -61,10 +63,9 @@ local STYLE: { [number]: Look } = {
 	[1] = CROWN_CHIP,
 	[0] = {
 		body = Color3.fromRGB(18, 18, 22),
-		face = Color3.fromRGB(22, 22, 26),
-		spot = GOLD,
-		ring = true,
-		spotSize = Vector3.new(0, 0.1, 0.26),
+		face = Color3.fromRGB(26, 25, 32),
+		bars = 3,
+		barWidth = 0.22,
 	},
 }
 
@@ -88,14 +89,12 @@ local function detail(
 	size: Vector3,
 	offset: CFrame,
 	color: Color3,
-	shape: Enum.PartType?,
-	shiny: boolean?
-)
+	shape: Enum.PartType?
+): BasePart
 	local p = Instance.new("Part")
 	p.Size = size
 	p.Color = color
-	p.Material = if shiny then Enum.Material.Metal else Enum.Material.SmoothPlastic
-	p.Reflectance = if shiny then 0.25 else 0
+	p.Material = Enum.Material.SmoothPlastic
 	if shape then
 		p.Shape = shape
 	end
@@ -105,24 +104,118 @@ local function detail(
 	p.CanQuery = false
 	p.CanTouch = false
 	p.CastShadow = false
-	p.CFrame = body.CFrame * offset
-	local weld = Instance.new("WeldConstraint")
+	-- A Weld with a fixed offset, not a WeldConstraint: chips are moved before they are in the
+	-- Workspace, where a WeldConstraint would leave the details behind at the origin.
+	local weld = Instance.new("Weld")
 	weld.Part0 = body
 	weld.Part1 = p
+	weld.C0 = offset
 	weld.Parent = p
 	p.Parent = body
+	return p
 end
 
--- One chip. Its CFrame is the chip's centre with the cylinder axis (X) pointing up.
-local function newPiece(value: number): BasePart
+-- The chip's face: a gold ring round an inlay, on both sides.
+local function addFace(body: BasePart, color: Color3)
+	local ring = PIECE_D * 0.7
+	local inlay = PIECE_D * 0.6
+	local rim =
+		detail(body, Vector3.new(BODY_H + 0.01, ring, ring), CFrame.identity, GOLD, Enum.PartType.Cylinder)
+	rim.Name = "Rim"
+	local face = detail(
+		body,
+		Vector3.new(BODY_H + 0.014, inlay, inlay),
+		CFrame.identity,
+		color,
+		Enum.PartType.Cylinder
+	)
+	face.Name = "Inlay"
+end
+
+-- The crown is drawn from blocks: Roblox's fonts have no crown character.
+local CROWN = {
+	"#...#...#",
+	"##.###.##",
+	"#########",
+	"#########",
+	".........",
+	"#########",
+}
+
+-- A gold crown on the inlay of a crown chip (cylinder axis X points up, so the top is the
+-- Right face). Its shine sweeps across.
+local function crown(piece: BasePart)
+	local inlay = piece:FindFirstChild("Inlay") or piece
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Crown"
+	gui.Face = Enum.NormalId.Right
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 160
+	gui.LightInfluence = 0.2
+	local mark = Instance.new("CanvasGroup") -- one group, so the shine sweeps over all blocks
+	mark.Name = "Mark"
+	mark.BackgroundTransparency = 1
+	mark.AnchorPoint = Vector2.new(0.5, 0.5)
+	mark.Position = UDim2.fromScale(0.5, 0.5)
+	mark.Size = UDim2.fromScale(0.62, 0.62 * #CROWN / #CROWN[1])
+	mark.Rotation = -90
+	for row, line in CROWN do
+		for first, run in string.gmatch(line, "()(#+)") do
+			local pixels = Instance.new("Frame")
+			pixels.BorderSizePixel = 0
+			pixels.BackgroundColor3 = Color3.fromRGB(255, 206, 104)
+			pixels.Position = UDim2.fromScale(((first :: any) - 1) / #line, (row - 1) / #CROWN)
+			pixels.Size = UDim2.fromScale(#(run :: any) / #line, 1 / #CROWN)
+			pixels.Parent = mark
+		end
+	end
+	local gradient = Instance.new("UIGradient")
+	gradient.Name = "Shine"
+	gradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(205, 205, 205)),
+		ColorSequenceKeypoint.new(0.4, Color3.fromRGB(205, 205, 205)),
+		ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.6, Color3.fromRGB(205, 205, 205)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(205, 205, 205)),
+	})
+	gradient.Rotation = 30
+	gradient.Parent = mark
+	mark.Parent = gui
+	gui.Parent = inlay
+end
+
+-- Only the top chip of a tower shows its face, so only that one gets it (and the crown).
+local function dressTop(tower: Tower)
+	local style = STYLE[tower.value] or STYLE[1]
+	for level, piece in tower.pieces do
+		local face = piece:FindFirstChild("Inlay")
+		if level == #tower.pieces then
+			if not face then
+				addFace(piece, style.face)
+				if style.shimmer then
+					crown(piece)
+				end
+			end
+		elseif face then
+			face:Destroy()
+			local rim = piece:FindFirstChild("Rim")
+			if rim then
+				rim:Destroy()
+			end
+		end
+	end
+end
+
+-- One chip. Its CFrame is the chip's centre with the cylinder axis (X) pointing up. A `bare`
+-- chip has no face (chips inside a tower).
+local function newPiece(value: number, bare: boolean?): BasePart
 	local style = STYLE[value] or STYLE[1]
 	local body = Instance.new("Part")
 	body.Name = `Chip_{value}`
 	body.Shape = Enum.PartType.Cylinder
-	body.Size = Vector3.new(PIECE_H, PIECE_D, PIECE_D)
+	body.Size = Vector3.new(BODY_H, PIECE_D, PIECE_D)
 	body.Color = style.body
 	body.Material = Enum.Material.SmoothPlastic
-	body.Reflectance = if style.shimmer then 0.12 else 0.05
 	if style.shimmer then
 		body:SetAttribute("HR_Shimmer", true)
 	end
@@ -131,76 +224,47 @@ local function newPiece(value: number): BasePart
 	body.CanQuery = true -- so the mouse can find the pile (it never collides)
 	body.CanTouch = false
 	body.CastShadow = false
-	-- Face: a disc that shows on the top chip of each tower (a gold ring round a black
-	-- centre on match chips).
-	if style.ring then
+	-- Bars straight through the chip: their square ends are the inserts on the rim.
+	for i = 0, style.bars - 1 do
 		detail(
 			body,
-			Vector3.new(PIECE_H + 0.006, PIECE_D * 0.68, PIECE_D * 0.68),
-			CFrame.identity,
-			GOLD,
-			Enum.PartType.Cylinder,
-			true
-		)
-		detail(
-			body,
-			Vector3.new(PIECE_H + 0.01, PIECE_D * 0.6, PIECE_D * 0.6),
-			CFrame.identity,
-			style.face,
-			Enum.PartType.Cylinder
-		)
-	else
-		detail(
-			body,
-			Vector3.new(PIECE_H + 0.006, PIECE_D * 0.62, PIECE_D * 0.62),
-			CFrame.identity,
-			style.face,
-			Enum.PartType.Cylinder
+			Vector3.new(BODY_H + 0.006, PIECE_D + 0.03, style.barWidth),
+			CFrame.Angles(i * math.pi / style.bars, 0, 0),
+			GOLD
 		)
 	end
-	-- Edge inserts around the rim (gold, shiny).
-	local spot = style.spotSize or Vector3.new(0, 0.08, 0.16)
-	local count = if style.ring then 6 else 8
-	for i = 0, count - 1 do
-		local angle = i * math.pi * 2 / count
-		local r = PIECE_D / 2 - 0.02
-		detail(
-			body,
-			Vector3.new(PIECE_H + 0.004, spot.Y, spot.Z),
-			CFrame.Angles(angle, 0, 0) * CFrame.new(0, r, 0),
-			style.spot,
-			nil,
-			true
-		)
+	if not bare then
+		addFace(body, style.face)
 	end
 	return body
 end
 
 -- Where a user's towers stand: CFrame on the surface, X along the row of towers.
-local function baseFor(userId: number): CFrame?
+-- The second value is how many towers fit there.
+local function baseFor(userId: number): (CFrame?, number)
 	if not context then
-		return nil
+		return nil, 0
 	end
 	local player = Players:GetPlayerByUserId(userId)
 	local spot = player and Seating.decode(tostring(player:GetAttribute("HR_Spot") or ""))
 	if not spot then
-		return nil
+		return nil, 0
 	end
 	if spot.kind == "table" then
 		local markers = map:FindFirstChild("Markers")
 		local area = markers and markers:FindFirstChild(`CardArea_{spot.index}`)
 		if area and area:IsA("BasePart") then
 			-- On the felt just inside the card area (towers fill towards the centre).
-			return area.CFrame * CFrame.new(0, area.Size.Y / 2, -(area.Size.Z / 2 + 0.55))
+			return area.CFrame * CFrame.new(0, area.Size.Y / 2, -(area.Size.Z / 2 + 0.55)), math.huge
 		end
-		return nil
+		return nil, 0
 	end
 	local chair = context.audienceSpots[spot.index]
 	if not chair then
-		return nil
+		return nil, 0
 	end
-	-- Floor beside the chair (the seat is about 1.8 studs above its riser).
-	return chair.CFrame * CFrame.new(2.1, -1.75, -0.4)
+	-- On the step in front of the sofa, between two spots: there is room for one row.
+	return chair.CFrame * CFrame.new(2.5, -1.78, -1.95), COLUMNS
 end
 
 -- The chip's resting CFrame: tower t (1-based), level l (1-based). Towers stand in a
@@ -211,7 +275,9 @@ local function slot(base: CFrame, tower: number, level: number): CFrame
 	return base
 		* CFrame.new((col - (COLUMNS - 1) / 2) * TOWER_GAP, PIECE_H * (level - 0.5), -row * TOWER_GAP)
 		* CFrame.Angles(0, 0, math.rad(90))
-		* CFrame.Angles((tower * 0.7 + level * 1.3) % 6.28, 0, 0) -- chips never line up perfectly
+		-- Inserts line up into stripes, with a slight hand-stacked twist. Fully random turns read
+		-- as gold and purple noise from across the table.
+		* CFrame.Angles(tower * 0.7 + math.sin(level * 2.4 + tower) * 0.05, 0, 0)
 end
 
 local function clearStack(stack: Stack)
@@ -240,7 +306,7 @@ local function render(stack: Stack, animate: boolean)
 	local player = Players:GetPlayerByUserId(stack.userId)
 	local balance = if player then player:GetAttribute("HR_Chips") else 0
 	balance = if type(balance) == "number" then balance else 0
-	local base = baseFor(stack.userId)
+	local base, room = baseFor(stack.userId)
 	if not base then
 		clearStack(stack)
 		stack.base = nil
@@ -255,6 +321,9 @@ local function render(stack: Stack, animate: boolean)
 	local at = stack.base :: CFrame
 
 	local wanted = ChipRules.towers(balance)
+	while #wanted > room do
+		table.remove(wanted)
+	end
 	local drops = 0
 	for t = 1, math.max(#wanted, #stack.towers) do
 		local want = wanted[t]
@@ -280,7 +349,7 @@ local function render(stack: Stack, animate: boolean)
 			-- Earned: chips drop on.
 			while #have.pieces < want.count do
 				local level = #have.pieces + 1
-				local piece = newPiece(want.value)
+				local piece = newPiece(want.value, true)
 				local rest = slot(at, t, level)
 				if animate and drops < MAX_DROPS then
 					drops += 1
@@ -303,6 +372,7 @@ local function render(stack: Stack, animate: boolean)
 				end
 				table.insert(have.pieces, piece)
 			end
+			dressTop(have)
 		end
 	end
 	-- Drop empty places at the end so the list stays dense.
@@ -333,62 +403,20 @@ local function track(player: Player)
 	render(stack, false)
 end
 
--- A gold crown on the top face of a crown chip (cylinder axis X points up, so the
--- top is the Right face). Its shine sweeps across.
-local function crown(piece: BasePart)
-	local gui = Instance.new("SurfaceGui")
-	gui.Name = "Crown"
-	gui.Face = Enum.NormalId.Right
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 160
-	gui.LightInfluence = 0.2
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.AnchorPoint = Vector2.new(0.5, 0.5)
-	label.Position = UDim2.fromScale(0.5, 0.5)
-	label.Size = UDim2.fromScale(0.5, 0.5)
-	label.Text = "♛"
-	label.TextScaled = true
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.Font = Enum.Font.GothamBlack
-	label.Rotation = -90
-	local gradient = Instance.new("UIGradient")
-	gradient.Name = "Shine"
-	gradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(200, 140, 40)),
-		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 226, 130)),
-		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 235)),
-		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(255, 226, 130)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 140, 40)),
-	})
-	gradient.Rotation = 30
-	gradient.Parent = label
-	label.Parent = gui
-	gui.Parent = piece
-end
-
--- The crown chips' "skin": colour drifts purple <-> blue up the tower, a crown sits on
--- each tower's top chip, and its shine sweeps across.
+-- The crown chips' "skin": colour drifts purple <-> violet up the tower and the shine
+-- sweeps across the crown on its top chip.
 local function shimmer(now: number, tower: Tower, t: number, userId: number)
 	local pieces = tower.pieces
 	local n = #pieces
 	for level, piece in pieces do
 		if piece:GetAttribute("HR_Shimmer") then
 			local f = 0.5 + 0.5 * math.sin(now * 1.4 + level * 0.4 + t * 0.9 + userId % 5)
-			piece.Color = PURPLE:Lerp(BLUE, f)
-			local top = level == n
-			local gui = piece:FindFirstChild("Crown")
-			if top and not gui then
-				crown(piece)
-			elseif not top and gui then
-				gui:Destroy()
-			end
+			piece.Color = PURPLE:Lerp(VIOLET, f)
 		end
 	end
 	local top = pieces[n]
-	local gui = top and top:FindFirstChild("Crown")
-	local label = gui and gui:FindFirstChildOfClass("TextLabel")
-	local shine = label and label:FindFirstChild("Shine")
+	local gui = top and top:FindFirstChild("Crown", true)
+	local shine = gui and gui:FindFirstChild("Shine", true)
 	if shine then
 		(shine :: UIGradient).Offset = Vector2.new(((now * 0.6 + t * 0.3) % 2) - 1, 0)
 	end
@@ -396,9 +424,12 @@ end
 
 -- Gentle sway on tall towers: each chip leans a little more the higher it is.
 local function wobble(now: number)
+	local camera = workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else Vector3.zero
 	for _, stack in stacks do
 		local base = stack.base
-		if base then
+		-- Too small to notice from the wide room view, where it would cost the most.
+		if base and (base.Position - eye).Magnitude < ANIMATE_WITHIN then
 			for t, tower in stack.towers do
 				shimmer(now, tower, t, stack.userId)
 				local pieces = tower.pieces

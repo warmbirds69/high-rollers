@@ -1,9 +1,9 @@
 --!nonstrict
 -- Chip-shop seats (Config/SessionShop category "seat"), drawn by every client from each
 -- player's HR_SeatStyle attribute at the seat they sit in (HR_Spot): table or audience.
--- The map's own chair (seat cushion, back and trim) is hidden on this screen only
+-- The map's own chair (everything but its legs) is hidden on this screen only
 -- (LocalTransparencyModifier) and a chair built from parts is put in its place. The
--- gold pedestal leg stays. Nothing collides, so seating works exactly as before.
+-- gold legs stay. Nothing collides, so seating works exactly as before.
 --
 -- Seat frame: -Z faces the table, +Z is the backrest side, the cushion top is at +0.3.
 
@@ -330,9 +330,8 @@ local function refresh(player: Player)
 		end
 	end
 	local hidden = { seat }
-	for _, name in { "Back", "BackTrim" } do
-		local p = seat:FindFirstChild(name)
-		if p and p:IsA("BasePart") then
+	for _, p in seat:GetDescendants() do
+		if p:IsA("BasePart") and p.Name ~= "Leg" then
 			table.insert(hidden, p)
 		end
 	end

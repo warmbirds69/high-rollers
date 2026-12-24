@@ -21,6 +21,7 @@ local function apply(player: Player, settings: Settings)
 	player:SetAttribute("HR_UiScale", settings.uiScale)
 	player:SetAttribute("HR_ReducedMotion", settings.reducedMotion)
 	player:SetAttribute("HR_FollowSpeakers", settings.followSpeakers)
+	player:SetAttribute("HR_RoomSound", settings.roomSound)
 end
 
 function PlayerSettingsService.get(player: Player): Settings
@@ -28,10 +29,12 @@ function PlayerSettingsService.get(player: Player): Settings
 	local scale = player:GetAttribute("HR_UiScale")
 	local reduced = player:GetAttribute("HR_ReducedMotion")
 	local follow = player:GetAttribute("HR_FollowSpeakers")
+	local sound = player:GetAttribute("HR_RoomSound")
 	return {
 		uiScale = if type(scale) == "number" then scale else defaults.uiScale,
 		reducedMotion = if type(reduced) == "boolean" then reduced else defaults.reducedMotion,
 		followSpeakers = if type(follow) == "boolean" then follow else defaults.followSpeakers,
+		roomSound = if type(sound) == "boolean" then sound else defaults.roomSound,
 	}
 end
 
@@ -42,6 +45,7 @@ function PlayerSettingsService.init()
 			uiScale = settings.uiScale,
 			reducedMotion = settings.reducedMotion,
 			followSpeakers = settings.followSpeakers,
+			roomSound = settings.roomSound,
 		}
 		apply(player, clean)
 		NetServer.fire("Settings_Changed", player, PlayerSettingsService.get(player))

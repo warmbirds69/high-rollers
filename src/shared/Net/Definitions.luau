@@ -37,6 +37,7 @@ local Definitions: { [string]: Definition } = {
 				uiScale = Validate.oneOf(Limits.Settings.UiScaleOptions :: { any }),
 				reducedMotion = Validate.boolean(),
 				followSpeakers = Validate.boolean(),
+				roomSound = Validate.boolean(),
 			}),
 		},
 		rate = { capacity = 5, refillPerSecond = 1 },

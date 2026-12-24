@@ -39,6 +39,15 @@ function RoomMap.load(env: Environments.Environment): Map
 		`[HR:Room] map "{env.mapName}" is not in Workspace (check room.project.json)`
 	)
 
+	-- Roblox's starter place comes with a white spawn pad and a baseplate at the origin, right under
+	-- the table. The map brings its own floor and spawn, so they go.
+	for _, name in { "SpawnLocation", "Baseplate" } do
+		local leftover = workspace:FindFirstChild(name)
+		if leftover and leftover:IsA("BasePart") then
+			leftover:Destroy()
+		end
+	end
+
 	local problems: { string } = {}
 	local tableSeats = collect(model:FindFirstChild("TableSeats"), "Seat", env.tableSeats, problems)
 	local audienceSpots = collect(model:FindFirstChild("AudienceSpots"), "Spot", env.audienceSpots, problems)
