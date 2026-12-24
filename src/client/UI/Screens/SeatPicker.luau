@@ -205,7 +205,7 @@ function SeatPicker.open(userId: number)
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = 2,
+		LayoutOrder = 3,
 		Children = {
 			Create("UIGridLayout", {
 				CellSize = UDim2.new(0.5, -5, 0, CELL_H),
@@ -219,16 +219,20 @@ function SeatPicker.open(userId: number)
 		Name = "AudienceHolder",
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, CELL_H),
-		LayoutOrder = 3,
+		LayoutOrder = 4,
 		Parent = body,
 	})
 
+	-- index nil with "table" = any open seat (Quick seat).
 	local function pick(kind: Seating.Kind, index: number?)
 		if busy then
 			return
 		end
 		if isSelf then
-			NetClient.fire("Seat_Request", { kind = kind, index = index })
+			NetClient.fire(
+				"Seat_Request",
+				{ kind = kind, index = index, quick = kind == "table" and index == nil }
+			)
 			PanelHost.hide()
 			return
 		end
@@ -250,6 +254,18 @@ function SeatPicker.open(userId: number)
 			end
 		end)
 	end
+
+	local quick = Button.new({
+		text = "Quick seat: any open one",
+		variant = "primary",
+		art = "seat",
+		width = UDim.new(1, 0),
+		layoutOrder = 2,
+	})
+	quick.Activated:Connect(function()
+		pick("table", nil)
+	end)
+	quick.Instance.Parent = body
 
 	local function render()
 		for _, child in grid:GetChildren() do
@@ -334,7 +350,7 @@ function SeatPicker.open(userId: number)
 	render()
 
 	local cancel =
-		Button.new({ text = "Cancel", variant = "secondary", width = UDim.new(1, 0), layoutOrder = 4 })
+		Button.new({ text = "Cancel", variant = "secondary", width = UDim.new(1, 0), layoutOrder = 5 })
 	cancel.Activated:Connect(function()
 		PanelHost.hide()
 	end)

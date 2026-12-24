@@ -117,10 +117,10 @@ function RoomHeader.new(options: Options)
 	local leaveTable =
 		Button.new({ text = "Leave table", variant = "secondary", art = "players", layoutOrder = 5 })
 	Tooltip.attach(leaveTable.Instance, "Move to the audience")
-	local joinTable = Button.new({ text = "Join table", variant = "primary", art = "seat", layoutOrder = 5 })
-	Tooltip.attach(joinTable.Instance, "Take a free seat at the table")
+	local quickSeat = Button.new({ text = "Quick seat", variant = "primary", art = "seat", layoutOrder = 5 })
+	Tooltip.attach(quickSeat.Instance, "Sit in any open seat at the table")
 	local changeSeat =
-		Button.new({ text = "Change seat", variant = "secondary", art = "seat", layoutOrder = 6 })
+		Button.new({ text = "Change seat", variant = "secondary", art = "grid", layoutOrder = 6 })
 	Tooltip.attach(changeSeat.Instance, "Pick a table seat or watch from the audience")
 	local leave = Button.new({ text = "Leave", variant = "danger", art = "leave", layoutOrder = 7 })
 	Tooltip.attach(leave.Instance, "Back to the menu")
@@ -187,7 +187,7 @@ function RoomHeader.new(options: Options)
 			divider,
 			chipPill,
 			leaveTable.Instance,
-			joinTable.Instance,
+			quickSeat.Instance,
 			changeSeat.Instance,
 			leave.Instance,
 		},
@@ -201,7 +201,7 @@ function RoomHeader.new(options: Options)
 	-- Phones: the buttons show their icon only and the details keep to the essentials.
 	local function layOut()
 		local phone = Viewport.isPhone()
-		for _, button in { leaveTable, joinTable, changeSeat, leave } do
+		for _, button in { leaveTable, quickSeat, changeSeat, leave } do
 			button:setIconOnly(phone)
 		end
 		divider.Visible = not phone
@@ -278,7 +278,7 @@ function RoomHeader.new(options: Options)
 		-- In a table game you stay in your seat until it ends or you leave the game.
 		local inMatch = player:GetAttribute("HR_InMatch") == true
 		leaveTable.Instance.Visible = atTable and not inMatch
-		joinTable.Instance.Visible = not atTable
+		quickSeat.Instance.Visible = not inMatch
 		-- Picking a specific seat is a host tool (moderators later).
 		changeSeat.Instance.Visible = hostId ~= 0 and hostId == player.UserId and not inMatch
 		leave.Instance.Visible = not inMatch
@@ -289,8 +289,8 @@ function RoomHeader.new(options: Options)
 	leaveTable.Activated:Connect(function()
 		NetClient.fire("Seat_Request", { kind = "audience" })
 	end)
-	joinTable.Activated:Connect(function()
-		NetClient.fire("Seat_Request", { kind = "table" })
+	quickSeat.Activated:Connect(function()
+		NetClient.fire("Seat_Request", { kind = "table", quick = true })
 	end)
 	changeSeat.Activated:Connect(function()
 		SeatPicker.backTo = nil

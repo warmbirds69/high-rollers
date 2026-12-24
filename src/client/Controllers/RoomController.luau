@@ -113,7 +113,7 @@ function RoomController.start()
 		local function onAudienceMic()
 			local off = me:GetAttribute("HR_AudienceMic") == false
 			if off and not wasOff then
-				Toast.show("Audience mics are off. Use chat, or Join table to talk.", "info", 4)
+				Toast.show("Audience mics are off. Use chat, or press Quick seat to talk.", "info", 4)
 			end
 			wasOff = off
 		end
