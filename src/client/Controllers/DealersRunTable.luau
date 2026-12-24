@@ -688,8 +688,7 @@ local function caught(card: Card)
 	glow(row[flip.hit], Theme.Color.Danger, 0.55)
 	glow(card, Theme.Color.Danger, 0.55)
 	RoomCamera.kick(0.7, 0.5)
-	TableFx.sound("collide.wav", 0.6, 0.6)
-	TableFx.sound("bass.wav", 0.5, 0.7)
+	Sfx.play("softThump", { at = card.part.Position })
 	TableFx.sparkle(card.part, 30, Theme.Color.Danger)
 	lightSeats()
 	-- The pile goes back to the house.
@@ -774,7 +773,7 @@ local function onShow()
 		lightSeats()
 		local leavers = #show.left
 		if leavers == 0 then
-			TableFx.sound("bass.wav", 0.35, 0.8)
+			Sfx.play("softThump", { volume = 0.5 })
 			return
 		end
 		-- Hand the pile round, chip by chip, until what is left matches the points left.
