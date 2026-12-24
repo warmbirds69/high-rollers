@@ -99,13 +99,14 @@ function UIController.start()
 		end
 	end)
 
-	-- Chat column (right). Always open when you join (ayds); the chat button hides it.
+	-- Chat column (right). Always open when you join, on phones too (ayds); the chat button
+	-- hides it and counts what you missed.
 	-- The menu screen (the Lounge) has no chat, players or servers buttons, so it stays closed there.
-	-- A phone has no room for it beside the game either: it starts closed, the button counts
-	-- what you missed, and it steps aside when a table game waits for your move.
+	-- A phone has no room for it beside a table game's controls, so there it steps aside when
+	-- the game waits for your move.
 	local chat = ChatPanel.new()
 	local inLounge = Places.kindOf(game.PlaceId) == "Lounge"
-	chat:setVisible(not Viewport.isPhone() and not inLounge)
+	chat:setVisible(not inLounge)
 	topBar:setChatOpen(chat:isVisible())
 	local unread = 0
 	chat.VisibilityChanged:Connect(function(visible)
