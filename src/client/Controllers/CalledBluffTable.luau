@@ -1174,6 +1174,9 @@ function CalledBluffTable.start(roomMap: Model, context)
 				return if seat then seat.Position + Vector3.new(0, 2.2, 0) else nil
 			end)
 		else
+			if lastState and lastState.active then
+				RoomCamera.setShot(nil) -- the match can end in the middle of the dealer's shot
+			end
 			Dealer.setFocus(nil)
 			dealPlan = nil
 			runningDeal += 1

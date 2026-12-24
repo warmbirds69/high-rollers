@@ -39,7 +39,7 @@ local REFUSED_TEXT = {
 	HostOnly = "That seat is the host's.",
 	Full = "No free seats right now.",
 	Invalid = "That seat isn't available.",
-	InMatch = "You're in a match. Tag out first to leave the table.",
+	InMatch = "You're in a game. Press Leave game first.",
 }
 
 local RoomHeader = {}
@@ -275,7 +275,7 @@ function RoomHeader.new(options: Options)
 
 		local spot = player:GetAttribute("HR_Spot")
 		local atTable = type(spot) == "string" and string.sub(spot, 1, 6) == "table:"
-		-- In a table game you stay in your seat until it ends or you forfeit.
+		-- In a table game you stay in your seat until it ends or you leave the game.
 		local inMatch = player:GetAttribute("HR_InMatch") == true
 		leaveTable.Instance.Visible = atTable and not inMatch
 		joinTable.Instance.Visible = not atTable

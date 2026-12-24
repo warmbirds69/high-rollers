@@ -65,7 +65,7 @@ local function build()
 		Parent = Layers.get().Main,
 	})
 	Layers.applyScale(frame, nil, function(screen)
-		-- A phone keeps the corner below for Sort and Tag out (BluffHud).
+		-- A phone keeps the corner below for Sort and Leave game (BluffHud).
 		local below = if Viewport.isPhone() then 92 else 0
 		return Vector2.new(math.huge, screen.Y - TOP - 8 - below)
 	end)

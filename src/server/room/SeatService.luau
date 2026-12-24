@@ -128,7 +128,7 @@ function sitPlayer(player: Player)
 end
 
 local function move(player: Player, kind: Seating.Kind, requested: number?)
-	-- Players in a table game stay put until it ends or they forfeit.
+	-- Players in a table game stay put until it ends or they leave it.
 	if player:GetAttribute("HR_InMatch") == true then
 		NetServer.fire("Seat_Refused", player, "InMatch")
 		return
@@ -241,7 +241,7 @@ local function onPlayerAdded(player: Player)
 	end
 end
 
--- Table games: put a player straight into table seat `index` (tagging in for an AI
+-- Table games: put a player straight into table seat `index` (taking over an AI
 -- player there) or into the audience (index nil). Ignores the in-match lock, which the
 -- game manages itself. Returns false if the seat isn't free.
 function SeatService.place(player: Player, kind: Seating.Kind, index: number?): boolean

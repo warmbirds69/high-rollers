@@ -1,7 +1,7 @@
 --!nonstrict
 -- Stop the Ball on your screen, kept off the wheel:
 --   * a slim strip at the top: the round and its twist, what to do now, and the clock
---   * the players down the left: ball colour, name, how close they are
+--   * the players down the left: ball colour, name, how close they are, and Leave game
 --   * one gold STOP button at the bottom centre (or Space) while your ball can be stopped
 --   * for the player who was just knocked out: the choice of how the next round is played
 
@@ -19,6 +19,7 @@ local Layers = require(script.Parent.Parent.Core.Layers)
 local ScreenState = require(script.Parent.Parent.Core.ScreenState)
 local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Button = require(script.Parent.Parent.Components.Button)
+local LeaveGame = require(script.Parent.Parent.Components.LeaveGame)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local BallWheel = require(script.Parent.Parent.Parent.Controllers.BallWheel)
 
@@ -137,6 +138,8 @@ local function build()
 		Children = { Style.list(Enum.FillDirection.Vertical, 4) },
 		Parent = main,
 	})
+	local leaveGame = LeaveGame.new(1000000) -- under the last player
+	leaveGame.Instance.Parent = board
 	Layers.applyScale(board, nil, function(screen)
 		return Vector2.new(math.huge, screen.Y - 48)
 	end)
@@ -250,6 +253,7 @@ local function build()
 		fill = fill,
 		pop = pop,
 		board = board,
+		leaveGame = leaveGame,
 		stop = stop,
 		choices = choices,
 	}
@@ -418,6 +422,7 @@ function BallHud.render(state, round, me: number?)
 		seatRow.Visible = false -- the players on the left take its place
 	end
 	ui.board.Visible = state.phase ~= "slam"
+	ui.leaveGame.Instance.Visible = playing and state.phase ~= "over"
 
 	if state.phase == "slam" then
 		ui.round.Text = "STOP THE BALL"

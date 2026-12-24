@@ -18,7 +18,7 @@ return function()
 			end
 		end)
 
-		H.test("seats held for AI players are never given out, except to tag in", function()
+		H.test("seats held for AI players are never given out, except to join the game", function()
 			local s = fresh()
 			Seating.setHeld(s, { 1, 2 })
 			local spot = Seating.request(s, 7, "table", nil, false)
