@@ -23,6 +23,7 @@ local BluffHud = require(script.Parent.Parent.UI.Screens.BluffHud)
 local PlayingCard = require(script.Parent.Parent.UI.Components.PlayingCard)
 local BluffBoard = require(script.Parent.Parent.UI.Screens.BluffBoard)
 local CalledBluff = require(ReplicatedStorage.Shared.Games.CalledBluff)
+local ChipSpots = require(ReplicatedStorage.Shared.Room.ChipSpots)
 local ChipStacks = require(script.Parent.ChipStacks)
 local RoomCamera = require(script.Parent.RoomCamera)
 local Dealer = require(script.Parent.DealerController)
@@ -139,16 +140,26 @@ local function newCard(cf: CFrame, face: number?, parent: Instance): BasePart
 	return card
 end
 
--- Where a seat's life chips stand: beside the card area, on the felt.
-local function lifeBase(area: BasePart): CFrame
-	return area.CFrame * CFrame.new(area.Size.X / 2 + 0.5, area.Size.Y / 2, 0.1)
+-- Where a seat's match chips stand: on the felt beside the card area, on the side away from
+-- the dealer's trays. The LookVector points to the middle of the table.
+local function lifeBase(area: BasePart): (CFrame, number)
+	local base = area.CFrame * CFrame.new(0, area.Size.Y / 2, 0)
+	local first = ChipSpots.PLACES[1]
+	local right = (base * CFrame.new(first.x, 0, first.z)).Position
+	local dealer = marker("DealerSpot")
+	local side = ChipSpots.side(
+		{ x = right.X, z = right.Z },
+		if dealer then { x = dealer.Position.X, z = dealer.Position.Z } else nil
+	)
+	return base, side
 end
 
--- Chip `l` of a seat's stack: columns of 8, side by side.
-local function lifeSlot(base: CFrame, l: number): CFrame
-	local column = math.floor((l - 1) / 8)
-	local level = (l - 1) % 8
-	return base * CFrame.new(column * 0.85, 0.07 + level * 0.14, 0) * CFrame.Angles(0, 0, math.rad(90))
+-- Chip `l` of a seat's stack.
+local function lifeSlot(area: BasePart, l: number): CFrame
+	local base, side = lifeBase(area)
+	local index, under = ChipSpots.slot(l)
+	local place = ChipSpots.PLACES[index]
+	return base * CFrame.new(side * place.x, 0.07 + under * 0.14, place.z) * CFrame.Angles(0, 0, math.rad(90))
 end
 
 -- Where card c of `count` lies in a seat's card area.
@@ -197,14 +208,13 @@ local function drawSeat(state, index: number, faces: { number }?)
 		end
 	end
 	-- Match chips: black and gold, in their own model so hovering outlines just them.
-	local base = lifeBase(area)
 	local chips = Instance.new("Model")
 	chips.Name = "MatchChips"
 	chips:SetAttribute("HR_Seat", p.seat)
 	for l = 1, p.lives do
 		local chip = ChipStacks.newPiece(LIFE_VALUE)
 		chip.Name = `Life{l}`
-		chip.CFrame = lifeSlot(base, l)
+		chip.CFrame = lifeSlot(area, l)
 		chip.Parent = chips
 	end
 	chips.Parent = model
@@ -335,7 +345,7 @@ local function moveChip(fromSeat: number, toSeat: number)
 	end
 	top.Name = "Moving"
 	top.Parent = folder
-	local landing = lifeSlot(lifeBase(area), count + 1)
+	local landing = lifeSlot(area, count + 1)
 	local chip = top :: BasePart
 
 	-- 1. Punch in on the loser's stack.

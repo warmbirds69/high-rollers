@@ -22,6 +22,7 @@ for _, suite in
 		require("./Cosmetics.spec"),
 		require("./Chips.spec"),
 		require("./SightLines.spec"),
+		require("./ChipSpots.spec"),
 	}
 do
 	suite()
