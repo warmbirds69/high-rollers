@@ -3,8 +3,8 @@
 -- the server deals, keeps every hand secret, runs the AI players and checks every move.
 --
 -- The game picker starts it (GameService: host and mods). Everyone at the
--- table plays; empty table seats are filled with AI players (robot badge over the
--- seat, no avatar) up to at least MIN_PLAYERS. A human's turn lasts TURN_SECONDS; when
+-- table plays, with as many AI players as whoever picked the game asked for in the free
+-- seats (at least MIN_PLAYERS in all). A human's turn lasts TURN_SECONDS; when
 -- it runs out (or they leave) a careful AI move is made for them.
 --
 -- Rewards are fixed (Credits + XP via EconomyService): the same for everyone who
@@ -23,7 +23,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CalledBluff = require(ReplicatedStorage.Shared.Games.CalledBluff)
+local Games = require(ReplicatedStorage.Shared.Config.Games)
 local Seating = require(ReplicatedStorage.Shared.Room.Seating)
+local TableFill = require(ReplicatedStorage.Shared.Room.TableFill)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local EconomyService = require(script.Parent.Parent.Common.EconomyService)
@@ -37,9 +39,8 @@ local CalledBluffService = {}
 local TURN_SECONDS = 10
 local BOT_THINK = { 2.0, 3.5 } -- long enough to follow, and to get a word in
 local REVEAL_PAUSE = 5
-local MIN_PLAYERS = CalledBluff.MIN_PLAYERS
 local MIN_MOVES_FOR_REWARD = 2
-local BOT_NAMES = { "Ace", "Vega", "Nova", "Rex", "Lux", "Juno", "Orion" }
+local BOT_NAMES = { "Ace", "Vega", "Nova", "Rex", "Lux", "Juno", "Orion", "Onyx" }
 local matchesWon = 0 -- whole matches won at this table (the House Prize grows with it)
 
 type Match = {
@@ -352,8 +353,8 @@ end
 type Result = { ok: boolean, message: string? }
 
 -- Starts a match with everyone at the table. Whoever picked the game goes first if they
--- are playing.
-function CalledBluffService.begin(player: Player): Result
+-- are playing. Up to `bots` AI players join in the free seats.
+function CalledBluffService.begin(player: Player, bots: number): Result
 	if match then
 		return { ok = false, message = "A match is already running at the table." }
 	end
@@ -375,28 +376,21 @@ function CalledBluffService.begin(player: Player): Result
 			table.insert(humans, other)
 		end
 	end
-	if #humans == 0 then
-		return { ok = false, message = "Someone needs to sit at the table first." }
-	end
-	-- Fill empty table seats with AI players, spread around the table.
 	local free = {}
 	for index = 1, SeatService.tableSeatCount() do
-		if not taken[index] and SeatService.tableOccupant(index) == 0 and index ~= SeatService.hostSeat() then
+		if not taken[index] and SeatService.tableOccupant(index) == 0 then
 			table.insert(free, index)
 		end
 	end
-	local need = math.max(0, MIN_PLAYERS + (if #list == 1 then 1 else 0) - #list)
+	local entry = Games.byId.CalledBluff
+	local limits = { seats = SeatService.tableSeatCount(), min = entry.min, max = entry.max }
+	local problem = TableFill.problem(entry.name, #humans, bots, limits)
+	if problem then
+		return { ok = false, message = problem }
+	end
 	local styles: { [number]: CalledBluff.Style } = {}
 	local botIds = {}
-	local count = math.min(need, #free)
-	local picks = {}
-	for b = 1, count do
-		-- Spread the AI seats evenly over the free seats.
-		local pick = free[math.floor((b - 0.5) * #free / count) + 1]
-		if pick and not table.find(picks, pick) then
-			table.insert(picks, pick)
-		end
-	end
+	local picks = TableFill.seats(free, TableFill.bots(#humans, bots, limits), SeatService.hostSeat())
 	for b, pick in picks do
 		table.insert(list, {
 			id = -b,
@@ -407,9 +401,6 @@ function CalledBluffService.begin(player: Player): Result
 			hand = {},
 		})
 		table.insert(botIds, #list)
-	end
-	if #list < MIN_PLAYERS then
-		return { ok = false, message = "Not enough free seats for the AI players." }
 	end
 	if not TableGame.claim("CalledBluff") then
 		return { ok = false, message = "A game is already running at the table." }

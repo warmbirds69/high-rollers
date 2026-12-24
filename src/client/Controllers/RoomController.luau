@@ -140,7 +140,7 @@ function RoomController.start()
 			tableSeats = tableSeats,
 			hostSeat = env.hostSeat,
 		})
-		GamePicker.start(folder)
+		GamePicker.start(folder, env.tableSeats)
 	end)
 end
 

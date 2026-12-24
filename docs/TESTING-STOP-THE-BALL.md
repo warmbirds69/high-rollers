@@ -19,6 +19,10 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
 ## Checklist
 1. As the host, a gold **Play Game** button sits at the bottom centre when no game is running.
    Other players don't see it. Press it: two pictures, one line each, a Play button each.
+   Each game has a **Bots** switch and a number. Bots only get free seats: with 3 people at a table of 9
+   the most is 6, and the number follows people sitting down or leaving. Too few players (Called Bluff
+   needs 3, Stop the Ball 2) greys out Play and says so. Whoever leaves mid-game is still replaced by a
+   bot, so the game can go on.
 2. Pick **Stop the Ball**. The dealer ducks, heaves the wheel over his head and slams it onto the
    table with both hands: the screen shakes, a gold ring races out and everyone's chips jump and
    rattle. Then the chips slide away so nothing is in front of the wheel, and the room bar at the top

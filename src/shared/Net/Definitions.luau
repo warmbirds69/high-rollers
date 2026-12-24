@@ -150,11 +150,15 @@ local Definitions: { [string]: Definition } = {
 		from = "Server",
 	},
 
-	-- The game picker: start a table game (host and mods). Returns { ok, message? }.
+	-- The game picker: start a table game (host and mods) with this many bots at most (the
+	-- server only fills free seats). Returns { ok, message? }.
 	Game_Start = {
 		kind = "Function",
 		from = "Client",
-		args = { Validate.oneOf(Games.ids :: { any }) },
+		args = {
+			Validate.oneOf(Games.ids :: { any }),
+			Validate.number({ min = 0, max = 32, integer = true }),
+		},
 		rate = { capacity = 4, refillPerSecond = 0.5 },
 	},
 

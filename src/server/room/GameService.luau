@@ -18,12 +18,12 @@ local GameService = {}
 
 type Result = { ok: boolean, message: string? }
 
-local STARTERS: { [string]: (Player) -> Result } = {
+local STARTERS: { [string]: (Player, number) -> Result } = {
 	CalledBluff = CalledBluffService.begin,
 	StopTheBall = StopTheBallService.begin,
 }
 
-local function start(player: Player, gameId: string): Result
+local function start(player: Player, gameId: string, bots: number): Result
 	local someoneInCharge = false
 	for _, other in Players:GetPlayers() do
 		if RoomStateService.isHost(other) or other:GetAttribute("HR_Mod") == true then
@@ -41,7 +41,7 @@ local function start(player: Player, gameId: string): Result
 	if TableGame.current() then
 		return { ok = false, message = "A game is already running at the table." }
 	end
-	return STARTERS[gameId](player)
+	return STARTERS[gameId](player, bots)
 end
 
 function GameService.init()
