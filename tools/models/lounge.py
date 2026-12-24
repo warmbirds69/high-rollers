@@ -212,6 +212,65 @@ save("TableDrum", flutes.add(verts, faces), 60)
 save("TableFoot", lathe([(0.1, -2.95), (3.75, -2.95), (3.9, -3.0), (3.9, -3.1), (0.1, -3.1)], 72))
 
 
+# ------------------------------------------------------------------ the dealer's chip tray
+# Table space: the origin is the middle of the felt, the dealer stands at angle 0. Two curved
+# trays with a clear lane between them, where the House Prize is pushed in and cards are dealt.
+# The rows hold the players' own chips (ChipStacks) at four fifths of their size. Everything
+# stays under half a stud: the dealer reaches over it.
+CHIP_R, CHIP_THICK, CHIP_PITCH, CHIP_Y = 0.32, 0.098, 0.112, 0.19
+CHIPS_IN_ROW, TRAY_R, ROW_TURN = 9, 7.45, 5.3
+
+
+def chip_disc(z, r, thick, sides=20):
+    """A disc facing along Z, with its edges taken off."""
+    edge = 0.016
+    outline = [(0, -thick / 2), (r - edge, -thick / 2), (r, -thick / 2 + edge), (r, thick / 2 - edge), (r - edge, thick / 2), (0, thick / 2)]
+    turned = lathe(outline, sides, closed=False)
+    return turned.warp(lambda x, y, dz: (x, dz, y + z))
+
+
+tray, trim = Shape(), Shape()
+chips = {"Purple": Shape(), "Black": Shape()}
+inserts = Shape()
+for side in (-1, 1):
+    a0, a1 = sorted((side * 8.9, side * 25.3))
+    tray.join(lathe(round_rect(6.84, 8.06, 0, 0.16, 0.02, 1), 24, a0, a1))
+    for r0, r1 in ((6.8, 6.9), (8.0, 8.1)):
+        tray.join(lathe(round_rect(r0, r1, 0, 0.27, 0.02, 1), 24, a0, a1))
+        trim.join(lathe(round_rect(r0 - 0.012, r1 + 0.012, 0.265, 0.305, 0.012, 1), 24, a0, a1))
+    for a in (a0, a1):
+        tray.join(box(0.08, 0.27, 1.12, 0, 0.135, TRAY_R).moved(turn=a))
+        trim.join(box(0.104, 0.04, 1.08, 0, 0.285, TRAY_R).moved(turn=a))
+    for row in range(3):
+        turn = side * (11.8 + row * ROW_TURN)
+        kind, bars, width = ("Black", 3, 0.176) if row == 1 else ("Purple", 4, 0.104)
+        discs, gold = Shape(), Shape()
+        for i in range(CHIPS_IN_ROW):
+            z = TRAY_R + (i - (CHIPS_IN_ROW - 1) / 2) * CHIP_PITCH
+            discs.join(chip_disc(z, CHIP_R, CHIP_THICK))
+            for k in range(bars * 2):
+                a = math.pi * k / bars
+                c, s = math.cos(a), math.sin(a)
+                insert = box(width, 0.07, CHIP_THICK + 0.005, 0, CHIP_R - 0.029, z)
+                gold.join(insert.warp(lambda x, y, dz: (x * c - y * s, x * s + y * c, dz)))
+        # A gold ring on the face at each end of the row.
+        for i in (0, CHIPS_IN_ROW - 1):
+            z = TRAY_R + (i - (CHIPS_IN_ROW - 1) / 2) * CHIP_PITCH
+            half = CHIP_THICK / 2 + 0.004
+            ring = lathe([(0.19, -half), (0.225, -half), (0.225, half), (0.19, half)], 20)
+            gold.join(ring.warp(lambda x, y, dz: (x, dz, y + z)))
+        chips[kind].join(discs.moved(dy=CHIP_Y, turn=turn))
+        inserts.join(gold.moved(dy=CHIP_Y, turn=turn))
+# Two fine brass lines in the felt join the halves into one piece.
+for r in (6.85, 8.05):
+    trim.join(lathe(round_rect(r - 0.025, r + 0.025, 0, 0.012, 0.004, 1), 24, -8.9, 8.9))
+save("TrayBody", tray)
+save("TrayBrass", trim)
+save("TrayChipsPurple", chips["Purple"])
+save("TrayChipsBlack", chips["Black"])
+save("TrayChipsGold", inserts)
+
+
 # ------------------------------------------------------------------ chairs at the table
 # Seat space: the seat's own centre is the origin, its top is y = 0.3, the player faces -Z.
 def tub(height, side):
