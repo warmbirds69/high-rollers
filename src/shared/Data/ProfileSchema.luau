@@ -13,6 +13,10 @@ local ProfileSchema = {}
 
 ProfileSchema.VERSION = 1
 
+-- Table Chips every player starts with, once ever: new profiles, and saves from before
+-- chips were kept.
+ProfileSchema.START_CHIPS = 100
+
 -- A new visit is counted when the player was away at least this long, so
 -- teleporting between the Lounge and a room doesn't count as a new visit.
 ProfileSchema.VISIT_GAP_SECONDS = 30 * 60
@@ -33,9 +37,18 @@ export type Settings = {
 -- Added without a version bump: older code simply drops the field.
 export type Equipped = { border: string, frame: string, title: string }
 
--- Chip-shop Keepsakes (Config/SessionShop ids) bought with Table Chips and kept across
--- servers. owned: item ids; worn: category -> item id ("" or missing = none).
+-- Chip-shop items (Config/SessionShop ids) bought with Table Chips and kept for good.
+-- owned: item ids; worn: category -> item id ("" or missing = none).
 export type Keepsakes = { owned: { string }, worn: { [string]: string } }
+
+-- What the hourly chip limits have paid out already (Room/ChipRules). Saved, so changing
+-- server doesn't start a new hour. windowStart and soloPrizes are os.time().
+export type ChipPay = {
+	windowStart: number,
+	earned: number,
+	hostEarned: number,
+	soloPrizes: { number },
+}
 
 export type Economy = {
 	credits: number,
@@ -56,7 +69,11 @@ export type Profile = {
 	playSeconds: number, -- total time in HIGH ROLLERS
 	roomsCreated: number,
 	roomsVisited: number,
+	chips: number, -- Table Chips to spend
 	chipsEarned: number, -- Table Chips earned in all rooms, ever (never spent down)
+	chipPay: ChipPay,
+	emotePlays: { [string]: number }, -- emote plays left, by Config/SessionShop id
+	clubItems: { string }, -- Config/Cosmetics ids bought with Credits
 	economy: Economy,
 	settings: Settings,
 	cosmetics: Equipped,
@@ -82,6 +99,10 @@ function ProfileSchema.newEconomy(): Economy
 	}
 end
 
+local function newChipPay(): ChipPay
+	return { windowStart = 0, earned = 0, hostEarned = 0, soloPrizes = {} }
+end
+
 function ProfileSchema.new(now: number): Profile
 	return {
 		version = ProfileSchema.VERSION,
@@ -91,7 +112,11 @@ function ProfileSchema.new(now: number): Profile
 		playSeconds = 0,
 		roomsCreated = 0,
 		roomsVisited = 0,
+		chips = ProfileSchema.START_CHIPS,
 		chipsEarned = 0,
+		chipPay = newChipPay(),
+		emotePlays = {},
+		clubItems = {},
 		economy = ProfileSchema.newEconomy(),
 		settings = ProfileSchema.defaultSettings(),
 		cosmetics = { border = "", frame = "", title = "" },
@@ -169,26 +194,66 @@ local function economy(value: any): Economy
 	return result
 end
 
-local MAX_KEEPSAKES = 200
+local MAX_IDS = 200
+local MAX_SOLO_PRIZES = 20
+
+-- A list of item ids: strings only, each once.
+local function ids(value: any): { string }
+	local result: { string } = {}
+	if type(value) == "table" then
+		for _, id in value do
+			if type(id) == "string" and #id <= 40 and #result < MAX_IDS and not table.find(result, id) then
+				table.insert(result, id)
+			end
+		end
+	end
+	return result
+end
+
+local function chipPay(value: any): ChipPay
+	local result = newChipPay()
+	if type(value) == "table" then
+		result.windowStart = count(value.windowStart)
+		result.earned = count(value.earned)
+		result.hostEarned = count(value.hostEarned)
+		if type(value.soloPrizes) == "table" then
+			for _, at in value.soloPrizes do
+				if count(at) > 0 and #result.soloPrizes < MAX_SOLO_PRIZES then
+					table.insert(result.soloPrizes, count(at))
+				end
+			end
+		end
+	end
+	return result
+end
+
+local function emotePlays(value: any): { [string]: number }
+	local result: { [string]: number } = {}
+	if type(value) == "table" then
+		for id, left in value do
+			if type(id) == "string" and #id <= 40 and count(left) > 0 then
+				result[id] = count(left)
+			end
+		end
+	end
+	return result
+end
 
 local function keepsakes(value: any): Keepsakes
 	local result: Keepsakes = { owned = {}, worn = {} }
 	if type(value) ~= "table" then
 		return result
 	end
-	local seen: { [string]: boolean } = {}
-	if type(value.owned) == "table" then
-		for _, id in value.owned do
-			if type(id) == "string" and #id <= 40 and not seen[id] and #result.owned < MAX_KEEPSAKES then
-				seen[id] = true
-				table.insert(result.owned, id)
-			end
-		end
-	end
+	result.owned = ids(value.owned)
 	if type(value.worn) == "table" then
 		local count = 0
 		for category, id in value.worn do
-			if type(category) == "string" and #category <= 20 and type(id) == "string" and seen[id] then
+			if
+				type(category) == "string"
+				and #category <= 20
+				and type(id) == "string"
+				and table.find(result.owned, id)
+			then
 				count += 1
 				if count > 10 then
 					break
@@ -233,13 +298,55 @@ function ProfileSchema.migrate(raw: any, now: number): (Profile?, string?)
 		playSeconds = count(data.playSeconds),
 		roomsCreated = count(data.roomsCreated),
 		roomsVisited = count(data.roomsVisited),
+		chips = if data.chips == nil then ProfileSchema.START_CHIPS else count(data.chips),
 		chipsEarned = count(data.chipsEarned),
+		chipPay = chipPay(data.chipPay),
+		emotePlays = emotePlays(data.emotePlays),
+		clubItems = ids(data.clubItems),
 		economy = economy(data.economy),
 		settings = settings(data.settings),
 		cosmetics = equipped(data.cosmetics),
 		keepsakes = keepsakes(data.keepsakes),
 	},
 		nil
+end
+
+---------------------------------------------------------------- Studio tests
+-- A Studio test starts with a pile of chips and Credits so everything in the shop can be
+-- tried. None of that may reach the real save, so the fields it can touch are copied when
+-- the profile loads (wallet) and put back into every Studio save (withWallet). Play time,
+-- settings and visits still save.
+local WALLET_FIELDS =
+	{ "chips", "chipsEarned", "chipPay", "emotePlays", "clubItems", "keepsakes", "cosmetics", "economy" }
+
+local function deepCopy(value: any): any
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for key, inner in value do
+		copy[key] = deepCopy(inner)
+	end
+	return copy
+end
+
+export type Wallet = { [string]: any }
+
+function ProfileSchema.wallet(profile: Profile): Wallet
+	local result: Wallet = {}
+	for _, field in WALLET_FIELDS do
+		result[field] = deepCopy((profile :: any)[field])
+	end
+	return result
+end
+
+-- The profile as it should be saved: everything current except the wallet fields.
+function ProfileSchema.withWallet(profile: Profile, wallet: Wallet): Profile
+	local result: any = table.clone(profile :: any)
+	for _, field in WALLET_FIELDS do
+		result[field] = deepCopy(wallet[field])
+	end
+	return result
 end
 
 -- Called once per server join, after loading.

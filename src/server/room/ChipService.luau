@@ -1,9 +1,13 @@
 --!strict
--- Table Chips balances for this room server (Shared/Room/ChipRules).
--- Balances live in memory only: they are never saved and end when the player leaves.
+-- Table Chips in this room server (Shared/Room/ChipRules). The balance is saved in the
+-- player's profile (profile.chips) and follows them to every server; the profile's session
+-- lock means only one server can change it at a time.
 -- Each balance is shown to everyone as the Player attribute HR_Chips (for the chip
 -- towers and the header pill). Chips only come from the fixed rewards below and only
 -- leave through the chip shop (SessionShopService); nothing stakes them on an outcome.
+--
+-- Studio tests start with ChipRules.STUDIO_START chips, which are never saved
+-- (ProfileService puts the real wallet back into every Studio save).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,45 +25,45 @@ local CameraDirector = require(script.Parent.CameraDirector)
 
 local ChipService = {}
 
-local STUDIO_GRANT = "studio test start"
-
-local balances: { [Player]: number } = {}
-local earners: { [Player]: ChipRules.Earner } = {}
-
-local function publish(player: Player)
-	player:SetAttribute("HR_Chips", balances[player] or 0)
+local function publish(player: Player, profile: ProfileSchema.Profile)
+	player:SetAttribute("HR_Chips", profile.chips)
 end
 
+-- 0 while the player's profile is still loading.
 function ChipService.balance(player: Player): number
-	return balances[player] or 0
+	local profile = ProfileService.get(player)
+	return if profile then profile.chips else 0
 end
 
--- Adds a fixed reward (already capped by the caller). Returns the new balance.
-function ChipService.give(player: Player, amount: number, reason: string): number
-	if amount <= 0 or not balances[player] then
-		return ChipService.balance(player)
+-- Adds a fixed reward (already capped by the caller). If the profile is still loading,
+-- the chips arrive as soon as it has.
+function ChipService.give(player: Player, amount: number, reason: string)
+	if amount <= 0 then
+		return
 	end
-	balances[player] += amount
-	publish(player)
-	Log.info("Chips", `{player.Name} +{amount} ({reason}) = {balances[player]}`)
-	-- All-time chips on the profile card. The Studio test grant is not counted.
-	if reason ~= STUDIO_GRANT then
-		task.spawn(ProfileService.update, player, function(profile: ProfileSchema.Profile)
-			profile.chipsEarned += amount
-		end)
-	end
-	return balances[player]
+	task.spawn(ProfileService.update, player, function(profile: ProfileSchema.Profile)
+		profile.chips += amount
+		profile.chipsEarned += amount -- all-time chips on the profile card
+		publish(player, profile)
+		Log.info("Chips", `{player.Name} +{amount} ({reason}) = {profile.chips}`)
+	end)
 end
 
 -- Takes chips for a shop purchase. false (and nothing taken) if the balance is short.
 function ChipService.spend(player: Player, amount: number): boolean
-	local balance = balances[player]
-	if not balance or amount < 0 or balance < amount then
+	local profile = ProfileService.get(player)
+	if not profile or amount < 0 or profile.chips < amount then
 		return false
 	end
-	balances[player] = balance - amount
-	publish(player)
+	profile.chips -= amount
+	publish(player, profile)
 	return true
+end
+
+-- True if someone playing alone can still be paid a House Prize this hour (and counts it).
+function ChipService.takeSoloPrize(player: Player): boolean
+	local profile = ProfileService.get(player)
+	return profile ~= nil and ChipRules.takeSoloPrize(profile.chipPay.soloPrizes, os.time())
 end
 
 local function atTable(player: Player): boolean
@@ -67,24 +71,21 @@ local function atTable(player: Player): boolean
 	return spot ~= nil and spot.kind == "table"
 end
 
-local function onJoin(player: Player)
-	balances[player] = 0
-	earners[player] = ChipRules.newEarner(os.clock())
-	-- Studio test sessions start rich so every shop item can be tried. Never in the live game.
+local function onLoaded(player: Player, profile: ProfileSchema.Profile)
 	if RunService:IsStudio() then
-		ChipService.give(player, ChipRules.STUDIO_START, STUDIO_GRANT)
-	else
-		ChipService.give(player, ChipRules.START, "arrival")
+		profile.chips = ChipRules.STUDIO_START -- so every shop item can be tried
 	end
+	publish(player, profile)
 end
 
 local function payTimeRewards()
-	local now = os.clock()
-	for player, earner in earners do
-		if player.Parent then
+	local now = os.time()
+	for _, player in Players:GetPlayers() do
+		local profile = ProfileService.get(player)
+		if profile then
 			local active = CameraDirector.secondsSinceActive(player.UserId) <= ChipRules.TICK_SECONDS
 			local reward = ChipRules.tickReward(atTable(player), active)
-			local granted = ChipRules.grant(earner, reward, now, "time")
+			local granted = ChipRules.grant(profile.chipPay, reward, now, "time")
 			ChipService.give(player, granted, "time")
 			-- Club XP for time in the room (more at the table).
 			EconomyService.addXp(
@@ -100,22 +101,15 @@ local function payHost()
 		return
 	end
 	local host = Players:GetPlayerByUserId(RoomStateService.hostUserId())
-	local earner = host and earners[host]
-	if host and earner then
-		local granted = ChipRules.grant(earner, ChipRules.HOST_BONUS, os.clock(), "host")
+	local profile = host and ProfileService.get(host)
+	if host and profile then
+		local granted = ChipRules.grant(profile.chipPay, ChipRules.HOST_BONUS, os.time(), "host")
 		ChipService.give(host, granted, "hosting")
 	end
 end
 
 function ChipService.init()
-	Players.PlayerAdded:Connect(onJoin)
-	for _, player in Players:GetPlayers() do
-		onJoin(player)
-	end
-	Players.PlayerRemoving:Connect(function(player)
-		balances[player] = nil
-		earners[player] = nil
-	end)
+	ProfileService.Loaded:Connect(onLoaded)
 end
 
 function ChipService.start()

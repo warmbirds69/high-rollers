@@ -1,3 +1,5 @@
+> Chips, prices and Keepsakes have changed since: see TESTING-SHOP.md.
+
 # Testing Milestone 9a: Table Chips
 
 What's new: chips you earn while you're in a room, chip towers at your seat, and a Chip shop

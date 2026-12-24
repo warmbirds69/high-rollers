@@ -1,20 +1,26 @@
 --!nonstrict
--- The chip shop (Config/SessionShop), opened from the room's left rail or the chip pill
--- in the room header. Tabs per category; each item shows its tier, price and state:
---   Buy (session) · Keep (keepsake, saved for good, asks to confirm) · Wear / Worn
---   Round (drinks: one for everyone at the table) · Buy 5 (emote packs, played from the left rail: ReactionRail)
--- Every purchase is a server request (Shop_Buy / Shop_Equip); the server checks it.
+-- The shop, opened from the room's left rail, the chip pill in the room header or the Club
+-- panel. Two shops in one panel, picked at the top:
+--   Chip shop     Config/SessionShop, paid with Table Chips: seats, drinks, flair, emotes
+--   Credits shop  Config/Cosmetics, paid with Credits: speaking borders, frames, titles
+-- Each item shows its tier, price and state:
+--   Buy (asks to confirm: yours for good) · Wear / Worn · Round (drinks: one for everyone at
+--   the table) · Buy 5 (emote packs, played from the left rail: ReactionRail)
+-- Every purchase is a server request (Shop_Buy, Cosmetics_Buy); the server checks it.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local SessionShop = require(ReplicatedStorage.Shared.Config.SessionShop)
+local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
 local ChipRules = require(ReplicatedStorage.Shared.Room.ChipRules)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
+local CosmeticStyle = require(script.Parent.Parent.Core.CosmeticStyle)
+local CosmeticPreview = require(script.Parent.Parent.Components.CosmeticPreview)
 local Panel = require(script.Parent.Parent.Components.Panel)
 local Tabs = require(script.Parent.Parent.Components.Tabs)
 local Button = require(script.Parent.Parent.Components.Button)
@@ -49,10 +55,11 @@ local SWATCH_ART = {
 }
 
 local panel: Panel.Panel? = nil
-local tabs = nil
+local shops = nil -- "chips" | "credits"
+local tabs: { [string]: any } = {} -- shop id -> its category tabs
 local list: Frame? = nil
 local busy = false
-local confirmKeep: string? = nil
+local confirming: string? = nil -- item id whose Buy button was pressed once
 local render: () -> ()
 
 local function roomFolder(): Instance?
@@ -68,8 +75,8 @@ local function takenBy(item): string?
 	return if type(name) == "string" then name else nil
 end
 
-local function balance(): number
-	local value = Players.LocalPlayer:GetAttribute("HR_Chips")
+local function balance(attribute: string): number
+	local value = Players.LocalPlayer:GetAttribute(attribute)
 	return if type(value) == "number" then value else 0
 end
 
@@ -173,8 +180,34 @@ local function actionButton(text: string, variant: string, order: number, run: (
 	return button.Instance
 end
 
-local function row(item, order: number, owned, kept, worn): Frame
-	local actions = Create("Frame", {
+-- The Buy button of something you keep: the first press asks, the second buys.
+local function buyButton(id: string, price: number, have: number, order: number, buy: () -> ())
+	local text = ChipRules.format(price)
+	local asking = confirming == id
+	return actionButton(
+		if asking then `Confirm · {text}` else `Buy · {text}`,
+		if have >= price then "primary" else "secondary",
+		order,
+		function()
+			if confirming ~= id then
+				confirming = id
+				render()
+				task.delay(4, function()
+					if confirming == id then
+						confirming = nil
+						render()
+					end
+				end)
+				return
+			end
+			confirming = nil
+			buy()
+		end
+	)
+end
+
+local function newActions(): Frame
+	return Create("Frame", {
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -12, 0.5, 0),
@@ -189,8 +222,77 @@ local function row(item, order: number, owned, kept, worn): Frame
 			),
 		},
 	})
+end
+
+-- One shop row: picture, name with tags, a line of text, and the buttons.
+local function card(props): Frame
+	return Create("Frame", {
+		Name = props.id,
+		BackgroundColor3 = Theme.Color.Card,
+		Size = UDim2.new(1, 0, 0, ROW_H),
+		LayoutOrder = props.order,
+		Children = {
+			Style.corner(Theme.Radius.Card),
+			Chunky.outline(2),
+			Chunky.rim(if props.worn then Theme.Color.Gold else nil),
+			Create("Frame", {
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(14, 0),
+				Size = UDim2.new(1, -260, 1, 0),
+				Children = {
+					Style.list(
+						Enum.FillDirection.Horizontal,
+						12,
+						Enum.HorizontalAlignment.Left,
+						Enum.VerticalAlignment.Center
+					),
+					props.picture,
+					Create("Frame", {
+						BackgroundTransparency = 1,
+						Size = UDim2.new(1, -60, 0, 0),
+						AutomaticSize = Enum.AutomaticSize.Y,
+						LayoutOrder = 2,
+						Children = {
+							Style.list(Enum.FillDirection.Vertical, 4, Enum.HorizontalAlignment.Left),
+							props.tags,
+							Style.text("Meta", props.description, {
+								LayoutOrder = 2,
+								AutomaticSize = Enum.AutomaticSize.Y,
+								Size = UDim2.new(1, 0, 0, 0),
+								TextWrapped = true,
+							}),
+						},
+					}),
+				},
+			}),
+			props.actions,
+		},
+	})
+end
+
+local function newTags(name: GuiObject, tier: string): Frame
+	return Create("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(0, 20),
+		AutomaticSize = Enum.AutomaticSize.X,
+		LayoutOrder = 1,
+		Children = {
+			Style.list(
+				Enum.FillDirection.Horizontal,
+				6,
+				Enum.HorizontalAlignment.Left,
+				Enum.VerticalAlignment.Center
+			),
+			name,
+			Chip.new({ text = tier, tone = TIER_TONE[tier] or "neutral", layoutOrder = 2 }).Instance,
+		},
+	})
+end
+
+local function chipRow(item, order: number, owned: boolean, worn: boolean): Frame
+	local actions = newActions()
 	local isWorn = SessionShop.isWorn(item.category)
-	local have = balance()
+	local have = balance("HR_Chips")
 	local price = ChipRules.format(item.price)
 
 	if item.kind == "uses" then
@@ -205,14 +307,14 @@ local function row(item, order: number, owned, kept, worn): Frame
 			if have >= item.price then "primary" else "secondary",
 			2,
 			function()
-				request("Shop_Buy", { itemId = item.id, keepsake = false }, function()
+				request("Shop_Buy", { itemId = item.id }, function()
 					Toast.show(`{item.name} added to the buttons on the left`, "success", 3)
 				end)
 			end
 		).Parent =
 			actions
 	else
-		if owned or kept then
+		if owned then
 			if isWorn then
 				if worn then
 					actionButton("Worn", "secondary", 2, function()
@@ -226,8 +328,13 @@ local function row(item, order: number, owned, kept, worn): Frame
 						actions
 				end
 			end
-		elseif takenBy(item) and not owned then
+		elseif takenBy(item) then
 			Chip.new({ text = `Taken by {takenBy(item)}`, tone = "neutral", layoutOrder = 2 }).Instance.Parent =
+				actions
+		elseif item.kind == "keep" then
+			buyButton(item.id, item.price, have, 2, function()
+				request("Shop_Buy", { itemId = item.id })
+			end).Parent =
 				actions
 		else
 			actionButton(
@@ -235,7 +342,7 @@ local function row(item, order: number, owned, kept, worn): Frame
 				if have >= item.price then "primary" else "secondary",
 				2,
 				function()
-					request("Shop_Buy", { itemId = item.id, keepsake = false })
+					request("Shop_Buy", { itemId = item.id })
 				end
 			).Parent =
 				actions
@@ -252,52 +359,9 @@ local function row(item, order: number, owned, kept, worn): Frame
 			).Parent =
 				actions
 		end
-		if item.keepsakePrice and not kept and not owned then
-			local keepPrice = ChipRules.format(item.keepsakePrice)
-			local confirming = confirmKeep == item.id
-			actionButton(
-				if confirming then `Confirm · {keepPrice}` else `Keep · {keepPrice}`,
-				if confirming then "primary" else "ghost",
-				3,
-				function()
-					if confirmKeep ~= item.id then
-						confirmKeep = item.id
-						render()
-						task.delay(4, function()
-							if confirmKeep == item.id then
-								confirmKeep = nil
-								render()
-							end
-						end)
-						return
-					end
-					confirmKeep = nil
-					request("Shop_Buy", { itemId = item.id, keepsake = true }, function()
-						Toast.show(`{item.name} is yours to keep in every server`, "success", 3)
-					end)
-				end
-			).Parent =
-				actions
-		end
 	end
 
-	local tags = Create("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(0, 20),
-		AutomaticSize = Enum.AutomaticSize.X,
-		LayoutOrder = 1,
-		Children = {
-			Style.list(
-				Enum.FillDirection.Horizontal,
-				6,
-				Enum.HorizontalAlignment.Left,
-				Enum.VerticalAlignment.Center
-			),
-			Style.text("BodyStrong", item.name, { LayoutOrder = 1 }),
-			Chip.new({ text = item.tier, tone = TIER_TONE[item.tier] or "neutral", layoutOrder = 2 }).Instance,
-			if kept then Chip.new({ text = "Kept", tone = "gold", layoutOrder = 3 }).Instance else nil,
-		},
-	})
+	local tags = newTags(Style.text("BodyStrong", item.name, { LayoutOrder = 1 }), item.tier)
 	local sipsLeft = Players.LocalPlayer:GetAttribute(SessionShop.SIPS_ATTRIBUTE)
 	if item.kind == "sips" and owned and type(sipsLeft) == "number" then
 		local label = Style.text(
@@ -308,74 +372,63 @@ local function row(item, order: number, owned, kept, worn): Frame
 		label.Parent = tags
 	end
 
-	return Create("Frame", {
-		Name = item.id,
-		BackgroundColor3 = Theme.Color.Card,
-		Size = UDim2.new(1, 0, 0, ROW_H),
-		LayoutOrder = order,
-		Children = {
-			Style.corner(Theme.Radius.Card),
-			Chunky.outline(2),
-			Chunky.rim(if worn then Theme.Color.Gold else nil),
-			Create("Frame", {
-				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(14, 0),
-				Size = UDim2.new(1, -260, 1, 0),
-				Children = {
-					Style.list(
-						Enum.FillDirection.Horizontal,
-						12,
-						Enum.HorizontalAlignment.Left,
-						Enum.VerticalAlignment.Center
-					),
-					swatch(item),
-					Create("Frame", {
-						BackgroundTransparency = 1,
-						Size = UDim2.new(1, -60, 0, 0),
-						AutomaticSize = Enum.AutomaticSize.Y,
-						LayoutOrder = 2,
-						Children = {
-							Style.list(Enum.FillDirection.Vertical, 4, Enum.HorizontalAlignment.Left),
-							tags,
-							Style.text("Meta", item.description, {
-								LayoutOrder = 2,
-								AutomaticSize = Enum.AutomaticSize.Y,
-								Size = UDim2.new(1, 0, 0, 0),
-								TextWrapped = true,
-							}),
-						},
-					}),
-				},
-			}),
-			actions,
-		},
+	return card({
+		id = item.id,
+		order = order,
+		worn = worn,
+		picture = swatch(item),
+		tags = tags,
+		description = item.description,
+		actions = actions,
 	})
 end
 
-render = function()
-	local holder = list
-	local p = panel
-	if not holder or not tabs or not p then
-		return
+local KIND_TEXT = {
+	border = "Glows around your picture while you talk.",
+	frame = "The ring around your picture on your profile card.",
+	title = "Shown with your name in every room.",
+}
+
+local function creditsRow(item: Cosmetics.Item, order: number, owned: boolean, worn: boolean): Frame
+	local actions = newActions()
+	if owned then
+		actionButton(if worn then "Worn" else "Wear", if worn then "secondary" else "primary", 2, function()
+			-- Pressing Worn takes it off: back to the default.
+			local id = if worn then Cosmetics.DEFAULT[item.kind] else item.id
+			request("Cosmetics_Equip", { kind = item.kind, id = id })
+		end).Parent =
+			actions
+	else
+		buyButton(item.id, item.credits or 0, balance("HR_Credits"), 2, function()
+			request("Cosmetics_Buy", item.id)
+		end).Parent =
+			actions
 	end
-	p:setTitle(
-		"Chip shop",
-		`You have {ChipRules.format(balance())} chips. Chips reset when you leave; Keepsakes stay with you.`
-	)
-	for _, child in holder:GetChildren() do
-		if child:IsA("GuiObject") then
-			child:Destroy()
-		end
+	local name = Style.text("BodyStrong", item.name, { LayoutOrder = 1 })
+	if item.kind == "title" then
+		CosmeticStyle.paint(name, item)
 	end
-	local selected = tabs:getSelected()
+	return card({
+		id = item.id,
+		order = order,
+		worn = worn,
+		picture = CosmeticPreview.new(item, 1),
+		tags = newTags(name, item.tier or "Common"),
+		description = KIND_TEXT[item.kind],
+		actions = actions,
+	})
+end
+
+local function renderChips(holder: Frame)
+	local selected = tabs.chips:getSelected()
 	local tab = SessionShop.TABS[1]
 	for _, t in SessionShop.TABS do
 		if t.id == selected then
 			tab = t
 		end
 	end
-	local owned = idSet("HR_ShopOwned")
-	local kept = idSet("HR_Keepsakes")
+	local owned = idSet("HR_ShopItems")
+	local drink = Players.LocalPlayer:GetAttribute(SessionShop.DRINK_ATTRIBUTE)
 	local order = 0
 	for _, category in tab.categories do
 		-- Tabs with several kinds (Flair) get a small heading per kind.
@@ -391,8 +444,49 @@ render = function()
 		local wornId = if wornAttribute then Players.LocalPlayer:GetAttribute(wornAttribute) else nil
 		for _, item in SessionShop.inCategory(category) do
 			order += 1
-			row(item, order, owned[item.id] == true, kept[item.id] == true, wornId == item.id).Parent = holder
+			local has = owned[item.id] == true or drink == item.id
+			chipRow(item, order, has, wornId == item.id).Parent = holder
 		end
+	end
+end
+
+local function renderCredits(holder: Frame)
+	local kind = tabs.credits:getSelected()
+	local bought = CosmeticStyle.bought()
+	local worn = CosmeticStyle.item(Players.LocalPlayer.UserId, kind).id
+	for i, item in Cosmetics.forCredits(kind) do
+		local owned = table.find(bought, item.id) ~= nil
+		creditsRow(item, i, owned, worn == item.id).Parent = holder
+	end
+end
+
+render = function()
+	local holder = list
+	local p = panel
+	if not holder or not shops or not p then
+		return
+	end
+	local shop = shops:getSelected()
+	for id, categoryTabs in tabs do
+		categoryTabs.Instance.Visible = id == shop
+	end
+	for _, child in holder:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	if shop == "credits" then
+		p:setTitle(
+			"Shop",
+			`You have {ChipRules.format(balance("HR_Credits"))} Credits, from the Daily Vault and finished games.`
+		)
+		renderCredits(holder)
+	else
+		p:setTitle(
+			"Shop",
+			`You have {ChipRules.format(balance("HR_Chips"))} chips. They're saved and follow you to every room.`
+		)
+		renderChips(holder)
 	end
 end
 
@@ -400,30 +494,52 @@ local function getPanel(): Panel.Panel
 	if panel then
 		return panel
 	end
-	local p = Panel.new({ title = "Chip shop", subtitle = "", art = "shop", width = WIDTH, maxHeight = 660 })
+	local p = Panel.new({ title = "Shop", subtitle = "", art = "shop", width = WIDTH, maxHeight = 660 })
+	local function changed()
+		confirming = nil
+		render()
+	end
+	shops = Tabs.new({
+		{ id = "chips", label = "Chip shop" },
+		{ id = "credits", label = "Credits shop" },
+	}, "chips", 1)
 	local specs = {}
 	for _, tab in SessionShop.TABS do
 		table.insert(specs, { id = tab.id, label = tab.label })
 	end
-	tabs = Tabs.new(specs, SessionShop.TABS[1].id, 1)
-	tabs.Instance.Parent = p.Body
-	tabs.Changed:Connect(function()
-		confirmKeep = nil
-		render()
-	end)
+	tabs.chips = Tabs.new(specs, SessionShop.TABS[1].id, 2)
+	tabs.credits = Tabs.new({
+		{ id = "border", label = "Speaking borders" },
+		{ id = "frame", label = "Frames" },
+		{ id = "title", label = "Titles" },
+	}, "border", 2)
+	for _, group in { shops, tabs.chips, tabs.credits } do
+		group.Instance.Parent = p.Body
+		group.Changed:Connect(changed)
+	end
 	list = Create("Frame", {
 		Name = "Items",
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = 2,
+		LayoutOrder = 3,
 		Children = { Style.list(Enum.FillDirection.Vertical, 8, Enum.HorizontalAlignment.Left) },
 		Parent = p.Body,
 	})
 	panel = p
 	local player = Players.LocalPlayer
-	local watched =
-		{ "HR_Chips", "HR_ShopOwned", "HR_Keepsakes", SessionShop.SIPS_ATTRIBUTE, SessionShop.USES_ATTRIBUTE }
+	local watched = {
+		"HR_Chips",
+		"HR_ShopItems",
+		"HR_Credits",
+		Cosmetics.BOUGHT_ATTRIBUTE,
+		SessionShop.DRINK_ATTRIBUTE,
+		SessionShop.SIPS_ATTRIBUTE,
+		SessionShop.USES_ATTRIBUTE,
+	}
+	for _, attribute in Cosmetics.ATTRIBUTE do
+		table.insert(watched, attribute)
+	end
 	for _, attribute in SessionShop.ATTRIBUTE do
 		table.insert(watched, attribute)
 	end
@@ -457,8 +573,12 @@ function ShopPanel.toggle()
 	end
 end
 
-function ShopPanel.open()
+-- shop: "chips" | "credits" (nil = whichever was open last).
+function ShopPanel.open(shop: string?)
 	local p = getPanel()
+	if shop and shops then
+		shops:select(shop)
+	end
 	PanelHost.show(p)
 	render()
 end

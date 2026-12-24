@@ -13,7 +13,7 @@
 -- Everyone plays with START_CHIPS red match chips that only exist in the match (never
 -- their own Table Chips). The House Prize is put up by the house (nobody pays in): it
 -- grows every round and the last player standing gets it as Table Chips. Solo matches
--- pay it a few times an hour (TableGame.takeSoloPrize).
+-- pay it a few times an hour (ChipService.takeSoloPrize).
 --
 -- Remotes: Bluff_Act (Function), Bluff_State (each client's view:
 -- public table + only their own hand), Bluff_Reveal (everyone, when a claim is called),
@@ -202,7 +202,7 @@ local function payPrize(m: Match, index: number, share: number)
 	local amount = math.floor(m.prize / share / CalledBluff.CHIP_VALUE) * CalledBluff.CHIP_VALUE
 	local paid = false
 	if player and player.Parent and (m.moves[index] or 0) >= MIN_MOVES_FOR_REWARD then
-		if not m.solo or TableGame.takeSoloPrize(player) then
+		if not m.solo or ChipService.takeSoloPrize(player) then
 			ChipService.give(player, amount + kept, "house prize + match chips")
 			paid = true
 		end

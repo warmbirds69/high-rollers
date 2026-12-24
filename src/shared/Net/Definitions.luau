@@ -58,14 +58,21 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 8, refillPerSecond = 2 },
 	},
 
-	-- Table Chips shop (room servers). Buy: { ok, message? }. keepsake = keep it for good.
+	-- Buy a border, frame or title with Credits (Config/Cosmetics id). { ok, message? }
+	Cosmetics_Buy = {
+		kind = "Function",
+		from = "Client",
+		args = { Validate.string({ maxLength = 40 }) },
+		rate = { capacity = 6, refillPerSecond = 1 },
+	},
+
+	-- Table Chips shop (room servers). Buy: { ok, message? }.
 	Shop_Buy = {
 		kind = "Function",
 		from = "Client",
 		args = {
 			Validate.struct({
 				itemId = Validate.string({ maxLength = 40 }),
-				keepsake = Validate.boolean(),
 			}),
 		},
 		rate = { capacity = 6, refillPerSecond = 1 },

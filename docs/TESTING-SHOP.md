@@ -1,0 +1,37 @@
+# Testing saved chips and the one shop
+
+Replaces the chip, price and Keepsake notes in TESTING-M9.md.
+
+## What changed
+- Chips are saved and follow you to every room. Everyone starts with 100, once.
+- The hourly limits on earning chips are saved too, so changing rooms doesn't restart them.
+- One shop with a choice at the top: **Chip shop** or **Credits shop**.
+- Seats, nameplates, auras and entrances are bought once and kept for good. There is no separate
+  "Keep" price any more. Buy asks you to press Confirm first.
+- Unused emotes are saved. A drink is gone when you finish it or leave.
+- Royal Throne: you own it for good, but only one can be on show in a room at a time.
+- Credits shop: 4 speaking borders, 4 frames and 4 titles, at 250, 600, 1,500 and 4,000 Credits.
+
+## Prices in chips
+| Item | Before | Now |
+| --- | --- | --- |
+| Velvet Chair / VIP Lounge Seat | 300 / 1,500 for one visit | 150 / 400 for good |
+| Gold Throne / Royal Throne | 5,000 / 12,000 for one visit | 1,200 / 3,000 for good |
+| Nameplates | 300 / 1,000 / 4,000 for one visit | 100 / 300 / 1,000 for good |
+| Drinks: Fizz Pop / Soda / Grape | 40 / 250 / 600 | 15 / 50 / 100 |
+| Rounds: Fizz Pop / Soda / Grape | 150 / 500 / 1,200 | 50 / 150 / 300 |
+| Emotes (5 plays) | 150 | 40 |
+
+An hour in a room pays up to 300 chips. House Prizes are extra, from 100.
+
+## In Studio
+You start each test with 50,000 chips and 50,000 Credits so you can try everything. Chips, Credits
+and anything you buy in Studio are never saved to your real profile.
+- [ ] Shop opens with Chip shop and Credits shop at the top, each with its own tabs.
+- [ ] Buy a seat: Buy, then Confirm. It appears on your chair and the button says Worn.
+- [ ] Credits shop: buy a border, a frame and a title. Your picture, profile card and title change.
+- [ ] The Club panel has a "Spend Credits in the shop" button that opens the Credits shop.
+
+## In the published game (publish both places)
+- [ ] Note your chips, leave the room, join another: same number.
+- [ ] Something you bought is still on in the new room.
