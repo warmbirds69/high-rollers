@@ -13,6 +13,8 @@
 -- Metadata from other clients is treated as untrusted: anything that isn't that exact
 -- shape, or points at a message we don't have, just shows no quote.
 --
+-- A reply to one of your own messages is drawn in gold, on your screen only.
+--
 -- Every row uses fixed pixel widths with AutomaticSize Y, so wrapped text always grows
 -- its row instead of being cut off.
 
@@ -36,6 +38,7 @@ local ChatPanel = {}
 
 local WIDTH = 380
 local TOP_OFFSET = 8
+local BOTTOM_OFFSET = 8
 local SCROLLBAR = 4
 local ROW_PAD_X = 8
 local AVATAR = 32
@@ -180,15 +183,18 @@ function ChatPanel.new(): ChatPanel
 
 	local root: Frame = Create("Frame", {
 		Name = "Chat",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -Theme.Space.M, 0, TOP_OFFSET),
-		Size = UDim2.new(0, WIDTH, 1, -TOP_OFFSET - Theme.Space.M),
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -Theme.Space.M, 1, -BOTTOM_OFFSET),
 		BackgroundTransparency = 1,
 		Children = { list, banner, inputBar },
 		Parent = Layers.get().Main,
 	})
-	-- Scales from the top-right corner, so it stays docked on every screen size.
+	-- Scales from the bottom-right corner, so the input bar stays docked there. The scale
+	-- shrinks the height too, so divide it out or small screens lose the top of the column.
 	Layers.applyScale(root)
+	Layers.Scale:observe(function(scale: number)
+		root.Size = UDim2.new(0, WIDTH, 1 / scale, -(TOP_OFFSET + BOTTOM_OFFSET) / scale)
+	end)
 
 	---------------------------------------------------------------- scrolling
 	-- Follow new messages while the reader is at the bottom; stop when they scroll up.
@@ -286,7 +292,8 @@ function ChatPanel.new(): ChatPanel
 	end
 
 	-- The compact quoted strip above a reply: small avatar, name, quoted text.
-	local function quoteStrip(quoted: Record): Frame
+	local function quoteStrip(quoted: Record, toMe: boolean): Frame
+		local lineColor = if toMe then Theme.Color.Gold else Theme.Color.Line
 		return Create("Frame", {
 			Name = "Quote",
 			LayoutOrder = 0,
@@ -301,12 +308,12 @@ function ChatPanel.new(): ChatPanel
 					Size = UDim2.fromOffset(GUTTER - AVATAR / 2 - 4, 11),
 					Children = {
 						Create("Frame", {
-							BackgroundColor3 = Theme.Color.Line,
+							BackgroundColor3 = lineColor,
 							BorderSizePixel = 0,
 							Size = UDim2.new(1, 0, 0, 2),
 						}),
 						Create("Frame", {
-							BackgroundColor3 = Theme.Color.Line,
+							BackgroundColor3 = lineColor,
 							BorderSizePixel = 0,
 							Size = UDim2.new(0, 2, 1, 0),
 						}),
@@ -321,6 +328,7 @@ function ChatPanel.new(): ChatPanel
 					ClipsDescendants = true,
 					Children = {
 						Style.corner(Theme.Radius.Pill),
+						if toMe then Style.stroke(Theme.Color.Gold) else nil,
 						Style.padding(0, 10, 0, 4),
 						Style.list(
 							Enum.FillDirection.Horizontal,
@@ -354,6 +362,7 @@ function ChatPanel.new(): ChatPanel
 			and now - last.at < GROUP_SECONDS
 		last = { userId = userId, at = now }
 		local color = nameColor(userId)
+		local toMe = quoted ~= nil and quoted.userId == localPlayer.UserId
 		records[id] = { userId = userId, name = name, text = text, color = color }
 
 		local content: Frame = Create("Frame", {
@@ -398,6 +407,7 @@ function ChatPanel.new(): ChatPanel
 					AutomaticSize = Enum.AutomaticSize.Y,
 					TextWrapped = true,
 					TextYAlignment = Enum.TextYAlignment.Top,
+					TextColor3 = if toMe then Theme.Color.GoldSoft else Theme.Color.Text,
 				})),
 			},
 		})
@@ -462,20 +472,22 @@ function ChatPanel.new(): ChatPanel
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Children = {
 				Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }),
-				if quoted then quoteStrip(quoted) else nil,
+				if quoted then quoteStrip(quoted, toMe) else nil,
 				main,
 			},
 		})
+		local restAlpha = if toMe then 0.78 else 1
 		local row: ImageButton = Create("ImageButton", {
 			Name = "Message",
 			AutoButtonColor = false,
 			Image = "",
-			BackgroundColor3 = Theme.Color.Base,
-			BackgroundTransparency = 1,
+			BackgroundColor3 = if toMe then Theme.Color.Gold else Theme.Color.Base,
+			BackgroundTransparency = restAlpha,
 			Size = UDim2.fromOffset(ROW_W, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Children = {
 				Style.corner(Theme.Radius.Control),
+				if toMe then Style.stroke(Theme.Color.Gold, 2) else nil,
 				Style.padding(if continued then 1 else 5, ROW_PAD_X, if continued then 1 else 3, ROW_PAD_X),
 				stack,
 				replyButton,
@@ -483,7 +495,7 @@ function ChatPanel.new(): ChatPanel
 		})
 
 		local function setHover(on: boolean)
-			row.BackgroundTransparency = if on then 0.45 else 1
+			row.BackgroundTransparency = if on then (if toMe then 0.65 else 0.45) else restAlpha
 			replyButton.Visible = on
 		end
 		row.MouseEnter:Connect(function()
