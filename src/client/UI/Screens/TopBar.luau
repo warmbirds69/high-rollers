@@ -32,7 +32,7 @@ export type TopBar = {
 	setPlayersOpen: (self: TopBar, open: boolean) -> (),
 	setMenuOpen: (self: TopBar, open: boolean) -> (),
 	setServersOpen: (self: TopBar, open: boolean) -> (),
-	setServersShown: (self: TopBar, shown: boolean) -> (),
+	setRoomButtonsShown: (self: TopBar, shown: boolean) -> (), -- servers, chat and players
 	setChatOpen: (self: TopBar, open: boolean) -> (),
 	setChatUnread: (self: TopBar, count: number) -> (),
 }
@@ -245,6 +245,8 @@ function TopBar.new(): TopBar
 	end)
 
 	local serversPill = pill("ServersPill", { servers }, { LayoutOrder = 1 })
+	local chatPill = pill("ChatPill", { chat.Instance }, { LayoutOrder = 2 })
+	local playersPill = pill("PlayersPill", { players }, { LayoutOrder = 3 })
 	local left: Frame = Create("Frame", {
 		Name = "Left",
 		BackgroundTransparency = 1,
@@ -259,8 +261,8 @@ function TopBar.new(): TopBar
 				Enum.VerticalAlignment.Center
 			),
 			serversPill,
-			pill("ChatPill", { chat.Instance }, { LayoutOrder = 2 }),
-			pill("PlayersPill", { players }, { LayoutOrder = 3 }),
+			chatPill,
+			playersPill,
 		},
 	})
 	local right: Frame = Create("Frame", {
@@ -324,8 +326,10 @@ function TopBar.new(): TopBar
 		setServersOpen(open)
 	end
 
-	function self:setServersShown(shown: boolean)
-		serversPill.Visible = shown
+	function self:setRoomButtonsShown(shown: boolean)
+		for _, each in { serversPill, chatPill, playersPill } do
+			each.Visible = shown
+		end
 	end
 
 	function self:setPlayersOpen(open: boolean)

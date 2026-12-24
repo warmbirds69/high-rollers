@@ -26,6 +26,7 @@ export type Props = {
 	maxHeight: number?,
 	showBack: boolean?,
 	showClose: boolean?,
+	keepOpen: boolean?, -- a click or tap outside does not close it (forms you type in)
 	action: { text: string, art: string }?, -- a button in the title bar, left of the close button
 }
 
@@ -34,6 +35,7 @@ export type Panel = {
 	Body: ScrollingFrame,
 	Back: Signal.Signal<>,
 	CloseRequested: Signal.Signal<>,
+	keepOpen: boolean, -- see Props; can be switched while the panel is open
 	ActionActivated: Signal.Signal<>,
 	open: (self: Panel) -> (),
 	close: (self: Panel, onClosed: (() -> ())?) -> (),
@@ -250,6 +252,7 @@ function Panel.new(props: Props): Panel
 		Body = body,
 		Back = back,
 		CloseRequested = closeRequested,
+		keepOpen = props.keepOpen == true,
 		ActionActivated = actionActivated,
 	} :: Panel
 
