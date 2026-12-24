@@ -31,8 +31,6 @@ local PlayingCard = require(script.Parent.Parent.Components.PlayingCard)
 
 local BluffHud = {}
 
-BluffHud.BOT_EMOJI = "🤖"
-
 local CENTER_OFFSET = 0 -- screen centre, lined up with the room header
 local CARD_W = 92
 local CARD_H = math.floor(CARD_W * 1.4)
@@ -91,7 +89,7 @@ local function nameOf(state, index: number): string
 	if state.you == index then
 		return "You"
 	end
-	return if p.bot then `{BluffHud.BOT_EMOJI} {p.name}` else p.name
+	return p.name
 end
 
 local function invoke(name: string, ...)
@@ -897,7 +895,9 @@ function BluffHud.render(state)
 
 	local claim = state.claim
 	local over = state.phase == "over"
-	local myTurn = state.you ~= nil and state.turn == state.you and not over and not state.revealing
+	-- Nobody can move while cards are being shown or dealt.
+	local paused = state.revealing or state.dealing
+	local myTurn = state.you ~= nil and state.turn == state.you and not over and not paused
 	local claimColor = Theme.Color.GoldSoft
 	if over and not wasOver then
 		wasOver = true
@@ -919,10 +919,13 @@ function BluffHud.render(state)
 		ui.bannerClaim.Text = BluffHud.claimText(claim)
 	else
 		ui.bannerWho.Text = `ROUND {state.round} · {state.cardsInPlay} CARDS`
-		ui.bannerClaim.Text = if myTurn then "Make the first claim" else "No claim yet"
+		ui.bannerClaim.Text = if state.dealing
+			then "Dealing the cards"
+			elseif myTurn then "Make the first claim"
+			else "No claim yet"
 	end
 	ui.bannerClaim.TextColor3 = claimColor
-	ui.bannerTurn.Visible = not over and not state.revealing and revealLine == nil
+	ui.bannerTurn.Visible = not over and not paused and revealLine == nil
 	ui.bannerTurn.Text = if myTurn then "Your turn" else `{nameOf(state, state.turn)}'s turn`
 	ui.bannerWho.TextColor3 = if myTurn then Theme.Color.Text else Theme.Color.TextMuted
 	ui.banner.BackgroundColor3 = if myTurn then Theme.Color.Purple else Theme.Color.Panel
