@@ -687,7 +687,9 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		},
 		Parent = holder,
 	})
-	local scale = Layers.applyScale(card)
+	local scale = Layers.applyScale(card, nil, function(screen)
+		return screen - Vector2.new(GAP * 2, GAP * 2)
+	end)
 
 	-- Place it beside the anchor, kept fully on screen.
 	local function place()

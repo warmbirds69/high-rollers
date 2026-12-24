@@ -30,6 +30,8 @@ local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
+local ScreenState = require(script.Parent.Parent.Core.ScreenState)
+local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
 local IconButton = require(script.Parent.Parent.Components.IconButton)
 local ProfileCard = require(script.Parent.ProfileCard)
@@ -67,8 +69,10 @@ local STATUS_TEXT = {
 export type ChatPanel = {
 	Instance: Frame,
 	VisibilityChanged: Signal.Signal<boolean>,
+	Received: Signal.Signal<>, -- a message from someone else
 	setVisible: (self: ChatPanel, visible: boolean) -> (),
 	isVisible: (self: ChatPanel) -> boolean,
+	isTyping: (self: ChatPanel) -> boolean,
 }
 
 type Record = { userId: number, name: string, text: string, color: Color3 }
@@ -102,6 +106,7 @@ end
 function ChatPanel.new(): ChatPanel
 	local localPlayer = Players.LocalPlayer
 	local visibilityChanged = Signal.new() :: Signal.Signal<boolean>
+	local received = Signal.new() :: Signal.Signal<>
 	local touchOnly = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 
 	-- The rows stack from the top of a column that sits at the bottom of the list while there
@@ -203,9 +208,31 @@ function ChatPanel.new(): ChatPanel
 	-- Scales from the bottom-right corner, so the input bar stays docked there. The scale
 	-- shrinks the height too, so divide it out or small screens lose the top of the column.
 	Layers.applyScale(root)
-	Layers.Scale:observe(function(scale: number)
+	local backing = Create("Frame", {
+		Name = "Backing",
+		Visible = false,
+		BackgroundColor3 = Theme.Color.Base,
+		BackgroundTransparency = 0.2,
+		Position = UDim2.fromOffset(-8, -8),
+		Size = UDim2.new(1, 16, 1, 16),
+		ZIndex = 0,
+		Active = true, -- taps between messages don't reach the buttons underneath
+		Children = { Style.corner(Theme.Radius.Panel) },
+		Parent = root,
+	})
+	-- On a phone the open column lies over the game's own buttons, so it gets a backing.
+	local function layOut()
+		local scale = Layers.Scale:get()
+		local phone = Viewport.isPhone()
 		root.Size = UDim2.new(0, WIDTH, 1 / scale, -(TOP_OFFSET + BOTTOM_OFFSET) / scale)
-	end)
+		root.ZIndex = if phone then 5 else 1
+		backing.Visible = phone
+		ScreenState.ChatWidth:set(if root.Visible and not phone then WIDTH * scale + Theme.Space.M else 0)
+	end
+	Layers.Scale.Changed:Connect(layOut)
+	Viewport.Breakpoint.Changed:Connect(layOut)
+	root:GetPropertyChangedSignal("Visible"):Connect(layOut)
+	layOut()
 
 	---------------------------------------------------------------- scrolling
 	-- Follow new messages while the reader is at the bottom; stop when they scroll up.
@@ -549,6 +576,9 @@ function ChatPanel.new(): ChatPanel
 				quoted = records[string.sub(metadata, #REPLY_PREFIX + 1)]
 			end
 			userLine(message.MessageId, source.UserId, name, message.Text, quoted)
+			if source.UserId ~= localPlayer.UserId then
+				received:Fire()
+			end
 		else
 			systemLine(plain(message.Text))
 		end
@@ -645,7 +675,7 @@ function ChatPanel.new(): ChatPanel
 		end
 	end)
 
-	local self = { Instance = root, VisibilityChanged = visibilityChanged } :: ChatPanel
+	local self = { Instance = root, VisibilityChanged = visibilityChanged, Received = received } :: ChatPanel
 
 	function self:setVisible(visible: boolean)
 		if root.Visible ~= visible then
@@ -656,6 +686,10 @@ function ChatPanel.new(): ChatPanel
 
 	function self:isVisible(): boolean
 		return root.Visible
+	end
+
+	function self:isTyping(): boolean
+		return input:IsFocused() or input.Text ~= ""
 	end
 
 	return self

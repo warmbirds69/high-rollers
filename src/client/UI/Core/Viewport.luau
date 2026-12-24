@@ -1,7 +1,9 @@
 --!strict
 -- Tracks the screen size and exposes a breakpoint plus a base UI scale.
 --   desktop: width >= 1200   tablet: width >= 760   phone: smaller
--- Phones in landscape are short, so height also pulls the scale down.
+-- Phones in landscape are short, so height counts too. A phone keeps the tablet's scale
+-- (smaller buttons are hard to hit); screens that don't fit there change their layout with
+-- Viewport.isPhone() or shrink to a limit (Layers.applyScale).
 
 local Workspace = game:GetService("Workspace")
 
@@ -24,8 +26,12 @@ function Viewport.classify(size: Vector2): (Breakpoint, number)
 	else
 		breakpoint = "phone"
 	end
-	local scale = if breakpoint == "desktop" then 1 elseif breakpoint == "tablet" then 0.9 else 0.78
+	local scale = if breakpoint == "desktop" then 1 else 0.9
 	return breakpoint, scale
+end
+
+function Viewport.isPhone(): boolean
+	return Viewport.Breakpoint:get() == "phone"
 end
 
 local started = false

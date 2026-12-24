@@ -42,7 +42,10 @@ function LeftRail.new(): LeftRail
 		},
 		Parent = Layers.get().Main,
 	})
-	Layers.applyScale(root)
+	-- Emotes add tiles: on a short screen they shrink so the last one stays on it.
+	Layers.applyScale(root, nil, function(screen)
+		return Vector2.new(math.huge, screen.Y - Theme.Space.L * 2)
+	end)
 
 	local buttons: { [string]: IconButton.IconButton } = {}
 

@@ -24,6 +24,8 @@ local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Layers = require(script.Parent.Parent.Core.Layers)
+local ScreenState = require(script.Parent.Parent.Core.ScreenState)
+local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Button = require(script.Parent.Parent.Components.Button)
 local Toast = require(script.Parent.Parent.Components.Toast)
@@ -42,6 +44,8 @@ local STRIP_H = 44
 local INFO_H = 26 -- the line under the strip that says what's at stake
 local STRIP_TOP = 4 -- in a match the room header hides and the strip takes its place
 local STRIP_BELOW_HEADER = 70 -- spectators keep the header, so the strip goes under it
+local PHONE_HAND = 0.86 -- of the normal scale, so the move panel fits beside the hand
+local PHONE_INFO_W = 420 -- the explanation line wraps at this width
 local TURN_SECONDS = 10 -- matches the server (CalledBluffService)
 local GOLD = Theme.Color.Gold
 local FIRE = { Color3.fromRGB(255, 214, 92), Color3.fromRGB(255, 120, 40), Color3.fromRGB(220, 40, 40) }
@@ -405,6 +409,7 @@ local function build()
 		Parent = main,
 	})
 	Layers.applyScale(info)
+	local infoWidth: UISizeConstraint = Create("UISizeConstraint", { Parent = info })
 
 	-- Bottom dock, centred on the room's centre line: [Sort/Shuffle] [hand] [move panel].
 	local dock: Frame = Create("Frame", {
@@ -425,7 +430,7 @@ local function build()
 		},
 		Parent = main,
 	})
-	local handScale = Layers.applyScale(dock)
+	local handScale: UIScale = Create("UIScale", { Parent = dock })
 	local hand: Frame = Create("Frame", {
 		Name = "BluffHand",
 		BackgroundTransparency = 1,
@@ -470,19 +475,23 @@ local function build()
 		FontFace = Theme.Font.Label,
 		TextColor3 = Theme.Color.TextMuted,
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(150, 20),
+		Size = UDim2.fromOffset(150, 24),
 		LayoutOrder = 2,
+		BackgroundColor3 = Theme.Color.ButtonDark,
 		TextXAlignment = Enum.TextXAlignment.Right,
-		Children = { Chunky.ink(nil) },
+		Children = { Chunky.ink(nil), Style.corner(Theme.Radius.Control) },
 	})
+	local toolsList = Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Right)
+	local toolsScale: UIScale = Create("UIScale", {})
 	local tools: Frame = Create("Frame", {
 		Name = "Tools",
 		BackgroundTransparency = 1,
 		-- Same width as the move panel so the hand sits exactly in the middle.
-		Size = UDim2.fromOffset(196, 66),
+		Size = UDim2.fromOffset(196, 70),
 		LayoutOrder = 1,
 		Children = {
-			Style.list(Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Right),
+			toolsList,
+			toolsScale,
 			pill("Sort", 1, sortHand),
 			forfeit,
 		},
@@ -563,6 +572,18 @@ local function build()
 		LayoutOrder = 3,
 		Parent = dock,
 	})
+	local risk: TextLabel = Create("TextLabel", {
+		Name = "Risk",
+		LayoutOrder = 4,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(166, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		TextWrapped = true,
+		TextColor3 = Theme.Color.TextMuted,
+		FontFace = Theme.Font.Body,
+		TextSize = 12,
+		Text = "",
+	})
 	local panel: Frame = Create("Frame", {
 		Name = "BluffMove",
 		BackgroundColor3 = Theme.Color.Panel,
@@ -605,21 +626,46 @@ local function build()
 					call.Instance,
 				},
 			}),
-			Create("TextLabel", {
-				Name = "Risk",
-				LayoutOrder = 4,
-				BackgroundTransparency = 1,
-				Size = UDim2.fromOffset(166, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				TextWrapped = true,
-				TextColor3 = Theme.Color.TextMuted,
-				FontFace = Theme.Font.Body,
-				TextSize = 12,
-				Text = "",
-			}),
+			risk,
 		},
 		Parent = slot,
 	})
+	local panelScale: UIScale = Create("UIScale", { Parent = panel })
+
+	-- A phone has no room for tools, hand and move panel in one row: the hand keeps the
+	-- middle, the tools go to the bottom left corner and the move panel to the right one.
+	local function layOut()
+		local phone = Viewport.isPhone()
+		local base = Layers.Scale:get()
+		handScale.Scale = if phone then base * PHONE_HAND else base
+		toolsScale.Scale = if phone then base else 1
+		panelScale.Scale = if phone then base else 1
+		slot.Visible = not phone
+		tools.Parent = if phone then main else dock
+		tools.AnchorPoint = Vector2.new(0, 1)
+		tools.Position = UDim2.new(0, 66, 1, -8)
+		tools.Size = if phone then UDim2.fromOffset(84, 86) else UDim2.fromOffset(196, 70)
+		toolsList.HorizontalAlignment = if phone
+			then Enum.HorizontalAlignment.Left
+			else Enum.HorizontalAlignment.Right
+		-- The same words as text on a computer, a button to tap on a phone.
+		forfeit.Size = if phone then UDim2.fromOffset(84, 40) else UDim2.fromOffset(150, 24)
+		forfeit.BackgroundTransparency = if phone then 0.2 else 1
+		forfeit.TextXAlignment = if phone then Enum.TextXAlignment.Center else Enum.TextXAlignment.Right
+		forfeit.TextWrapped = phone
+		panel.Parent = if phone then main else slot
+		panel.ZIndex = if phone then 3 else 1
+		panel.AnchorPoint = Vector2.new(if phone then 1 else 0, 1)
+		panel.Position = if phone then UDim2.new(1, -8, 1, -8) else UDim2.fromScale(0, 1)
+		risk.Visible = not phone -- the line under the strip says it too
+		info.TextWrapped = phone
+		infoWidth.MaxSize = Vector2.new(if phone then PHONE_INFO_W else math.huge, math.huge)
+		info.AutomaticSize = if phone then Enum.AutomaticSize.XY else Enum.AutomaticSize.X
+	end
+	Layers.Scale.Changed:Connect(layOut)
+	Viewport.Breakpoint.Changed:Connect(layOut)
+	layOut()
+
 	raise.Activated:Connect(function()
 		invoke("Bluff_Act", { kind = "raise", count = pickCount, rank = pickRank })
 	end)
@@ -633,7 +679,7 @@ local function build()
 			invoke("Bluff_TagOut")
 		else
 			confirmUntil = os.clock() + 3
-			forfeit.Text = "Click again to tag out"
+			forfeit.Text = if Viewport.isPhone() then "Tap again" else "Click again to tag out"
 			forfeit.TextColor3 = Theme.Color.Danger
 			task.delay(3, function()
 				forfeit.Text = "Tag out"
@@ -893,6 +939,8 @@ function BluffHud.render(state)
 	ui.tagIn.Instance.Visible = active and state.you == nil and atTable and botSpot
 	local playing = active and state.you ~= nil and (state.players[state.you].lives > 0)
 	ui.dock.Visible = playing
+	local phone = Viewport.isPhone()
+	ui.tools.Visible = playing
 	local header = ui.main:FindFirstChild("RoomHeader")
 	local top = if header and header.Visible then STRIP_BELOW_HEADER else STRIP_TOP
 	local s = Layers.Scale:get()
@@ -901,8 +949,10 @@ function BluffHud.render(state)
 	ui.info.Visible = active
 	ui.slam.Position = UDim2.new(0.5, CENTER_OFFSET, 0, (top + STRIP_H + INFO_H + 12) * s)
 	-- Notices start lower while a spectator has both the header and the strip.
-	Toast.setTop(if active and top == STRIP_BELOW_HEADER then 184 else nil)
+	Toast.setTop(if active and top == STRIP_BELOW_HEADER then 184 elseif active and phone then 152 else nil)
 	if not active then
+		ui.panel.Visible = false
+		ScreenState.MyTurn:set(false)
 		handKey = ""
 		streak = 0
 		wasOver = false
@@ -989,6 +1039,7 @@ function BluffHud.render(state)
 	wasMyTurn = myTurn
 	tucked = not myTurn
 	ui.panel.Visible = myTurn
+	ScreenState.MyTurn:set(myTurn)
 	ui.forfeit.Visible = not over
 	-- Nothing to sort while the cards are face up on the table.
 	ui.tools.Button.Visible = state.hand ~= nil and #state.hand > 0
@@ -1045,6 +1096,9 @@ function BluffHud.render(state)
 	elseif state.dealing then
 		info =
 			`Round {state.round} of {rounds}: the dealer is dealing. A lost call this round costs {riskText}.`
+	elseif myTurn and claim and phone then
+		info = `At least <b>{BluffHud.claimText(claim)}</b> on the whole table, Jokers count? `
+			.. `<b>Call Bluff</b> or raise. Get it wrong and you lose {riskText}.`
 	elseif myTurn and claim then
 		local who = nameOf(state, claim.by)
 		local what = BluffHud.claimText(claim)
@@ -1055,6 +1109,8 @@ function BluffHud.render(state)
 		local minimum = CalledBluff.openingCount(state.cardsInPlay)
 		info = `You start: claim how many of one rank are on the <b>whole table</b> (at least {minimum}, Jokers count). `
 			.. `Lose the call and it costs {riskText}.`
+	elseif phone then
+		info = `{if lastRound then "<b>LAST ROUND</b>" else `Round {state.round} of {rounds}`} · {ahead}`
 	else
 		info = `{if lastRound then "<b>LAST ROUND</b> · " else `Round {state.round} of {rounds} · `}`
 			.. `Lost call: {riskText} · {ahead} · Winner gets the {prizeText} + their chips`
