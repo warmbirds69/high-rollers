@@ -102,7 +102,7 @@ function RoomController.start()
 		})
 		HeadBadges.start()
 		ChipStacks.start(map, RoomContext.get())
-		SeatStyles.start(RoomContext.get())
+		SeatStyles.start(RoomContext.get(), marker)
 		Entrances.start(RoomContext.get())
 		-- Only the table talks: tell me when my mic is switched off in the audience.
 		local me = Players.LocalPlayer
