@@ -579,4 +579,5 @@ def main():
     print("total", total, "triangles in", len(models), "meshes")
 
 
-main()
+if __name__ == "__main__":
+    main()
