@@ -4,7 +4,7 @@
 --   Seated  : cards with picture, name, seat
 --   Audience: cards with picture, name
 -- Clicking a card opens that player's profile card (Change seat, host controls...).
--- In the Lounge it simply lists everyone here.
+-- In the menu it simply lists everyone here.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -161,7 +161,7 @@ function PlayersPanel.new(): Panel.Panel
 			else
 				watching += 1
 				if matches then
-					local detail = if context then "Watching" else "In the Lounge"
+					local detail = if context then "Watching" else "In the menu"
 					card(player, detail, 100 + watching, isHost).Parent = audienceGrid
 				end
 			end
@@ -174,7 +174,7 @@ function PlayersPanel.new(): Panel.Panel
 		else
 			panel:setTitle("Players", `{#list} here`)
 			seatedHolder.Visible = false
-			audienceLabel.Text = `In the Lounge ({#list})`
+			audienceLabel.Text = `In the menu ({#list})`
 		end
 		seatedEmpty.Visible = #seatedGrid:GetChildren() <= 1
 		audienceEmpty.Visible = #audienceGrid:GetChildren() <= 1

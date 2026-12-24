@@ -97,10 +97,12 @@ function UIController.start()
 	end)
 
 	-- Chat column (right). Always open when you join (ayds); the chat button hides it.
-	-- A phone has no room for it beside the game: there it starts closed, the button counts
+	-- The menu screen shows live rooms there instead, so in the Lounge it starts closed.
+	-- A phone has no room for it beside the game either: it starts closed, the button counts
 	-- what you missed, and it steps aside when a table game waits for your move.
 	local chat = ChatPanel.new()
-	chat:setVisible(not Viewport.isPhone())
+	local inLounge = Places.kindOf(game.PlaceId) == "Lounge"
+	chat:setVisible(not Viewport.isPhone() and not inLounge)
 	topBar:setChatOpen(chat:isVisible())
 	local unread = 0
 	chat.VisibilityChanged:Connect(function(visible)
@@ -124,7 +126,7 @@ function UIController.start()
 	end)
 
 	-- Servers browser, in every place.
-	local inLounge = Places.kindOf(game.PlaceId) == "Lounge"
+	topBar:setServersShown(not inLounge) -- the menu has its own button
 	local browser = BrowserPanels.new(PanelHost, inLounge)
 	UIController.browser = browser
 	topBar.ServersActivated:Connect(function()
