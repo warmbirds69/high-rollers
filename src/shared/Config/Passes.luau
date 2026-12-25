@@ -7,6 +7,8 @@
 -- 0 the pass is hidden in the live game; while it's off sale there, the shop says "Coming
 -- soon". Studio always has a free test button instead of a price.
 
+export type Perk = { art: string?, text: string } -- art nil = the drawn picture icon
+
 export type Pass = {
 	id: string,
 	passId: number,
@@ -14,9 +16,14 @@ export type Pass = {
 	name: string,
 	description: string,
 	art: string?, -- nil = a drawn picture icon (UI/Components/PictureIcon)
+	perks: { Perk }, -- the lines on its shop card: only what buyers really get
+	newUntil: number, -- os.time() when the shop stops calling it NEW
 }
 
 local Passes = {}
+
+-- Both came out on 24 and 25 December 2026, and count as new for two weeks.
+local NEW_UNTIL = 1799366400 -- 8 January 2027
 
 local list: { Pass } = {
 	{
@@ -26,6 +33,13 @@ local list: { Pass } = {
 		name = "VIP",
 		description = "An all-gold chair, all-gold chips, a gold aura that makes your chair shine and a VIP tag.",
 		art = "crown",
+		perks = {
+			{ art = "seat", text = "Winged gold chair with a crown" },
+			{ art = "chip", text = "All your chips turn solid gold" },
+			{ art = "aura", text = "Gold aura that makes it all shine" },
+			{ art = "nametag", text = "VIP tag above your head" },
+		},
+		newUntil = NEW_UNTIL,
 	},
 	{
 		-- Needs the game's 16+ age rating (docs/ROBUX-SHOP.md); set it back to 0 to switch
@@ -35,6 +49,13 @@ local list: { Pass } = {
 		attribute = "HR_Pictures",
 		name = "Pictures",
 		description = "Post pictures from Roblox in the room chat and in comments on profiles, one a minute.",
+		perks = {
+			{ text = "Post pictures in the room chat" },
+			{ art = "chat", text = "Add them to profile comments" },
+			{ art = "star", text = "Search Roblox pictures by word" },
+			{ art = "smile", text = "One picture a minute" },
+		},
+		newUntil = NEW_UNTIL,
 	},
 }
 Passes.list = table.freeze(list)
@@ -63,6 +84,10 @@ end
 function Passes.owns(player: Player, id: string): boolean
 	local pass = Passes.get(id)
 	return pass ~= nil and player:GetAttribute(pass.attribute) == true
+end
+
+function Passes.isNew(pass: Pass, now: number): boolean
+	return now < pass.newUntil
 end
 
 return table.freeze(Passes)

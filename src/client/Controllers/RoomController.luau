@@ -176,6 +176,9 @@ function RoomController.start()
 		if rail then
 			local shopButton = rail:add("ChipShop", "shop", "Shop", "Spend chips and Credits", 3, true)
 			shopButton.Activated:Connect(ShopPanel.toggle)
+			ShopPanel.watchNew(function(on)
+				shopButton:setNew(on)
+			end)
 			ReactionRail.start(rail) -- emote plays, click to chug, Q to toast
 			ManagePanel.start(rail, {
 				folder = folder,

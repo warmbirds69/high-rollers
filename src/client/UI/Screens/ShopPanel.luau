@@ -3,7 +3,9 @@
 -- panel. Three shops in one panel, picked at the top:
 --   Chip shop     Config/SessionShop, paid with Table Chips: seats, drinks, flair
 --   Credits shop  Config/Cosmetics, paid with Credits: speaking borders, frames, titles
---   Robux shop    Config/Passes, game passes: VIP, Pictures (Roblox's own prompt)
+--   Robux shop    Config/Passes, game passes: VIP, Pictures (Roblox's own prompt), each on a
+--                 big card until you own it. Recent ones are tagged NEW, here and on the Shop
+--                 button, until you have looked at the Robux shop.
 -- What you have to spend is in the title bar (a match hides the room bar's chip count).
 -- Each item shows its tier, price and state:
 --   Buy (asks to confirm: yours for good) · Wear / Worn · Treat table (drinks: one for everyone at
@@ -31,6 +33,8 @@ local Panel = require(script.Parent.Parent.Components.Panel)
 local Tabs = require(script.Parent.Parent.Components.Tabs)
 local Button = require(script.Parent.Parent.Components.Button)
 local Chip = require(script.Parent.Parent.Components.Chip)
+local PassCard = require(script.Parent.Parent.Components.PassCard)
+local Glint = require(script.Parent.Parent.Components.Glint)
 local PictureIcon = require(script.Parent.Parent.Components.PictureIcon)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local DrinkModels = require(script.Parent.Parent.Parent.Controllers.DrinkModels)
@@ -485,27 +489,76 @@ local function shownPasses(): { Passes.Pass }
 	return result
 end
 
-local function passRow(pass: Passes.Pass, order: number): Frame
-	local owned = Passes.owns(Players.LocalPlayer, pass.id)
-	local actions = newActions()
-	if owned then
-		Chip.new({ text = "Owned", tone = "gold", layoutOrder = 1 }).Instance.Parent = actions
-	elseif RunService:IsStudio() then
-		actionButton("Test it (Studio)", "secondary", 1, function()
-			request("Pass_Test", pass.id)
-		end).Parent =
-			actions
-	else
-		local price = passPrice(pass)
-		if price == OFF_SALE then
-			Chip.new({ text = "Coming soon", tone = "neutral", layoutOrder = 1 }).Instance.Parent = actions
-		elseif price then
-			actionButton(`{ROBUX} {ChipRules.format(price)}`, "primary", 1, function()
-				MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer, pass.passId)
-			end).Parent =
-				actions
+-- New passes this player could still buy.
+local function anyNew(): boolean
+	for _, pass in shownPasses() do
+		if Passes.isNew(pass, os.time()) and not Passes.owns(Players.LocalPlayer, pass.id) then
+			return true
 		end
 	end
+	return false
+end
+
+local seenRobux = false -- looked at the Robux shop on this visit
+local newWatchers: { (boolean) -> () } = {}
+
+local function showNew()
+	local on = not seenRobux and anyNew()
+	for _, watcher in newWatchers do
+		watcher(on)
+	end
+end
+
+-- Calls back now and whenever the Shop button should start or stop saying NEW.
+function ShopPanel.watchNew(callback: (boolean) -> ())
+	if #newWatchers == 0 then
+		local player = Players.LocalPlayer
+		for _, pass in Passes.list do
+			player:GetAttributeChangedSignal(pass.attribute):Connect(showNew)
+		end
+		player:GetAttributeChangedSignal(PictureRules.ALLOWED_ATTRIBUTE):Connect(showNew)
+	end
+	table.insert(newWatchers, callback)
+	showNew()
+end
+
+-- A pass you don't have yet: the big card with its buy button.
+local function passOffer(pass: Passes.Pass, order: number): Frame
+	local price = if RunService:IsStudio() then nil else passPrice(pass)
+	local action: GuiObject
+	if price == OFF_SALE then
+		action = Chip.new({ text = "Coming soon", tone = "neutral" }).Instance
+	else
+		-- Roblox's prompt shows the price too, so the button works before ours has loaded.
+		local text = if RunService:IsStudio()
+			then "Test it (Studio)"
+			elseif price then `Get {pass.name}  {ROBUX} {ChipRules.format(price)}`
+			else `Get {pass.name}`
+		local button = Button.new({ text = text, variant = "primary", size = "large" })
+		button.Activated:Connect(function()
+			if RunService:IsStudio() then
+				request("Pass_Test", pass.id)
+			else
+				MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer, pass.passId)
+			end
+		end)
+		local glint = Glint.new(Theme.Radius.Control)
+		glint.Position = UDim2.fromOffset(-Theme.Space.XL, 0) -- out over the button's own padding
+		glint.Size = UDim2.new(1, Theme.Space.XL * 2, 1, 0)
+		glint.Parent = button.Instance
+		action = button.Instance
+	end
+	return PassCard.new({
+		pass = pass,
+		order = order,
+		new = Passes.isNew(pass, os.time()),
+		action = action,
+	})
+end
+
+local function ownedPassRow(pass: Passes.Pass, order: number): Frame
+	local actions = newActions()
+	Chip.new({ text = "Owned", tone = "gold", layoutOrder = 1 }).Instance.Parent = actions
 	local middle = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }
 	local picture = Create("Frame", {
 		BackgroundColor3 = Theme.Color.CardRaised,
@@ -520,7 +573,7 @@ local function passRow(pass: Passes.Pass, order: number): Frame
 	return card({
 		id = pass.id,
 		order = order,
-		worn = owned,
+		worn = true,
 		picture = picture,
 		tags = newTags(Style.text("BodyStrong", pass.name, { LayoutOrder = 1 })),
 		description = pass.description,
@@ -532,9 +585,11 @@ local function renderRobux(holder: Frame)
 	local order = 0
 	for _, pass in shownPasses() do
 		order += 1
-		passRow(pass, order).Parent = holder
-		-- What the pass gives you to wear, with Wear buttons once you own it.
-		if Passes.owns(Players.LocalPlayer, pass.id) then
+		if not Passes.owns(Players.LocalPlayer, pass.id) then
+			passOffer(pass, order).Parent = holder
+		else
+			ownedPassRow(pass, order).Parent = holder
+			-- What the pass gives you to wear.
 			for _, item in SessionShop.ofPass(pass.id) do
 				order += 1
 				local worn = Players.LocalPlayer:GetAttribute(SessionShop.ATTRIBUTE[item.category]) == item.id
@@ -559,6 +614,11 @@ render = function()
 			child:Destroy()
 		end
 	end
+	if shop == "robux" and not seenRobux then
+		seenRobux = true
+		showNew()
+	end
+	shops:setNew("robux", shop ~= "robux" and anyNew())
 	if shop == "robux" then
 		p:setTitle("Shop", "Bought once with Robux, yours in every room.")
 		p:setAmount(nil)
