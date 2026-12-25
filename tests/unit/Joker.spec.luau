@@ -4,8 +4,9 @@ local R = require("../../src/shared/Games/Joker")
 local function newRng(seed: number)
 	return {
 		NextNumber = function(_)
-			seed = (seed * 1103515245 + 12345) % 2147483648
-			return seed / 2147483648
+			-- Small enough to stay exact in a double, or the numbers aren't evenly spread.
+			seed = seed * 48271 % 2147483647
+			return seed / 2147483647
 		end,
 	}
 end
@@ -71,9 +72,76 @@ return function()
 			local match = stacked({ { 3 }, { 13, 0 }, { 1, 11 } })
 			local pull = R.pull(match, 1, newRng(1))
 			H.expect(pull.pair ~= nil and pull.won == 300, "a pair of Kings")
-			H.expect(match.players[1].score == 300 and match.mountain == 700, "paid from the mountain")
+			H.expect(pull.outs[1].won == 100 and match.players[1].score == 400, "paid, and for getting out")
+			H.expect(match.mountain == 700, "only the pair comes from the mountain")
 			H.expect(#match.players[1].hand == 0 and #match.players[2].hand == 1, "both cards are gone")
 			H.expect(match.turn == 2 and match.from == 3, "next")
+		end)
+
+		H.test("the first to run out of cards are paid, fewer of them in small games", function()
+			local match = stacked({ { 3 }, { 13 }, { 1, 0 }, { 11 } })
+			match.rounds = 3
+			local pull = R.pull(match, 1, newRng(1))
+			H.expect(#pull.outs == 2, "both are out")
+			H.expect(pull.outs[1].who == 1 and pull.outs[1].won == 200, "whoever pulled first")
+			H.expect(pull.outs[2].who == 2 and pull.outs[2].won == 100, "then the other")
+			H.expect(match.players[1].score == 500 and match.players[2].score == 100, "in their scores")
+			H.expect(match.mountain == 700, "not from the mountain")
+			pull = R.pull(match, 1, newRng(1))
+			H.expect(#pull.outs == 0, "the third isn't paid")
+			for count, pays in
+				{ [2] = { 100, 0 }, [3] = { 100, 0 }, [5] = { 200, 100, 0 }, [6] = { 300, 200, 100, 0 } }
+			do
+				local other = R.new(count)
+				other.number = 1
+				other.rounds = 2
+				for _, p in other.players do
+					p.live = true
+				end
+				for place, pay in pays do
+					H.expect(R.outPays(other, place) == pay, `{count} players, place {place}`)
+				end
+				other.number = 2
+				H.expect(R.outPays(other, 1) == pays[1] * 2, "double in the last round")
+			end
+		end)
+
+		H.test("getting out first pays off, but doesn't decide the game", function()
+			local rng = newRng(5)
+			for _, count in { 3, 5, 6, 9 } do
+				local firstWins, games = 0, 400
+				local first, last = 0, 0 -- earned by the first out and by whoever is stuck
+				for _ = 1, games do
+					local match = R.new(count)
+					local early = 0
+					for _ = 1, match.rounds do
+						R.deal(match, rng)
+						local scores = {}
+						for i, p in match.players do
+							scores[i] = p.score
+						end
+						local over = false
+						while not over do
+							match.lift = R.botLift(match, 1, rng)
+							over = R.pull(match, R.botPull(match, 1, rng), rng).over
+						end
+						local stuck = R.settle(match)
+						for i, p in match.players do
+							if p.out == 1 then
+								early = i
+								first += p.score - scores[i]
+							end
+						end
+						last += match.players[stuck].score - scores[stuck]
+					end
+					firstWins += if R.winner(match) == early then 1 else 0
+				end
+				H.expect(first > last * 2, `{count} players: out first earns {first}, stuck {last}`)
+				H.expect(
+					firstWins < games * 0.6,
+					`{count} players: out first in the last round won {firstWins}`
+				)
+			end
 		end)
 
 		H.test("a card without a partner stays in the hand", function()

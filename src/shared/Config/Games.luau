@@ -53,7 +53,7 @@ local list: { Game } = {
 	{
 		id = "Joker",
 		name = "Don't Get the Joker",
-		how = "Pull cards and win chips with pairs. Whoever is left with the Joker loses half.",
+		how = "Pair up your cards and get out early. Whoever is left with the Joker loses half.",
 		picture = Assets.GameJoker,
 		art = "cards",
 		min = Joker.MIN_PLAYERS,
