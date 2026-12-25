@@ -1,7 +1,8 @@
 --!strict
 -- Pictures on the backs of the Gold Deck, for players with both the VIP and the Pictures pass
 -- (rules: Shared/Social/PictureRules, checks: PictureService). One picture for the whole deck,
--- so it can't mark a card. It is saved with the profile and shows in every room.
+-- so it can't mark a card. It is saved with the profile and shows in every room. Runs in both
+-- places, so it can be picked on the menu screen too.
 --
 -- Each player gets the list of only the pictures they may see (Deck_Pictures); everyone else's
 -- decks stay gold for them. Only the host can take someone else's picture off (not mods), which
@@ -15,12 +16,11 @@ local Passes = require(ReplicatedStorage.Shared.Config.Passes)
 local PictureRules = require(ReplicatedStorage.Shared.Social.PictureRules)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
-local ChatAccess = require(script.Parent.Parent.Common.ChatAccess)
-local CosmeticsService = require(script.Parent.Parent.Common.CosmeticsService)
-local PassService = require(script.Parent.Parent.Common.PassService)
-local PictureService = require(script.Parent.Parent.Common.PictureService)
-local ProfileService = require(script.Parent.Parent.Common.ProfileService)
-local RoomStateService = require(script.Parent.RoomStateService)
+local ChatAccess = require(script.Parent.ChatAccess)
+local CosmeticsService = require(script.Parent.CosmeticsService)
+local PassService = require(script.Parent.PassService)
+local PictureService = require(script.Parent.PictureService)
+local ProfileService = require(script.Parent.ProfileService)
 
 type Result = { ok: boolean, message: string?, wait: number? }
 type Shown = { userId: number, image: number }
@@ -38,9 +38,14 @@ local function fail(message: string, wait: number?): Result
 	return { ok = false, message = message, wait = wait }
 end
 
-local function turnedOff(): boolean
+-- Kept by RoomStateService; nil in the Lounge.
+local function roomState(name: string): any
 	local room = ReplicatedStorage:FindFirstChild("HR_Room")
-	return room ~= nil and room:GetAttribute(PictureRules.OFF_ATTRIBUTE) == true
+	return if room then room:GetAttribute(name) else nil
+end
+
+local function turnedOff(): boolean
+	return roomState(PictureRules.OFF_ATTRIBUTE) == true
 end
 
 -- nil = this player may have a picture on their cards here, otherwise why not.
@@ -130,7 +135,7 @@ end
 local function remove(player: Player, userId: number): Result
 	if userId == player.UserId then
 		return set(player, 0) -- their own choice, so they may put one on again
-	elseif not RoomStateService.isHost(player) then
+	elseif roomState("HostUserId") ~= player.UserId then
 		return fail("Only the host can take that picture off.")
 	end
 	takenOff[userId] = true

@@ -235,31 +235,17 @@ local function use(player: Player, request: { itemId: string }): Result
 end
 
 local function equip(player: Player, request: { category: string, itemId: string }): Result
-	local attribute = SessionShop.ATTRIBUTE[request.category]
-	if not attribute then
-		return { ok = false, message = "That can't be worn." }
-	end
-	if request.itemId == "" then
-		player:SetAttribute(attribute, nil)
-		CosmeticsService.setWornItem(player, request.category, "")
-		return { ok = true }
-	end
 	local item = SessionShop.get(request.itemId)
-	if not item or item.category ~= request.category then
-		return { ok = false, message = SessionShop.REFUSAL_TEXT.Unknown }
+	if item and item.category == request.category and owns(player, item) then
+		local taken = takenMessage(item, player)
+		if taken then
+			return { ok = false, message = taken }
+		elseif item.kind ~= "keep" then
+			wear(player, item) -- a drink: not saved
+			return { ok = true }
+		end
 	end
-	if not owns(player, item) then
-		return {
-			ok = false,
-			message = if item.pass then "That comes with a pass in the Robux shop." else "Buy it first.",
-		}
-	end
-	local taken = takenMessage(item, player)
-	if taken then
-		return { ok = false, message = taken }
-	end
-	wear(player, item)
-	return { ok = true }
+	return CosmeticsService.equipItem(player, request.category, request.itemId)
 end
 
 -- Entrances: play each time the player sits down at the table (not when they stay put).

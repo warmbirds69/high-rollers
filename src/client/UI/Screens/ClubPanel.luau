@@ -148,19 +148,16 @@ local function build(): Panel.Panel
 	local creditsValue = balanceCell("CREDITS", 1, Theme.Color.GoldSoft)
 	local prestigeValue = balanceCell("PRESTIGE", 2, Theme.Color.PurpleSoft)
 
-	-- The shop is in the rooms; the menu has none.
-	if ReplicatedStorage:FindFirstChild("HR_Room") then
-		local shop = Button.new({
-			text = "Spend Credits in the shop",
-			variant = "secondary",
-			art = "shop",
-			layoutOrder = 3,
-		})
-		shop.Activated:Connect(function()
-			ShopPanel.open("credits")
-		end)
-		shop.Instance.Parent = p.Body
-	end
+	local shop = Button.new({
+		text = "Spend Credits in the shop",
+		variant = "secondary",
+		art = "shop",
+		layoutOrder = 3,
+	})
+	shop.Activated:Connect(function()
+		ShopPanel.open("credits")
+	end)
+	shop.Instance.Parent = p.Body
 
 	---------------------------------------------------------------- Daily Vault
 	local vaultCard = card("Vault", 4, 0)

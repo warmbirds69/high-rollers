@@ -6,6 +6,7 @@
 --   Robux shop    Config/Passes, game passes: VIP, Pictures (Roblox's own prompt), each on a
 --                 big card with its own picture. Recent ones are tagged NEW, here and on the Shop
 --                 button, until you have looked at the Robux shop.
+-- On the menu screen there is no chip shop: chips are spent in a room.
 -- What you have to spend is in the title bar (a match hides the room bar's chip count).
 -- Each item shows its tier, price and state:
 --   Buy (asks to confirm: yours for good) · Wear / Worn · Treat table (drinks: one for everyone at
@@ -635,14 +636,14 @@ local function getPanel(): Panel.Panel
 		confirming = nil
 		render()
 	end
-	local shopSpecs = {
-		{ id = "chips", label = "Chip shop" },
-		{ id = "credits", label = "Credits shop" },
-	}
+	local shopSpecs = { { id = "credits", label = "Credits shop" } }
+	if roomFolder() then
+		table.insert(shopSpecs, 1, { id = "chips", label = "Chip shop" })
+	end
 	if #shownPasses() > 0 then
 		table.insert(shopSpecs, { id = "robux", label = "Robux shop" })
 	end
-	shops = Tabs.new(shopSpecs, "chips", 1)
+	shops = Tabs.new(shopSpecs, shopSpecs[1].id, 1)
 	local specs = {}
 	for _, tab in SessionShop.TABS do
 		table.insert(specs, { id = tab.id, label = tab.label })

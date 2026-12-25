@@ -75,6 +75,32 @@ function CosmeticsService.setWornItem(player: Player, category: string, itemId: 
 	end
 end
 
+-- Puts on an item that is kept for good, or takes the category off (itemId = "").
+function CosmeticsService.equipItem(player: Player, category: string, itemId: string): Result
+	local attribute = SessionShop.ATTRIBUTE[category]
+	if not attribute then
+		return { ok = false, message = "That can't be worn." }
+	elseif not ProfileService.get(player) then
+		return { ok = false, message = "Your profile is still loading." }
+	elseif itemId == "" then
+		player:SetAttribute(attribute, nil)
+		CosmeticsService.setWornItem(player, category, "")
+		return { ok = true }
+	end
+	local item = SessionShop.get(itemId)
+	if not item or item.category ~= category then
+		return { ok = false, message = SessionShop.REFUSAL_TEXT.Unknown }
+	elseif not CosmeticsService.ownsItem(player, itemId) then
+		return {
+			ok = false,
+			message = if item.pass then "That comes with a pass in the Robux shop." else "Buy it first.",
+		}
+	end
+	player:SetAttribute(attribute, itemId)
+	CosmeticsService.setWornItem(player, category, itemId)
+	return { ok = true }
+end
+
 -- Whether someone else in this server already shows this one-per-room item.
 local function isTaken(player: Player, item: SessionShop.Item): boolean
 	if item.unique then
