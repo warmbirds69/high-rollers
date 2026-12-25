@@ -341,12 +341,16 @@ return function()
 			task.wait(0.05)
 			H.equal(a.announced[1].image, 77, "owner sees it in chat")
 			H.equal(a.announced[3].image, nil, "not without content sharing")
-			H.equal(a.announced[3].text, "look", "but the words")
+			H.equal(a.announced[3].text, "", "nor the words")
+			H.equal(a.announced[3].badge, "respect", "but the badge")
+			world.now += 60
+			H.equal(say(a, viewer, 1, "respect").ok, false, "and they can't write one")
+			H.equal(a.handlers.Board_SetBio(viewer, "hi").ok, false, "nor a bio")
 			H.equal(a.announced[4].image, nil, "nor with chat off")
 			local request = { userId = 1, sort = "new", page = 1 }
 			local view = a.handlers.Board_Comments(viewer, request).comments[1]
 			H.equal(view.image, nil, "hidden on the profile")
-			H.equal(view.imageHidden, true, "and marked")
+			H.equal(view.hidden, true, "and marked")
 			H.equal(a.handlers.Board_Comments(silent, request).comments[1].image, nil, "chat off")
 			H.equal(a.handlers.Board_Get(writer, 1).latest.image, 77, "the writer sees it")
 		end)

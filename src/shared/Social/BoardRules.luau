@@ -299,7 +299,6 @@ export type CommentView = {
 	text: string,
 	hidden: boolean?, -- the viewer may not read this player's text
 	image: number?,
-	imageHidden: boolean?, -- there is a picture the viewer may not see
 	badge: string,
 	at: number,
 	up: number,

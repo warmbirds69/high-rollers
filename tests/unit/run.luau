@@ -19,6 +19,7 @@ for _, suite in
 		require("./Board.spec"),
 		require("./BoardService.spec"),
 		require("./Pictures.spec"),
+		require("./PictureService.spec"),
 		require("./Joker.spec"),
 		require("./HandsOff.spec"),
 		require("./Meltdown.spec"),

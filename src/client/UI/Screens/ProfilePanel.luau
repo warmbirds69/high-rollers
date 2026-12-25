@@ -566,7 +566,7 @@ local function commentCard(view: BoardRules.CommentView, order: number): Frame
 			}),
 			Style.text(
 				"Body",
-				if view.hidden then "Roblox's chat settings hide this player's words from you." else view.text,
+				if view.hidden then "Roblox's settings hide this comment's words from you." else view.text,
 				{
 					Name = "Words",
 					LayoutOrder = 2,
@@ -578,9 +578,6 @@ local function commentCard(view: BoardRules.CommentView, order: number): Frame
 				}
 			),
 			if view.image then Picture.new(view.image, 220, { LayoutOrder = 3 }) else nil,
-			if view.imageHidden and not view.hidden
-				then note("There's a picture here that Roblox doesn't show on your account.", 4)
-				else nil,
 			footer,
 		},
 	})

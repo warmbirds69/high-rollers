@@ -9,7 +9,8 @@
 -- one submission a minute per player across servers, no replies, and only between players
 -- whose Roblox settings let them read each other. The unfiltered text is never kept.
 -- A comment can carry a picture, with or without words (PictureService); it takes the same
--- turn. Players whom Roblox doesn't allow shared pictures get the comment without it.
+-- turn. Players whom Roblox doesn't allow shared content (IsContentSharingAllowed) can't write
+-- comments or a bio, and see only the badge of other players' comments.
 --
 -- Studio tests read the real boards but never save: their Credits are test Credits.
 --
@@ -36,7 +37,13 @@ local STORE_NAME = "HR_Boards_v1"
 local FRESH_SECONDS = 30 -- how long this server trusts its copy of a board
 local UNAVAILABLE = "Profiles can't be reached right now. Try again in a moment."
 
-local mayChat, mayRead = ChatAccess.mayChat, ChatAccess.mayRead
+local mayRead = ChatAccess.mayRead
+
+-- Comments and bios are shared content as well as text, so writing and reading them needs
+-- both chat and Roblox's content sharing policy (IsContentSharingAllowed).
+local function mayChat(player: Player): boolean
+	return PictureService.maySee(player) and ChatAccess.mayChat(player)
+end
 
 local BoardService = {}
 
@@ -136,16 +143,11 @@ local function hideUnreadable(viewer: Player, views: { BoardRules.CommentView })
 		return
 	end
 	local chats = mayChat(viewer)
-	local pictures = PictureService.maySee(viewer)
 	for _, view in views do
-		local readable = mayRead(viewer, chats, view.by)
-		if not readable then
+		if not mayRead(viewer, chats, view.by) then
 			view.text = ""
 			view.hidden = true
-		end
-		if view.image and not (readable and pictures) then
 			view.image = nil
-			view.imageHidden = true
 		end
 	end
 end
@@ -256,7 +258,7 @@ local function announce(writer: Player, target: Player, badge: string, text: str
 					display = writer.DisplayName,
 					badge = badge,
 					text = if readable then text else "",
-					image = if readable and PictureService.maySee(viewer) then image else nil,
+					image = if readable then image else nil,
 				})
 			end
 		end)

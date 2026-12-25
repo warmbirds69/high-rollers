@@ -60,7 +60,8 @@ local function askPolicy(player: Player)
 	end
 end
 
--- Until Roblox has answered, the answer is no.
+-- Whether Roblox lets this player share and see players' content (IsContentSharingAllowed).
+-- Until Roblox has answered, and if it never does, the answer is no.
 function PictureService.maySee(player: Player): boolean
 	return player:GetAttribute(PictureRules.ALLOWED_ATTRIBUTE) == true
 end
