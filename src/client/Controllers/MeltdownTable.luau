@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local RoomThemes = require(ReplicatedStorage.Shared.Config.RoomThemes)
 local Meltdown = require(ReplicatedStorage.Shared.Games.Meltdown)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local PlayingCard = require(script.Parent.Parent.UI.Components.PlayingCard)
@@ -31,7 +32,6 @@ local FIRST_CHIPS = 16 -- in the pile after one spin
 local CHIPS_PER_SPIN = 9 -- for as much as the first spin put on it
 local CHIPS_MOST = 63
 local FLUNG = 26 -- chips that fly about in a meltdown
-local HOT = Color3.fromRGB(255, 120, 40)
 
 local kit = TableKit.new("HR_Meltdown", MeltHud.clearArea)
 local CHIP_H, UPRIGHT = TableKit.CHIP_H, TableKit.UPRIGHT
@@ -163,7 +163,7 @@ end
 local function melt(slice: number)
 	local part = wheel and wheel:melt(slice)
 	if part then
-		TableFx.sparkle(part, 16, HOT)
+		TableFx.sparkle(part, 16, RoomThemes.current().wheel.hot)
 		TableFx.sound("electronicpingshort.wav", 0.25, 0.55)
 	end
 end
@@ -196,7 +196,7 @@ local function onHit()
 	Sfx.play("softThump", { at = w.plate, volume = 1.6 })
 	TableFx.sound("bass.wav", 0.6, 0.5)
 	TableFx.shockwave(kit.folder, w.plate.Position, 9)
-	TableFx.sparkle(w.plate, 70, HOT)
+	TableFx.sparkle(w.plate, 70, RoomThemes.current().wheel.hot)
 	TableFx.sparkle(w.spark, 30, Theme.Color.Danger)
 	fling()
 	lightSeats()

@@ -28,10 +28,21 @@ export type Chip = {
 	mark: Color3?, -- the room's emblem on the top chip (nil = the gold crown)
 }
 
+-- Meltdown's reactor (MeltWheel). Never red and black slices: that is a roulette wheel.
+export type Wheel = {
+	rim: Color3, -- the metal rings
+	base: Color3, -- the rail, the gaps and the plate under the pile
+	cool: { Color3 }, -- the two colours the slices take in turn
+	hot: Color3, -- a melted slice
+	spark: Color3,
+	trail: Color3, -- what the spark's tail fades to
+}
+
 export type RoomTheme = {
 	cards: Cards,
 	chips: Chip, -- a player's own Table Chips
 	matchChips: Chip, -- the chips used inside table games
+	wheel: Wheel,
 	pad: Color3, -- unlit pads and seat lamps on the table
 	dealerKey: Color3, -- the spotlight on the dealer
 	dealerRim: Color3, -- the light behind them
@@ -69,6 +80,14 @@ local GoldRoom: RoomTheme = {
 		face = Color3.fromRGB(26, 25, 32),
 		insert = Color3.fromRGB(186, 134, 62),
 	},
+	wheel = {
+		rim = Theme.Color.Gold,
+		base = Color3.fromRGB(18, 16, 22),
+		cool = { Theme.Color.PurpleDeep, Theme.Color.Purple:Lerp(Theme.Color.PurpleDeep, 0.45) },
+		hot = Color3.fromRGB(255, 88, 24),
+		spark = Color3.fromRGB(150, 230, 255),
+		trail = Theme.Color.PurpleSoft,
+	},
 	pad = Theme.Color.PurpleDeep,
 	dealerKey = Color3.fromRGB(255, 226, 180),
 	dealerRim = Color3.fromRGB(150, 90, 255),
@@ -98,6 +117,14 @@ local byId: { [string]: RoomTheme } = {
 			mark = rgb("#0e7f80"),
 		},
 		matchChips = { body = rgb("#f0683f"), face = rgb("#f27a52"), insert = rgb("#fff6ea") },
+		wheel = {
+			rim = rgb("#d9a850"),
+			base = rgb("#efe6da"),
+			cool = { rgb("#0f7f80"), rgb("#4fb3ab") },
+			hot = rgb("#ff7440"),
+			spark = rgb("#fff1c9"),
+			trail = rgb("#ffb27a"),
+		},
 		pad = rgb("#07565b"),
 		dealerKey = rgb("#ffe2c4"),
 		dealerRim = rgb("#ffb27a"),
@@ -124,6 +151,14 @@ local byId: { [string]: RoomTheme } = {
 			mark = rgb("#f0d59b"),
 		},
 		matchChips = { body = rgb("#efe3cb"), face = rgb("#f4ead6"), insert = rgb("#7a1b2e") },
+		wheel = {
+			rim = rgb("#c39a55"),
+			base = rgb("#e6d8bd"),
+			cool = { rgb("#16234d"), rgb("#33498a") },
+			hot = rgb("#ffa62e"),
+			spark = rgb("#dbe8ff"),
+			trail = rgb("#8fb4ff"),
+		},
 		pad = rgb("#0c1633"),
 		dealerKey = rgb("#ffe8cc"),
 		dealerRim = rgb("#8fb4ff"),
@@ -150,6 +185,14 @@ local byId: { [string]: RoomTheme } = {
 			mark = rgb("#ffffff"),
 		},
 		matchChips = { body = rgb("#141226"), face = rgb("#1c1936"), insert = rgb("#24cfe6") },
+		wheel = {
+			rim = rgb("#c48a6a"),
+			base = rgb("#150b3e"),
+			cool = { rgb("#4a2196"), rgb("#0f7f9c") },
+			hot = rgb("#ff2f96"),
+			spark = rgb("#c8fbff"),
+			trail = rgb("#24cfe6"),
+		},
 		pad = rgb("#3a0a34"),
 		dealerKey = rgb("#ffd9c0"),
 		dealerRim = rgb("#ff4fa8"),
