@@ -2,7 +2,7 @@
 -- The shop, opened from the room's left rail, the chip pill in the room header or the Club
 -- panel. Three shops in one panel, picked at the top:
 --   Chip shop     Config/SessionShop, paid with Table Chips: seats, drinks, flair
---   Credits shop  Config/Cosmetics, paid with Credits: speaking borders, frames, titles
+--   Credits shop  Config/Cosmetics, paid with Credits: speaking borders, titles
 --   Robux shop    Config/Passes, game passes: VIP, Pictures (Roblox's own prompt), each on a
 --                 big card with its own picture. Recent ones are tagged NEW, here and on the Shop
 --                 button, until you have looked at the Robux shop.
@@ -392,7 +392,6 @@ end
 
 local KIND_TEXT = {
 	border = "Glows around your picture while you talk.",
-	frame = "The ring around your picture on your profile card.",
 	title = "Shown with your name in every room.",
 }
 
@@ -651,7 +650,6 @@ local function getPanel(): Panel.Panel
 	tabs.chips = Tabs.new(specs, SessionShop.TABS[1].id, 2)
 	tabs.credits = Tabs.new({
 		{ id = "border", label = "Speaking borders" },
-		{ id = "frame", label = "Frames" },
 		{ id = "title", label = "Titles" },
 	}, "border", 2)
 	for _, group in { shops, tabs.chips, tabs.credits } do

@@ -1,14 +1,13 @@
 --!strict
--- Social identity cosmetics (Milestone 8): speaking borders, profile frames and titles.
+-- Social identity cosmetics (Milestone 8): speaking borders and titles.
 -- Most are earned from real profile stats; the rest are bought once with Credits in the
 -- Credits shop (`credits`) and kept for good. Never with Robux, never at random. The server
 -- checks unlocks before equipping.
 --
 --   border  the halo around your picture while you talk (seat row, players panel, cards)
---   frame   the ring around your picture on your profile card and the players panel
 --   title   a line under your name on your profile card and the players panel
 
-export type Kind = string -- "border" | "frame" | "title"
+export type Kind = string -- "border" | "title"
 
 -- Profile numbers an unlock can use. Same names as ProfileSchema.Summary.
 export type Stats = {
@@ -118,70 +117,6 @@ local items: { Item } = {
 		credits = 4000,
 	},
 
-	-- Profile frames
-	{ id = "frame_plain", kind = "frame", name = "Plain", colors = { "#D6D3DC" } },
-	{
-		id = "frame_gilded",
-		kind = "frame",
-		name = "Gilded",
-		colors = { GOLD },
-		unlock = { stat = "visits", min = 3 },
-	},
-	{
-		id = "frame_velvet",
-		kind = "frame",
-		name = "Velvet",
-		colors = { PURPLE },
-		unlock = { stat = "playSeconds", min = 10 * HOUR },
-	},
-	{
-		id = "frame_champagne",
-		kind = "frame",
-		name = "Ivory Gold",
-		colors = { GOLD_SOFT, IVORY },
-		unlock = { stat = "roomsVisited", min = 25 },
-	},
-	{
-		id = "frame_highroller",
-		kind = "frame",
-		name = "High Roller",
-		colors = { GOLD, PURPLE },
-		unlock = { stat = "roomsCreated", min = 10 },
-	},
-
-	{
-		id = "frame_silver",
-		kind = "frame",
-		name = "Silver",
-		colors = { "#D7DCE6" },
-		tier = "Common",
-		credits = 250,
-	},
-	{
-		id = "frame_rosegold",
-		kind = "frame",
-		name = "Rose Gold",
-		colors = { "#F4B6A6", "#C9785F" },
-		tier = "Rare",
-		credits = 600,
-	},
-	{
-		id = "frame_midnight",
-		kind = "frame",
-		name = "Midnight Sky",
-		colors = { "#22307F", "#7B4FE0", "#7FD4FF" },
-		tier = "Exclusive",
-		credits = 1500,
-	},
-	{
-		id = "frame_diamond",
-		kind = "frame",
-		name = "Diamond",
-		colors = { "#FFFFFF", "#9FE3FF", "#FFFFFF", "#C9B8FF" },
-		tier = "Legendary",
-		credits = 4000,
-	},
-
 	-- Titles (the name is the title text)
 	{ id = "title_none", kind = "title", name = "No title", colors = {} },
 	{
@@ -255,24 +190,32 @@ local items: { Item } = {
 
 local Cosmetics = {}
 
-Cosmetics.KINDS = table.freeze({ "border", "frame", "title" } :: { Kind })
+Cosmetics.KINDS = table.freeze({ "border", "title" } :: { Kind })
 
 -- Equipped by default (and when a saved id no longer exists).
 Cosmetics.DEFAULT = table.freeze({
 	border = "border_classic",
-	frame = "frame_plain",
 	title = "title_none",
 } :: { [string]: string })
 
 -- Player attribute that carries each equipped id to every client.
 Cosmetics.ATTRIBUTE = table.freeze({
 	border = "HR_Border",
-	frame = "HR_Frame",
 	title = "HR_Title",
 } :: { [string]: string })
 
+-- Items the Credits shop no longer has, with the price they were sold for. Profile frames
+-- were taken out of the game; whoever bought one gets those Credits back. Keep this list for
+-- good: a player may come back a year from now.
+Cosmetics.REFUNDED = table.freeze({
+	frame_silver = 250,
+	frame_rosegold = 600,
+	frame_midnight = 1500,
+	frame_diamond = 4000,
+} :: { [string]: number })
+
 local byId: { [string]: Item } = {}
-local byKind: { [string]: { Item } } = { border = {}, frame = {}, title = {} }
+local byKind: { [string]: { Item } } = { border = {}, title = {} }
 for _, item in items do
 	byId[item.id] = item
 	table.insert(byKind[item.kind], item)
@@ -368,6 +311,20 @@ end
 
 -- Player attribute with the ids bought with Credits (comma-separated).
 Cosmetics.BOUGHT_ATTRIBUTE = "HR_ClubItems"
+
+-- Takes REFUNDED items out of the ids a player bought, in place, and returns the Credits to
+-- give back for them. Taking them out is what makes it pay only once.
+function Cosmetics.takeRefunded(bought: { string }): number
+	local total = 0
+	for i = #bought, 1, -1 do
+		local price = Cosmetics.REFUNDED[bought[i]]
+		if price then
+			table.remove(bought, i)
+			total += price
+		end
+	end
+	return total
+end
 
 export type Refusal = "Unknown" | "Owned" | "TooPoor"
 

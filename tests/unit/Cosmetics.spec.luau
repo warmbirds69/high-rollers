@@ -86,18 +86,42 @@ return function()
 
 		H.test("unknown or wrong-kind ids fall back to the default", function()
 			H.equal(Cosmetics.resolve("border", "nope").id, Cosmetics.DEFAULT.border, "unknown")
-			H.equal(Cosmetics.resolve("border", "frame_gilded").id, Cosmetics.DEFAULT.border, "wrong kind")
-			H.equal(Cosmetics.resolve("frame", "frame_gilded").id, "frame_gilded", "valid")
+			H.equal(Cosmetics.resolve("border", "title_host").id, Cosmetics.DEFAULT.border, "wrong kind")
+			H.equal(Cosmetics.resolve("title", "title_host").id, "title_host", "valid")
 		end)
 
 		H.test("profiles keep equipped ids and clean bad ones", function()
 			local p =
-				ProfileSchema.migrate({ version = 1, cosmetics = { border = "border_gold", frame = 5 } }, 100)
+				ProfileSchema.migrate({ version = 1, cosmetics = { border = "border_gold", title = 5 } }, 100)
 			H.equal(p.cosmetics.border, "border_gold", "kept")
-			H.equal(p.cosmetics.frame, "", "bad type reset")
-			H.equal(p.cosmetics.title, "", "missing")
+			H.equal(p.cosmetics.title, "", "bad type reset")
 			local fresh = ProfileSchema.migrate(nil, 100)
 			H.equal(fresh.cosmetics.title, "", "new profile")
+		end)
+
+		H.test("bought frames are paid back once, and nothing else changes", function()
+			local p = ProfileSchema.migrate({
+				chips = 340,
+				clubItems = { "frame_silver", "border_ice", "frame_diamond", "title_party" },
+				economy = { credits = 75, xp = 900 },
+				cosmetics = { border = "border_ice", frame = "frame_diamond", title = "title_party" },
+			}, 100)
+			H.equal(Cosmetics.takeRefunded(p.clubItems), 4250, "both prices")
+			H.equal(table.concat(p.clubItems, ","), "border_ice,title_party", "the rest is kept")
+			-- Saved, then loaded by the next server.
+			local again = ProfileSchema.migrate(p, 200)
+			H.equal(Cosmetics.takeRefunded(again.clubItems), 0, "only once")
+			H.equal(again.economy.credits, 75, "Credits are the caller's to add")
+			H.equal(again.economy.xp, 900, "XP")
+			H.equal(again.chips, 340, "chips")
+			H.equal(again.cosmetics.border, "border_ice", "border still on")
+			H.equal(again.cosmetics.title, "title_party", "title still on")
+		end)
+
+		H.test("no refunded item is still in the game", function()
+			for id in Cosmetics.REFUNDED do
+				H.equal(Cosmetics.get(id), nil, id)
+			end
 		end)
 
 		H.test("shop items: owned ids once, worn ids kept (pass items are never in owned)", function()

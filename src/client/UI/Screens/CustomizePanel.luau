@@ -1,8 +1,7 @@
 --!nonstrict
--- "Customize" panel: pick your speaking border, profile frame and title
--- (Config/Cosmetics). Opened from your own profile card. Items are earned from your profile
--- stats or bought in the Credits shop; locked ones show what unlocks them and how far along
--- you are.
+-- "Customize" panel: pick your speaking border and title (Config/Cosmetics). Opened from
+-- your own profile card. Items are earned from your profile stats or bought in the Credits
+-- shop; locked ones show what unlocks them and how far along you are.
 -- Equipping is a server request (Cosmetics_Equip); the server checks the unlock again.
 
 local Players = game:GetService("Players")
@@ -29,7 +28,6 @@ local ROW_H = 68
 
 local TAB_KIND: { [string]: Cosmetics.Kind } = {
 	borders = "border",
-	frames = "frame",
 	titles = "title",
 }
 
@@ -208,7 +206,6 @@ local function getPanel(): Panel.Panel
 	})
 	tabs = Tabs.new({
 		{ id = "borders", label = "Speaking borders" },
-		{ id = "frames", label = "Profile frames" },
 		{ id = "titles", label = "Titles" },
 	}, "borders", 1)
 	tabs.Instance.Parent = p.Body

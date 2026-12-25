@@ -1,6 +1,6 @@
 --!strict
 -- Draws a player's equipped cosmetics (Config/Cosmetics). The server puts each
--- player's equipped ids in Player attributes (HR_Border, HR_Frame, HR_Title).
+-- player's equipped ids in Player attributes (HR_Border, HR_Title).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

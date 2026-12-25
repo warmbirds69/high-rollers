@@ -10,7 +10,8 @@ Replaces the chip, price and Keepsake notes in TESTING-M9.md.
   "Keep" price any more. Buy asks you to press Confirm first.
 - Emotes are free: everyone has the Emote Wheel. Unused emotes from packs came back as chips. A drink is gone when you finish it or leave.
 - Royal Throne: you own it for good, but only one can be on show in a room at a time.
-- Credits shop: 4 speaking borders, 4 frames and 4 titles, at 250, 600, 1,500 and 4,000 Credits.
+- Credits shop: 4 speaking borders and 4 titles, at 250, 600, 1,500 and 4,000 Credits. Profile frames
+  were taken out; anyone who had bought one gets the price back in Credits the next time they join.
 
 ## Prices in chips
 | Item | Before | Now |
@@ -29,7 +30,7 @@ You start each test with 50,000 chips and 50,000 Credits so you can try everythi
 and anything you buy in Studio are never saved to your real profile.
 - [ ] Shop opens with Chip shop and Credits shop at the top, each with its own tabs.
 - [ ] Buy a seat: Buy, then Confirm. It appears on your chair and the button says Worn.
-- [ ] Credits shop: buy a border, a frame and a title. Your picture, profile card and title change.
+- [ ] Credits shop: buy a border and a title. Your speaking glow and title change.
 - [ ] The Emotes button is on the left as soon as you join, without buying anything. G or that button
       opens a round wheel cut into 8 slices. The slice you point at lights up and the middle names it. Pick one: everyone
       sees it and the wheel closes. Clicking the middle or outside the wheel closes it too.
@@ -45,4 +46,5 @@ always shows, with a "Test it (Studio)" button instead of a price. It costs noth
 
 ## In the published game (publish both places)
 - [ ] Note your chips, leave the room, join another: same number.
+- [ ] An account that had bought a frame gets a message with the Credits it got back, once.
 - [ ] Something you bought is still on in the new room.
