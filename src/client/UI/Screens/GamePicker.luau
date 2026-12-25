@@ -250,6 +250,11 @@ local function getPanel(): Panel.Panel
 	return made
 end
 
+-- The list of games (Manage server's shortcut).
+function GamePicker.open()
+	PanelHost.show(getPanel())
+end
+
 function GamePicker.start(folder: Instance, seats: number)
 	tableSeats = seats
 	local main = Layers.get().Main
@@ -268,9 +273,7 @@ function GamePicker.start(folder: Instance, seats: number)
 		Parent = main,
 	})
 	Layers.applyScale(instance)
-	button.Activated:Connect(function()
-		PanelHost.show(getPanel())
-	end)
+	button.Activated:Connect(GamePicker.open)
 
 	local seatRow = main:WaitForChild("SeatRow", 10) :: Frame?
 	local function place()

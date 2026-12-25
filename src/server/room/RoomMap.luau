@@ -32,6 +32,35 @@ local function collect(folder: Instance?, prefix: string, count: number, problem
 	return list
 end
 
+-- Everything the server needs from a map, and what is wrong with it.
+local function read(model: Instance, env: Environments.Environment): (Map, { string })
+	local problems: { string } = {}
+	local tableSeats = collect(model:FindFirstChild("TableSeats"), "Seat", env.tableSeats, problems)
+	local audienceSpots = collect(model:FindFirstChild("AudienceSpots"), "Spot", env.audienceSpots, problems)
+	local markers = model:FindFirstChild("Markers")
+	local camera = markers and markers:FindFirstChild("RoomCamera")
+	if not (camera and camera:IsA("BasePart")) then
+		table.insert(problems, "missing Markers/RoomCamera")
+	end
+	local host = tableSeats[env.hostSeat]
+	if host and host:GetAttribute("HR_Host") ~= true then
+		table.insert(problems, `Seat_{env.hostSeat} is not marked HR_Host`)
+	end
+	return {
+		model = model :: Model,
+		tableSeats = tableSeats,
+		audienceSpots = audienceSpots,
+		camera = camera :: BasePart,
+	},
+		problems
+end
+
+-- What a map lacks (empty = it can be used).
+function RoomMap.problems(model: Instance, env: Environments.Environment): { string }
+	local _, problems = read(model, env)
+	return problems
+end
+
 function RoomMap.load(env: Environments.Environment): Map
 	local model = workspace:FindFirstChild(env.mapName)
 	assert(
@@ -48,26 +77,9 @@ function RoomMap.load(env: Environments.Environment): Map
 		end
 	end
 
-	local problems: { string } = {}
-	local tableSeats = collect(model:FindFirstChild("TableSeats"), "Seat", env.tableSeats, problems)
-	local audienceSpots = collect(model:FindFirstChild("AudienceSpots"), "Spot", env.audienceSpots, problems)
-	local markers = model:FindFirstChild("Markers")
-	local camera = markers and markers:FindFirstChild("RoomCamera")
-	if not (camera and camera:IsA("BasePart")) then
-		table.insert(problems, "missing Markers/RoomCamera")
-	end
-	local host = tableSeats[env.hostSeat]
-	if host and host:GetAttribute("HR_Host") ~= true then
-		table.insert(problems, `Seat_{env.hostSeat} is not marked HR_Host`)
-	end
+	local map, problems = read(model, env)
 	assert(#problems == 0, `[HR:Room] map "{env.mapName}" is incomplete: {table.concat(problems, "; ")}`)
-
-	return {
-		model = model,
-		tableSeats = tableSeats,
-		audienceSpots = audienceSpots,
-		camera = camera :: BasePart,
-	}
+	return map
 end
 
 return RoomMap

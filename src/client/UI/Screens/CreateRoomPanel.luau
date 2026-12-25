@@ -15,16 +15,32 @@ local Panel = require(script.Parent.Parent.Components.Panel)
 local Button = require(script.Parent.Parent.Components.Button)
 local Toggle = require(script.Parent.Parent.Components.Toggle)
 local TextField = require(script.Parent.Parent.Components.TextField)
+local MapTiles = require(script.Parent.Parent.Components.MapTiles)
 
 local CreateRoomPanel = {}
 
 -- The picture sits beside the fields, so the Create button needs no scrolling on a phone's short screen.
 local WIDTH = 680
 local ROW_H = 150
+local TILES_H = 64
 
 -- The room you are about to open: its picture with its name and size along the bottom.
-local function roomPicture(env: Environments.Environment, order: number): Frame
-	return Create("Frame", {
+-- Also returns a function that shows another room.
+local function roomPicture(order: number): (Frame, (Environments.Environment) -> ())
+	local image: ImageLabel = Create("ImageLabel", {
+		Name = "Picture",
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Crop,
+		Size = UDim2.fromScale(1, 1),
+		Children = { Style.corner(Theme.Radius.Card) },
+	})
+	local title = Style.text("Heading", "", {
+		LayoutOrder = 1,
+		TextColor3 = Theme.Color.GoldSoft,
+		Children = { Chunky.ink() },
+	})
+	local size = Style.text("Meta", "", { LayoutOrder = 2, TextColor3 = Theme.Color.Text })
+	local frame: Frame = Create("Frame", {
 		Name = "Room",
 		BackgroundColor3 = Theme.Color.PurpleDeep,
 		Size = UDim2.new(0.5, -Theme.Space.M / 2, 1, 0),
@@ -32,14 +48,7 @@ local function roomPicture(env: Environments.Environment, order: number): Frame
 		Children = {
 			Style.corner(Theme.Radius.Card),
 			Chunky.outline(2),
-			Create("ImageLabel", {
-				Name = "Picture",
-				BackgroundTransparency = 1,
-				Image = if env.picture ~= 0 then `rbxassetid://{env.picture}` else "",
-				ScaleType = Enum.ScaleType.Crop,
-				Size = UDim2.fromScale(1, 1),
-				Children = { Style.corner(Theme.Radius.Card) },
-			}),
+			image,
 			Create("Frame", {
 				Name = "Shade",
 				BackgroundColor3 = Theme.Color.Base,
@@ -71,20 +80,18 @@ local function roomPicture(env: Environments.Environment, order: number): Frame
 						Enum.HorizontalAlignment.Left,
 						Enum.VerticalAlignment.Bottom
 					),
-					Style.text("Heading", env.displayName, {
-						LayoutOrder = 1,
-						TextColor3 = Theme.Color.GoldSoft,
-						Children = { Chunky.ink() },
-					}),
-					Style.text(
-						"Meta",
-						`{env.tableSeats} table seats and {env.audienceSpots} audience spots`,
-						{ LayoutOrder = 2, TextColor3 = Theme.Color.Text }
-					),
+					title,
+					size,
 				},
 			}),
 		},
 	})
+	return frame,
+		function(env)
+			image.Image = if env.picture ~= 0 then `rbxassetid://{env.picture}` else ""
+			title.Text = env.displayName
+			size.Text = `{env.tableSeats} table seats and {env.audienceSpots} audience spots`
+		end
 end
 
 function CreateRoomPanel.new(): Panel.Panel
@@ -96,7 +103,8 @@ function CreateRoomPanel.new(): Panel.Panel
 		keepOpen = true, -- a stray tap must not lose the name you typed
 	})
 
-	local env = Environments.byId[Environments.default]
+	local picture, showRoom = roomPicture(1)
+	showRoom(Environments.byId[Environments.default])
 
 	local fields: Frame = Create("Frame", {
 		Name = "Fields",
@@ -119,11 +127,18 @@ function CreateRoomPanel.new(): Panel.Panel
 		LayoutOrder = 1,
 		Children = {
 			Style.list(Enum.FillDirection.Horizontal, Theme.Space.M),
-			roomPicture(env, 1),
+			picture,
 			fields,
 		},
 		Parent = panel.Body,
 	})
+
+	local maps = MapTiles.new({ selected = Environments.default, height = TILES_H, layoutOrder = 2 })
+	maps.Instance.Visible = #Environments.order > 1
+	maps.Instance.Parent = panel.Body
+	maps.Changed:Connect(function(id)
+		showRoom(Environments.byId[id])
+	end)
 
 	Panel.section("Room name", 1).Parent = fields
 	local name = TextField.new({
@@ -176,6 +191,7 @@ function CreateRoomPanel.new(): Panel.Panel
 		create:setText(text or "Create room")
 		name:setDisabled(value)
 		privateToggle:setDisabled(value)
+		maps:setDisabled(value)
 		refresh()
 	end
 
@@ -185,8 +201,11 @@ function CreateRoomPanel.new(): Panel.Panel
 		end
 		showError(nil)
 		setWorking(true, "Creating")
-		local result =
-			NetClient.invoke("Room_Create", { name = name:getText(), private = privateToggle:get() })
+		local result = NetClient.invoke("Room_Create", {
+			name = name:getText(),
+			private = privateToggle:get(),
+			environmentId = maps:get(),
+		})
 		if result == nil then
 			setWorking(false)
 			showError("Too many requests. Wait a moment and try again.")

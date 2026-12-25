@@ -333,6 +333,16 @@ local function track(player: Player)
 	refresh(player)
 end
 
+-- The map changed: seats, the map's own chairs and the room view are somewhere else.
+function SeatStyles.refit()
+	for _, player in Players:GetPlayers() do
+		if shown[player.UserId] then
+			clear(player.UserId)
+			refresh(player)
+		end
+	end
+end
+
 function SeatStyles.start(roomContext, cameraMarker: BasePart)
 	context = roomContext
 	root = Instance.new("Folder")

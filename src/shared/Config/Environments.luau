@@ -27,10 +27,15 @@ local Environments: { [string]: Environment } = {
 	}),
 }
 
--- Until rooms are created from the Lounge (Milestone 3), every room server uses this one.
+-- The rooms people can pick (Create a room, Manage server), in this order. Only list a
+-- room here once its map is in the project.
+local order: { string } = { "GoldRoom" }
+
+-- The menu's backdrop, and any room server without a room record (Studio).
 local DEFAULT = "GoldRoom"
 
 return table.freeze({
 	byId = table.freeze(Environments),
+	order = table.freeze(order),
 	default = DEFAULT,
 })

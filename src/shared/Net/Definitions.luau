@@ -6,6 +6,7 @@
 local Validate = require(script.Parent.Parent.Util.Validate)
 local Limits = require(script.Parent.Parent.Config.Limits)
 local Activities = require(script.Parent.Parent.Config.Activities)
+local Environments = require(script.Parent.Parent.Config.Environments)
 local Games = require(script.Parent.Parent.Config.Games)
 local HostActions = require(script.Parent.Parent.Room.HostActions)
 local BoardRules = require(script.Parent.Parent.Social.BoardRules)
@@ -329,9 +330,35 @@ local Definitions: { [string]: Definition } = {
 					maxLength = Limits.Room.TopicMaxLength,
 				}),
 				private = Validate.boolean(),
+				environmentId = Validate.oneOf(Environments.order :: { any }),
 			}),
 		},
 		rate = { capacity = 2, refillPerSecond = 0.1 },
+	},
+
+	-- Host and mods: change the room's map (Config/Environments id). Waits for a running game.
+	-- { ok, message? }
+	Room_SetMap = {
+		kind = "Function",
+		from = "Client",
+		args = { Validate.oneOf(Environments.order :: { any }) },
+		rate = { capacity = 4, refillPerSecond = 0.2 },
+	},
+
+	-- Host: change the room's name, or who can find it. { ok, message? }
+	Room_Edit = {
+		kind = "Function",
+		from = "Client",
+		args = {
+			Validate.struct({
+				name = Validate.optional(Validate.string({
+					minLength = Limits.Room.NameMinLength,
+					maxLength = Limits.Room.TopicMaxLength,
+				})),
+				private = Validate.optional(Validate.boolean()),
+			}),
+		},
+		rate = { capacity = 4, refillPerSecond = 0.2 },
 	},
 
 	-- Join a room by its 6-character code. Same result shape as Room_Create.

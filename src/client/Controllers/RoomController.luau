@@ -17,6 +17,8 @@ local RoomAmbience = require(script.Parent.RoomAmbience)
 local RoomCamera = require(script.Parent.RoomCamera)
 local RoomContext = require(script.Parent.RoomContext)
 local HeadBadges = require(script.Parent.Parent.UI.Screens.HeadBadges)
+local ManagePanel = require(script.Parent.Parent.UI.Screens.ManagePanel)
+local PanelHost = require(script.Parent.Parent.UI.Screens.PanelHost)
 local GamePicker = require(script.Parent.Parent.UI.Screens.GamePicker)
 local ShopPanel = require(script.Parent.Parent.UI.Screens.ShopPanel)
 local CalledBluffTable = require(script.Parent.CalledBluffTable)
@@ -27,6 +29,7 @@ local ChipStacks = require(script.Parent.ChipStacks)
 local SeatAuras = require(script.Parent.SeatAuras)
 local SeatStyles = require(script.Parent.SeatStyles)
 local Entrances = require(script.Parent.Entrances)
+local MapChanger = require(script.Parent.MapChanger)
 local ReactionRail = require(script.Parent.ReactionRail)
 local UIController = require(script.Parent.UIController)
 local Toast = require(script.Parent.Parent.UI.Components.Toast)
@@ -43,6 +46,18 @@ local function findRoomFolder(): Instance?
 	end
 	-- Room place, or an unpublished place file: the folder may still be replicating.
 	return ReplicatedStorage:WaitForChild("HR_Room", 5)
+end
+
+-- The map in Workspace. Not by name: it may be changing (server MapSwitch) as we arrive.
+local function findMap(): Model
+	while true do
+		for _, child in workspace:GetChildren() do
+			if child:IsA("Model") and child:GetAttribute("HR_EnvironmentId") ~= nil then
+				return child
+			end
+		end
+		workspace.ChildAdded:Wait()
+	end
 end
 
 -- Roblox's own sit pose starts from an event that is often missed here, because the server
@@ -110,7 +125,7 @@ function RoomController.start()
 		local env = Environments.byId[if type(envId) == "string" then envId else Environments.default]
 		assert(env, `unknown environment {tostring(envId)}`)
 
-		local map = workspace:WaitForChild(env.mapName)
+		local map = findMap()
 		local marker = map:WaitForChild("Markers"):WaitForChild("RoomCamera") :: BasePart
 		RoomCamera.start(marker, folder)
 		disableControls()
@@ -157,15 +172,25 @@ function RoomController.start()
 			local shopButton = rail:add("ChipShop", "shop", "Shop", "Spend chips and Credits", 3, true)
 			shopButton.Activated:Connect(ShopPanel.toggle)
 			ReactionRail.start(rail) -- emote plays, click to chug, Q to toast
+			ManagePanel.start(rail, {
+				folder = folder,
+				openGames = GamePicker.open,
+				openPlayers = function()
+					local playersPanel = UIController.playersPanel
+					if playersPanel then
+						PanelHost.show(playersPanel)
+					end
+				end,
+			})
 		end
 		CalledBluffTable.start(map, RoomContext.get()) -- the table games
 		StopTheBallTable.start(map)
 		DealersRunTable.start(map)
+		MapChanger.start(folder)
 		DealerController.start() -- the dealer's idle moves
 		task.spawn(RoomAmbience.start, map) -- decoration only: never holds up the room
 		RoomHeader.new({
 			folder = folder,
-			fallbackName = env.displayName,
 			tableSeats = tableSeats,
 			audienceSpots = audienceSpots,
 			hostSeat = env.hostSeat,

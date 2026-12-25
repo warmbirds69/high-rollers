@@ -22,6 +22,7 @@ for _, suite in
 		require("./DealersRun.spec"),
 		require("./HostActions.spec"),
 		require("./RaisedHands.spec"),
+		require("./MapChange.spec"),
 		require("./CameraRules.spec"),
 		require("./Leaderboards.spec"),
 		require("./Cosmetics.spec"),

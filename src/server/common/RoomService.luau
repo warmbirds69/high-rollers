@@ -12,7 +12,6 @@ local TextService = game:GetService("TextService")
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local Places = require(ReplicatedStorage.Shared.Config.Places)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
-local Environments = require(ReplicatedStorage.Shared.Config.Environments)
 local Activities = require(ReplicatedStorage.Shared.Config.Activities)
 local JoinCode = require(ReplicatedStorage.Shared.Room.JoinCode)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
@@ -48,19 +47,31 @@ local function filterForEveryone(text: string, userId: number): string?
 	return nil
 end
 
-local function create(player: Player, name: string, private: boolean): Result
+-- A room name `player` typed: the name to use, or nil and why it can't be used.
+function RoomService.checkName(player: Player, name: string): (string?, string?)
 	name = trim(name)
 	local length = utf8.len(name) or 0
 	if length < Limits.Room.NameMinLength then
-		return fail(`Room names need at least {Limits.Room.NameMinLength} characters.`)
+		return nil, `Room names need at least {Limits.Room.NameMinLength} characters.`
 	end
 	local filtered = filterForEveryone(name, player.UserId)
 	if filtered == nil then
-		return fail("Couldn't check that name right now. Please try again.")
+		return nil, "Couldn't check that name right now. Please try again."
 	end
 	if filtered ~= name then
-		return fail("That name isn't allowed. Please try another one.")
+		return nil, "That name isn't allowed. Please try another one."
 	end
+	return name, nil
+end
+
+type Request = { name: string, private: boolean, environmentId: string }
+
+local function create(player: Player, request: Request): Result
+	local name, problem = RoomService.checkName(player, request.name)
+	if not name then
+		return fail(problem :: string)
+	end
+	local private = request.private
 
 	if RunService:IsStudio() then
 		return fail(Teleporter.STUDIO_MESSAGE)
@@ -91,7 +102,7 @@ local function create(player: Player, name: string, private: boolean): Result
 		accessCode = accessCode,
 		joinCode = joinCode,
 		name = name,
-		environmentId = Environments.default,
+		environmentId = request.environmentId,
 		activityId = Activities.default,
 		private = private,
 		hostUserId = player.UserId,
@@ -154,9 +165,9 @@ end
 
 function RoomService.init()
 	Teleporter.init()
-	NetServer.handle("Room_Create", function(player: Player, request: { name: string, private: boolean })
+	NetServer.handle("Room_Create", function(player: Player, request: Request)
 		return exclusive(player, function()
-			return create(player, request.name, request.private)
+			return create(player, request)
 		end)
 	end)
 	NetServer.handle("Room_JoinByCode", function(player: Player, text: string)
