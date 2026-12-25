@@ -79,7 +79,6 @@ end
 host = TableMatch.new({
 	name = "Meltdown",
 	remote = "Melt",
-	prize = Meltdown.PRIZE,
 	secret = {
 		think = Meltdown.THINK_TIME,
 		locked = Meltdown.LOCKED_TIME,

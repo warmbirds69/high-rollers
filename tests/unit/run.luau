@@ -23,6 +23,7 @@ for _, suite in
 		require("./Meltdown.spec"),
 		require("./DealersRun.spec"),
 		require("./FinalCard.spec"),
+		require("./Streak.spec"),
 		require("./HostActions.spec"),
 		require("./RaisedHands.spec"),
 		require("./MapChange.spec"),

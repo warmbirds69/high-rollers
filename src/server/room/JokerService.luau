@@ -149,7 +149,6 @@ end
 host = TableMatch.new({
 	name = "Joker",
 	remote = "Joker",
-	prize = Joker.PRIZE,
 	new = Joker.new,
 	first = startRound,
 	winner = Joker.winner,

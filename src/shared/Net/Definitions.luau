@@ -270,6 +270,24 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 8, refillPerSecond = 3 }, -- someone else may be faster
 	},
 
+	-- The vote on playing again after a match. Vote: who votes and what for, until when, and
+	-- the House Prize of the next match. Cast: true = play again. Golden: a match with a much
+	-- bigger House Prize begins with its show.
+	Streak_Vote = {
+		kind = "Event",
+		from = "Server",
+	},
+	Streak_Cast = {
+		kind = "Event",
+		from = "Client",
+		args = { Validate.boolean() },
+		rate = { capacity = 6, refillPerSecond = 2 },
+	},
+	Streak_Golden = {
+		kind = "Event",
+		from = "Server",
+	},
+
 	-- Everyone: a purchase line for the chat ("aydenfart wears the Gold Nameplate").
 	Shop_Announce = {
 		kind = "Event",

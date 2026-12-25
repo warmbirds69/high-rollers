@@ -134,7 +134,7 @@ local function sayDeal(s)
 	if s.tied then
 		ui.hud.say(MatchHud.sayTied(s, nameOf), Theme.Color.GoldSoft)
 	elseif s.number == 1 then
-		ui.hud.say(`House Prize: {s.prize} chips`)
+		ui.hud.say(MatchHud.prize(s))
 	elseif s.last then
 		ui.hud.say("Every pile counts double!", Theme.Color.GoldSoft)
 	else

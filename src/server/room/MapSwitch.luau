@@ -175,6 +175,11 @@ function MapSwitch.isMoving(): boolean
 	return moving
 end
 
+-- True while a map waits for the table game to end.
+function MapSwitch.isWaiting(): boolean
+	return waiting ~= nil
+end
+
 function MapSwitch.init()
 	folder():SetAttribute("MovingTo", "")
 	folder():SetAttribute("NextMap", "")
