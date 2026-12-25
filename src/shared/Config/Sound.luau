@@ -13,8 +13,8 @@ local Sound = {}
 Sound.MASTER = 0.7
 
 Sound.LEVELS = {
-	music = 0.7, -- the lounge jazz
-	ambience = 0.7, -- room tone and the chips/glasses now and then
+	music = 0.35, -- the rooms' music (halved 2026-12-25: ayds wants every map quieter)
+	ambience = 0.35, -- room tone, thunder, and the chips/glasses now and then
 	cards = 0.8,
 	chips = 0.9,
 	drinks = 0.8, -- gulps, and glasses on the table

@@ -1,6 +1,6 @@
 --!nonstrict
 -- Builds assets/maps/Rooftop.rbxm: a penthouse roof at night with a glowing pool, string
--- lights, a fire pit, a DJ and helicopters over the city.
+-- lights, a fire pit, and a DJ, over the city.
 -- Run from the repo root:  lune run tools/maps/rooftop
 
 local roblox = require("@lune/roblox")
@@ -298,51 +298,6 @@ mesh("RoofCityPink", HOME, hex("#a85c88"), NEON, city)
 mesh("RoofCrownPink", HOME, hex("#ff6fb0"), NEON, city)
 mesh("RoofCrownCyan", HOME, hex("#5fd8ea"), NEON, city)
 
--- Two helicopters on slow rounds; the near one sweeps a searchlight.
-for i, spec in
-	{
-		{ x = 10, y = 27, z = 70, radius = 46, speed = 0.13, scale = 1.5, beam = true },
-		{ x = -40, y = 46, z = 190, radius = 90, speed = -0.09, scale = 1.9, beam = false },
-	}
-do
-	local heli = Kit.make("Model", { Name = "Helicopter" }, city)
-	local at = CFrame.new(spec.x, spec.y, spec.z)
-	local opts = { scale = spec.scale }
-	local body = mesh("HeliBody", at, hex("#23263a"), METAL, heli, opts)
-	mesh("HeliGlass", at, hex("#0b0d16"), GLASS, heli, opts)
-	mesh("HeliGlow", at, PINK, NEON, heli, opts)
-	mesh("HeliRotor", at * CFrame.new(0, 2.05 * spec.scale, 0), hex("#23263a"), METAL, heli, opts)
-	heli.PrimaryPart = body
-	for _, light in { { -1.45, 0, 0, "#ff3030" }, { 1.45, 0, 0, "#40ff70" }, { 0, 1.9, 6.3, "#ffffff" } } do
-		ball(
-			"Beacon",
-			0.16 * spec.scale,
-			(at * CFrame.new(Vector3.new(light[1], light[2], light[3]) * spec.scale)).Position,
-			hex(light[4]),
-			NEON,
-			heli
-		):SetAttribute("HR_Ambient", "Blink")
-	end
-	if spec.beam then
-		local from = Kit.make("Attachment", { Name = "BeamFrom", Position = Vector3.new(0, -1.8, 0) }, body)
-		local to = Kit.make("Attachment", { Name = "BeamTo", Position = Vector3.new(8, -48, 0) }, body)
-		Kit.make("Beam", {
-			Name = "Searchlight",
-			Attachment0 = from,
-			Attachment1 = to,
-			Width0 = 0.8,
-			Width1 = 15,
-			FaceCamera = true,
-			LightEmission = 1,
-			LightInfluence = 0,
-			Color = roblox.ColorSequence.new(hex("#cfe4ff")),
-			Transparency = Kit.curve({ { 0, 0.6 }, { 1, 1 } }),
-			Segments = 1,
-		}, body)
-	end
-	room.motion(heli, "Circle", { Radius = spec.radius, Speed = spec.speed, Phase = i * 2.1, Bank = 9 })
-end
-
 ---------------------------------------------------------------- lights
 room.lamp("TableKey", "SpotLight", Vector3.new(0, FLOOR_Y + 16, -3), {
 	Color = hex("#ffdcb8"),
@@ -381,7 +336,5 @@ room.save(Vector3.new(-8, FLOOR_Y + 0.1, -22), {
 	"FireStones",
 	"Sparks",
 	"SpeakerCones",
-	"Helicopter",
-	"Searchlight",
 	"PergolaSlat",
 })
