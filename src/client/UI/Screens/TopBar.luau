@@ -14,6 +14,7 @@ local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Layers = require(script.Parent.Parent.Core.Layers)
+local ScreenState = require(script.Parent.Parent.Core.ScreenState)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Motion = require(script.Parent.Parent.Core.Motion)
 local Interact = require(script.Parent.Parent.Core.Interact)
@@ -342,6 +343,22 @@ function TopBar.new(): TopBar
 	})
 	Layers.applyScale(left, 1)
 	Layers.applyScale(right, 1)
+
+	-- The room bar goes between these two groups when it fits there (RoomHeader).
+	local function measure()
+		local from = root.AbsolutePosition.X
+		for _, each in { serversPill, chatPill, playersPill } do
+			if each.Visible then
+				from = math.max(from, each.AbsolutePosition.X + each.AbsoluteSize.X)
+			end
+		end
+		ScreenState.TopRowFree:set(Vector2.new(from, right.AbsolutePosition.X))
+	end
+	for _, each in { serversPill, chatPill, playersPill, right, root } do
+		each:GetPropertyChangedSignal("AbsolutePosition"):Connect(measure)
+		each:GetPropertyChangedSignal("AbsoluteSize"):Connect(measure)
+	end
+	measure()
 
 	local menuActivated = Signal.new() :: Signal.Signal<>
 	local chatActivated = Signal.new() :: Signal.Signal<>

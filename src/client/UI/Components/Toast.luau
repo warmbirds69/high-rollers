@@ -10,6 +10,7 @@ local Style = require(script.Parent.Parent.Core.Style)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Motion = require(script.Parent.Parent.Core.Motion)
 local Layers = require(script.Parent.Parent.Core.Layers)
+local ScreenState = require(script.Parent.Parent.Core.ScreenState)
 
 export type Kind = "info" | "success" | "error" | "mod" | "host" | "seated" | "unseated"
 
@@ -25,11 +26,16 @@ local KINDS: { [Kind]: { icon: string, color: Color3, badge: boolean? } } = {
 
 local MAX_VISIBLE = 3
 local TOP = 124 -- clear of the room header
+local TOP_RAISED = 82 -- the same when that sits in the top row
 
 local Toast = {}
 
 local stack: Frame? = nil
-local top = TOP
+local moved: number? = nil -- set by a game that needs the space
+
+local function top(): number
+	return moved or (if ScreenState.HeaderRaised:get() then TOP_RAISED else TOP)
+end
 
 local function getStack(): Frame
 	if stack and stack.Parent then
@@ -39,7 +45,7 @@ local function getStack(): Frame
 		Name = "Toasts",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, top),
+		Position = UDim2.new(0.5, 0, 0, top()),
 		Size = UDim2.new(0, 520, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Children = {
@@ -53,11 +59,15 @@ end
 
 -- Moves the notices down when something else sits under the header (nil = normal place).
 function Toast.setTop(offset: number?)
-	top = offset or TOP
+	moved = offset
 	if stack then
-		stack.Position = UDim2.new(0.5, 0, 0, top)
+		stack.Position = UDim2.new(0.5, 0, 0, top())
 	end
 end
+
+ScreenState.HeaderRaised.Changed:Connect(function()
+	Toast.setTop(moved)
+end)
 
 local order = 0
 
