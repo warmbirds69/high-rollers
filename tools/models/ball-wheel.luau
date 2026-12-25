@@ -1,4 +1,4 @@
--- Packs the Stop the Ball wheel into one model: src/shared/Models/BallWheel.rbxm.
+-- Packs a small ball wheel into one model: src/shared/Models/BallWheel.rbxm.
 --     lune run tools/models/ball-wheel        (from the repo root)
 --
 -- The model is the whole wheel and nothing else: it doesn't know which room it is in. It

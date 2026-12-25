@@ -19,6 +19,6 @@ return table.freeze({
 	ChatWidth = Value.new(0),
 	-- True while the move panel of a table game waits for you.
 	MyTurn = Value.new(false),
-	-- True while your own match strip takes the room bar's place (Stop the Ball).
+	-- True while your own match strip takes the room bar's place (Dealer's Run, Hands Off).
 	HideRoomHeader = Value.new(false),
 })
