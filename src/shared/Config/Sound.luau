@@ -103,6 +103,12 @@ Sound.SOUNDS = {
 		volume = 0.4,
 		speed = NumberRange.new(0.76, 0.84),
 	},
+	-- One note of the little jingle for a new profile comment (Sfx.jingle). Soft on purpose.
+	commentNote = {
+		group = "ui",
+		ids = { 9116394545 }, -- Magic Glows Soft Clusters Of Chiming Hits 1
+		volume = 0.35,
+	},
 	-- Shop entrances: the lightning strike, its crackle, and the confetti cannons. Airy
 	-- rushes instead of thunder and bangs (ayds 2026-12-24).
 	boltWhoosh = {

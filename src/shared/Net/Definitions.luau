@@ -453,6 +453,19 @@ local Definitions: { [string]: Definition } = {
 		from = "Server",
 	},
 
+	-- Someone here just commented on a profile: { userId, target, by, display, badge, text }.
+	-- The chat shows it. `text` is "" for viewers who may not read the writer's text.
+	Board_Announce = {
+		kind = "Event",
+		from = "Server",
+	},
+
+	-- A comment was removed: (userId of the profile, by). The chat drops its message too.
+	Board_Retract = {
+		kind = "Event",
+		from = "Server",
+	},
+
 	-- The player's own Roblox mic mute changed (their client is the only one that
 	-- knows). The server shows it to everyone as the Player attribute HR_MicMuted.
 	Voice_MicState = {

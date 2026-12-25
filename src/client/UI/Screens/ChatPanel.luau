@@ -15,11 +15,16 @@
 --
 -- A reply to one of your own messages is drawn in gold, on your screen only.
 --
+-- A new comment on someone's profile shows as an all-white message with a gold outline, a
+-- shine sweeping over it now and then, and a soft jingle.
+-- Clicking it opens that profile.
+--
 -- Every row uses fixed pixel widths with AutomaticSize Y, so wrapped text always grows
 -- its row instead of being cut off.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local TextChatService = game:GetService("TextChatService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -30,11 +35,16 @@ local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
+local Motion = require(script.Parent.Parent.Core.Motion)
 local ScreenState = require(script.Parent.Parent.Core.ScreenState)
 local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
 local IconButton = require(script.Parent.Parent.Components.IconButton)
+local Toast = require(script.Parent.Parent.Components.Toast)
 local ProfileCard = require(script.Parent.ProfileCard)
+local ProfilePanel = require(script.Parent.ProfilePanel)
+local BoardRules = require(ReplicatedStorage.Shared.Social.BoardRules)
+local Sfx = require(script.Parent.Parent.Parent.Controllers.Sfx)
 
 local ChatPanel = {}
 
@@ -103,6 +113,45 @@ local function shadowed(label: TextLabel): TextLabel
 	return label
 end
 
+-- The comment messages' shine: a band of light that crosses the white and its gold edge.
+local SHINE = TweenInfo.new(1.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, false, 2.2)
+local function band(rest: Color3, light: Color3): ColorSequence
+	return ColorSequence.new({
+		ColorSequenceKeypoint.new(0, rest),
+		ColorSequenceKeypoint.new(0.36, rest),
+		ColorSequenceKeypoint.new(0.5, light),
+		ColorSequenceKeypoint.new(0.64, rest),
+		ColorSequenceKeypoint.new(1, rest),
+	})
+end
+local PAPER = band(Color3.new(1, 1, 1), Color3.fromRGB(255, 224, 138))
+local EDGE_GOLD = band(Theme.Color.Gold, Color3.fromRGB(255, 250, 225))
+
+local function shiny(row: GuiObject)
+	local paper = Create("UIGradient", { Name = "Shine", Color = PAPER, Rotation = 20, Parent = row })
+	local edge = Create("UIGradient", { Name = "Shine", Color = EDGE_GOLD, Rotation = 20 })
+	Create("UIStroke", {
+		Name = "GoldEdge",
+		Color = Color3.new(1, 1, 1), -- the gradient colours it
+		Thickness = EDGE,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		BorderStrokePosition = Enum.BorderStrokePosition.Outer,
+		Children = { edge },
+		Parent = row,
+	})
+	for _, gradient in { paper, edge } do
+		gradient.Offset = Vector2.new(-1, 0)
+		if Motion.isReduced() then
+			continue
+		end
+		local tween = TweenService:Create(gradient, SHINE, { Offset = Vector2.new(1, 0) })
+		tween:Play()
+		row.Destroying:Connect(function()
+			tween:Cancel()
+		end)
+	end
+end
+
 function ChatPanel.new(): ChatPanel
 	local localPlayer = Players.LocalPlayer
 	local visibilityChanged = Signal.new() :: Signal.Signal<boolean>
@@ -123,7 +172,7 @@ function ChatPanel.new(): ChatPanel
 		Children = {
 			Create("UIListLayout", {
 				SortOrder = Enum.SortOrder.LayoutOrder,
-				Padding = UDim.new(0, 4), -- room for the borders of two gold replies in a row
+				Padding = UDim.new(0, 6), -- room for the borders of two outlined messages in a row
 			}),
 			Style.padding(EDGE),
 		},
@@ -569,6 +618,113 @@ function ChatPanel.new(): ChatPanel
 		end)
 		push(row, id)
 	end
+
+	-- A new profile comment: a white card with the writer, whose profile, the text and badge.
+	type Announcement = {
+		userId: number,
+		target: string,
+		by: number,
+		display: string,
+		badge: string,
+		text: string,
+	}
+	local function commentLine(data: Announcement)
+		local badge = BoardRules.badge(data.badge)
+		if not badge then
+			return
+		end
+		last = nil
+		local dark, soft = Theme.Color.Base, Theme.Color.Line
+		local avatar = Avatar.new({ userId = data.by, size = AVATAR }).Instance
+		local whose = if data.userId == localPlayer.UserId then "your" else `{data.target}'s`
+		local row: ImageButton = Create("ImageButton", {
+			Name = `Comment_{data.userId}_{data.by}`,
+			AutoButtonColor = false,
+			Image = "",
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			Size = UDim2.fromOffset(ROW_W, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Children = {
+				Style.corner(Theme.Radius.Control),
+				Style.padding(8, ROW_PAD_X, 8, ROW_PAD_X),
+				avatar,
+				Create("Frame", {
+					Name = "Content",
+					BackgroundTransparency = 1,
+					Position = UDim2.fromOffset(GUTTER, 0),
+					Size = UDim2.fromOffset(TEXT_W, 0),
+					AutomaticSize = Enum.AutomaticSize.Y,
+					Children = {
+						Style.list(Enum.FillDirection.Vertical, 3),
+						Style.text("BodyStrong", data.display, { LayoutOrder = 1, TextColor3 = dark }),
+						Style.text("Meta", `commented on {whose} profile`, {
+							LayoutOrder = 2,
+							TextColor3 = soft,
+							Size = UDim2.fromOffset(TEXT_W, 0),
+							AutomaticSize = Enum.AutomaticSize.Y,
+							TextWrapped = true,
+						}),
+						if data.text ~= ""
+							then Style.text("Body", data.text, {
+								Name = "Text",
+								LayoutOrder = 3,
+								Size = UDim2.fromOffset(TEXT_W, 0),
+								AutomaticSize = Enum.AutomaticSize.Y,
+								TextWrapped = true,
+								TextColor3 = dark,
+							})
+							else nil,
+						Create("Frame", {
+							Name = "Badge",
+							LayoutOrder = 4,
+							BackgroundTransparency = 1,
+							Size = UDim2.fromOffset(TEXT_W, 20),
+							Children = {
+								Style.list(
+									Enum.FillDirection.Horizontal,
+									6,
+									Enum.HorizontalAlignment.Left,
+									Enum.VerticalAlignment.Center
+								),
+								Style.art(badge.art, 20, { LayoutOrder = 1 }),
+								Style.text("BodyStrong", badge.name, { LayoutOrder = 2, TextColor3 = dark }),
+								Style.text("BodyStrong", `{BoardRules.signed(badge.karma)} karma`, {
+									LayoutOrder = 3,
+									TextColor3 = if badge.karma < 0 then Theme.Color.Danger else soft,
+								}),
+							},
+						}),
+					},
+				}),
+			},
+		})
+		row.Activated:Connect(function()
+			if Players:GetPlayerByUserId(data.userId) then
+				ProfilePanel.open(data.userId)
+			else
+				Toast.show(`{data.target} has left the room.`, "info", 3)
+			end
+		end)
+		ProfileCard.attach(avatar, data.by)
+		shiny(row)
+		push(row)
+	end
+
+	NetClient.on("Board_Announce", function(data: Announcement)
+		commentLine(data)
+		Sfx.jingle()
+		if data.by ~= localPlayer.UserId then
+			received:Fire()
+		end
+	end)
+	NetClient.on("Board_Retract", function(userId: number, by: number)
+		for i = #rows, 1, -1 do
+			if rows[i].frame.Name == `Comment_{userId}_{by}` then
+				rows[i].frame:Destroy()
+				table.remove(rows, i)
+			end
+		end
+	end)
 
 	---------------------------------------------------------------- TextChatService
 	TextChatService.MessageReceived:Connect(function(message: TextChatMessage)

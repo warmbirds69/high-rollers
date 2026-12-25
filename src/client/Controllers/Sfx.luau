@@ -77,4 +77,19 @@ function Sfx.play(name: string, options: Options?)
 	end)
 end
 
+-- Three quick rising notes: someone commented on a profile.
+local NOTES = { 1, 1.26, 1.5 } -- a major chord
+local jingleAt = 0
+
+function Sfx.jingle()
+	local now = os.clock()
+	if now - jingleAt < 1.5 then
+		return -- comments right after each other share one jingle
+	end
+	jingleAt = now
+	for i, speed in NOTES do
+		task.delay((i - 1) * 0.12, Sfx.play, "commentNote", { speed = speed })
+	end
+end
+
 return Sfx
