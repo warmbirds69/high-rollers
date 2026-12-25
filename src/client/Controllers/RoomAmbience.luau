@@ -15,16 +15,13 @@ local RoomAmbience = {}
 
 local STEP = 1 / 30 -- seconds between updates
 
--- Now and then: chips being handled, glasses touching.
+-- Now and then: chips being handled. No glass clinks: they come across as pings.
 local MOMENTS = {
 	"rbxassetid://9114551970",
 	"rbxassetid://9114551884",
-	"rbxassetid://9114596112",
-	"rbxassetid://9114596664",
-	"rbxassetid://9114596148",
 }
 local MOMENT_VOLUME = 0.1 * Sound.level("ambience")
-local MOMENT_GAP = NumberRange.new(7, 18)
+local MOMENT_GAP = NumberRange.new(20, 45)
 
 type Glow = { color: Color3, phase: number }
 

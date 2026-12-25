@@ -195,7 +195,7 @@ local function melt(slice: number)
 	local part = wheel and wheel:melt(slice)
 	if part then
 		TableFx.sparkle(part, 16, RoomThemes.current().wheel.hot)
-		TableFx.sound("electronicpingshort.wav", 0.25, 0.55)
+		Sfx.play("melt", { at = part.Position })
 	end
 end
 
@@ -278,7 +278,7 @@ local function onHit()
 	end
 	RoomCamera.kick(1.3, 1)
 	Sfx.play("softThump", { at = w.plate, volume = 0.9 })
-	TableFx.sound("bass.wav", 0.3, 0.45)
+	Sfx.play("heartbeat", { volume = 1.3, speed = 0.75 })
 	flash(w)
 	setMood(0, 1.6)
 	TableFx.sparkle(w.plate, 70, RoomThemes.current().wheel.hot)
@@ -304,7 +304,7 @@ local function onSpin()
 		local beat = 0.5
 		while beat < time - 0.2 do
 			kit.at(beat, function()
-				TableFx.sound("bass.wav", 0.12 + flip.risk * 0.12, 0.6)
+				Sfx.play("heartbeat", { volume = 0.5 + flip.risk * 0.5 })
 				for i = #heap, math.max(#heap - TOWERS * 2, 1), -1 do
 					TableFx.hop(heap[i], 0.25 + flip.risk * 0.6)
 				end
@@ -391,7 +391,7 @@ local function onShow()
 		local seat = kit.seat(show.left[1])
 		if leavers == 1 and seat then
 			TableFx.sparkle(seat.area, 40, Theme.Color.GoldSoft)
-			TableFx.sound("electronicpingshort.wav", 0.4, 1.5)
+			Sfx.win(seat.area)
 			Dealer.perform("point", now(), { yaw = TableKit.dealerYaw(seat.area.Position) })
 		end
 	end)

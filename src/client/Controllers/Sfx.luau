@@ -34,7 +34,7 @@ function Sfx.play(name: string, options: Options?)
 		return
 	end
 	local now = os.clock()
-	if now - (last[name] or 0) < MIN_GAP then
+	if now - (last[name] or 0) < (def.gap or MIN_GAP) then
 		return
 	end
 	last[name] = now
@@ -42,6 +42,7 @@ function Sfx.play(name: string, options: Options?)
 	local s = Instance.new("Sound")
 	s.SoundId = `rbxassetid://{def.ids[math.random(#def.ids)]}`
 	s.Volume = def.volume * Sound.level(def.group) * (o.volume or 1)
+	s.TimePosition = def.start or 0
 	local range = def.speed
 	s.PlaybackSpeed = (o.speed or 1)
 		* (if range then range.Min + math.random() * (range.Max - range.Min) else 1)
@@ -75,6 +76,13 @@ function Sfx.play(name: string, options: Options?)
 			anchor:Destroy()
 		end
 	end)
+end
+
+-- Someone won the pot: a sweep of chips and two low plucked notes. Once a round at most.
+function Sfx.win(at: BasePart)
+	Sfx.play("chipClatter", { at = at, volume = 0.9 })
+	Sfx.play("pluck", { at = at })
+	task.delay(0.16, Sfx.play, "pluck", { at = at, speed = 1.335 }) -- a fourth up
 end
 
 -- Three quick rising notes: someone commented on a profile.

@@ -19,7 +19,6 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
-local Sound = require(ReplicatedStorage.Shared.Config.Sound)
 local GraphicsController = require(script.Parent.GraphicsController)
 local RoomCamera = require(script.Parent.RoomCamera)
 local SeatFx = require(script.Parent.SeatFx)
@@ -27,7 +26,6 @@ local Sfx = require(script.Parent.Sfx)
 
 local Entrances = {}
 
-local CHIME = "rbxasset://sounds/electronicpingshort.wav"
 local GOLD = Color3.fromRGB(212, 175, 55)
 local GOLD_SOFT = Color3.fromRGB(241, 210, 122)
 local PURPLE = Color3.fromRGB(123, 79, 224)
@@ -79,12 +77,7 @@ local function spotlight(player: Player, seat: BasePart)
 
 	local head = player.Character and player.Character:FindFirstChild("Head")
 	local at = if head and head:IsA("BasePart") then head else seat
-	local sound = Instance.new("Sound")
-	sound.SoundId = CHIME
-	sound.Volume = 0.4 * Sound.level("entrances")
-	sound.RollOffMaxDistance = 150
-	sound.Parent = lamp
-	sound:Play()
+	Sfx.play("spotlightHush", { at = at })
 	local burst = SeatFx.emitter(SeatFx.holder(folder, at.CFrame), {
 		Texture = SeatFx.SPARKLE,
 		Rate = 0,
