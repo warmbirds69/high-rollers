@@ -162,8 +162,8 @@ return function()
 			H.equal(SessionShop.ROUND_COOLDOWN > SessionShop.ROUND_TIMES.over, true, "rounds never overlap")
 		end)
 
-		H.test("VIP has four things to wear and the wheel eight emotes", function()
-			H.equal(#SessionShop.ofPass("vip"), 4, "VIP")
+		H.test("VIP has five things to wear and the wheel eight emotes", function()
+			H.equal(#SessionShop.ofPass("vip"), 5, "VIP")
 			local wheel = SessionShop.wheel()
 			H.equal(#wheel, 8, "wheel")
 			for _, item in wheel do

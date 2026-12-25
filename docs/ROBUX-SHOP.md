@@ -3,7 +3,7 @@
 The shop has two passes:
 - **VIP** (id 2133358512, already in `Config/Passes.luau`). The shop shows "Coming soon" until you
   put it on sale on Roblox (step 4), because Roblox only lets the game's owner do that.
-- **Pictures** (post Roblox pictures in chat and in comments). Id 2133217495, already in
+- **Pictures** (post Roblox pictures in chat and in comments, and with VIP on the back of your cards). Id 2133217495, already in
   `Config/Passes.luau`. To switch pictures off for everyone, set that id back to 0 and publish.
   Taking the pass off sale isn't enough: anyone who already owns it can still post.
 

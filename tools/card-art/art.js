@@ -50,6 +50,19 @@ const EMBLEM = {
     for (const [x, y] of [[26, -26], [20, 46], [0, 70], [-20, 46], [-26, -26]]) g.lineTo(x, y);
     g.fill();
   },
+  crown(g, c) {
+    g.fillStyle = c;
+    g.beginPath();
+    g.moveTo(-74, 34);
+    for (const [x, y] of [[-96, -46], [-48, -10], [0, -78], [48, -10], [96, -46], [74, 34]]) g.lineTo(x, y);
+    g.fill();
+    g.fillRect(-74, 46, 148, 22);
+    for (const [x, y, r] of [[-96, -56, 12], [0, -90, 14], [96, -56, 12]]) {
+      g.beginPath();
+      g.arc(x, y, r, 0, 7);
+      g.fill();
+    }
+  },
   anchor(g, c) {
     g.strokeStyle = g.fillStyle = c;
     g.lineWidth = 14;
@@ -100,6 +113,64 @@ function gradient(g, y0, y1, stops) {
 
 // Each back is drawn in a 500 x 700 box.
 const ROOMS = {
+  // Not a room: the VIP pass's own deck (Config/CardDecks), polished gold with a black crown seal.
+  Vip: {
+    emblem: 'crown', a: '#a3122f', b: '#17100a', pa: '#9c1330', pb: '#fff0c2', line: '#1a1108',
+    back(g) {
+      const metal = [[0, '#fff0b8'], [0.22, '#e3a92f'], [0.45, '#ffdf84'], [0.68, '#c98a1c'], [1, '#f7cf63']];
+      g.fillStyle = gradient(g, 0, 700, metal);
+      g.fillRect(0, 0, 500, 700);
+      rays(g, '#fff3c4', 40, 20, 0.32);
+      // Quilted lines with a stud where they cross.
+      g.strokeStyle = 'rgba(92,52,4,.55)';
+      g.lineWidth = 3;
+      for (let i = -12; i <= 20; i++)
+        for (const s of [-1, 1]) {
+          g.beginPath();
+          g.moveTo(i * 62.5, s > 0 ? 0 : 700);
+          g.lineTo(i * 62.5 + 375, s > 0 ? 700 : 0);
+          g.stroke();
+        }
+      // A black band round the edge, lined with gold.
+      g.strokeStyle = '#17100a';
+      g.lineWidth = 40;
+      g.strokeRect(20, 20, 460, 660);
+      g.strokeStyle = '#ffe08a';
+      g.lineWidth = 5;
+      g.strokeRect(24, 24, 452, 652);
+      g.strokeRect(44, 44, 412, 612);
+      // The seal: a black diamond with the crown, and VIP at both ends, the same upside down.
+      const diamond = (w, h, fill, line, width) => {
+        g.beginPath();
+        g.moveTo(250, 350 - h);
+        for (const [x, y] of [[250 + w, 350], [250, 350 + h], [250 - w, 350]]) g.lineTo(x, y);
+        g.closePath();
+        g.fillStyle = fill;
+        g.fill();
+        g.strokeStyle = line;
+        g.lineWidth = width;
+        g.stroke();
+      };
+      diamond(186, 250, '#17100a', '#fff0b8', 8);
+      diamond(162, 220, '#17100a', '#d49a2a', 4);
+      const gold = (y0, y1) => gradient(g, y0, y1, [[0, '#fff3c4'], [0.5, '#f3c14a'], [1, '#c98a1c']]);
+      for (const s of [1, -1]) {
+        g.save();
+        g.translate(250, 350);
+        g.scale(s, s);
+        g.fillStyle = gold(-150, -40);
+        g.font = '900 68px "Liberation Serif", Georgia, serif';
+        g.textAlign = 'center';
+        g.fillText('VIP', 0, -88);
+        g.restore();
+      }
+      g.save();
+      g.translate(250, 360);
+      g.scale(0.86, 0.86);
+      EMBLEM.crown(g, gold(-90, 70));
+      g.restore();
+    },
+  },
   Rooftop: {
     emblem: 'palm', a: '#ff4fa0', b: '#2fe0f5', pa: '#ff3d94', pb: '#24cfe6', line: '#0a0616', glow: '#26dcf2',
     back(g) {

@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local RoomThemes = require(ReplicatedStorage.Shared.Config.RoomThemes)
+local PictureRules = require(ReplicatedStorage.Shared.Social.PictureRules)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Joker = require(ReplicatedStorage.Shared.Games.Joker)
 local Create = require(script.Parent.Parent.Core.Create)
@@ -36,13 +37,18 @@ local ROOM_ART: { [string]: Rect } = {
 -- gold crown. Rooms can have their own colours and art (Config/RoomThemes). Every card has a Sheen layer: a soft light band whose offset the caller
 -- moves (PlayingCard.setSheen) so the card looks reflective.
 -- Strokes are sized relative to the card, so the 3D cards on the table match the hand.
-local function style(): RoomThemes.Cards
-	return RoomThemes.current().cards
+--
+-- Everything below that draws a card takes the `look` to draw it in: a player's own deck
+-- (Config/CardDecks), or nil for the room's.
+type Look = RoomThemes.Cards
+
+local function style(look: Look?): Look
+	return look or RoomThemes.current().cards
 end
 
 -- Puts one picture on `image`: the room's own if it has art, otherwise the HUD icon.
-local function applyArt(image: ImageLabel, name: string)
-	local sheet = style().art
+local function applyArt(image: ImageLabel, name: string, look: Look?)
+	local sheet = style(look).art
 	local rect = ROOM_ART[name]
 	if sheet == 0 or not rect then
 		Icons.applyArt(image, name)
@@ -54,11 +60,11 @@ local function applyArt(image: ImageLabel, name: string)
 	image.ScaleType = Enum.ScaleType.Fit
 end
 
-local function label(props)
+local function label(props, look: Look?)
 	return Create("TextLabel", {
 		BackgroundTransparency = 1,
 		TextScaled = true,
-		FontFace = style().font,
+		FontFace = style(look).font,
 		Text = props.Text,
 		TextColor3 = props.TextColor3 or Color3.new(1, 1, 1),
 		AnchorPoint = props.AnchorPoint,
@@ -68,9 +74,9 @@ local function label(props)
 	})
 end
 
-local function gold(props)
-	local l = label(props)
-	Create("UIGradient", { Color = style().letters, Rotation = 90, Parent = l })
+local function gold(props, look: Look?)
+	local l = label(props, look)
+	Create("UIGradient", { Color = style(look).letters, Rotation = 90, Parent = l })
 	return l
 end
 
@@ -90,8 +96,8 @@ local function scaledStroke(
 	})
 end
 
-local function base(holder: GuiObject, fill: Color3?)
-	local look = style()
+local function base(holder: GuiObject, fill: Color3?, deck: Look?)
+	local look = style(deck)
 	holder.BackgroundColor3 = fill or look.fill
 	holder.BackgroundTransparency = 0
 	holder.ClipsDescendants = true
@@ -104,25 +110,25 @@ local function base(holder: GuiObject, fill: Color3?)
 	-- A top-to-bottom grade so the fill isn't flat.
 	Create("UIGradient", {
 		Name = "Grade",
-		Color = ColorSequence.new(Color3.new(1, 1, 1), look.shade),
+		Color = ColorSequence.new(Color3.new(1, 1, 1), fill and look.backShade or look.shade),
 		Rotation = 90,
 		Parent = holder,
 	})
 end
 
 -- The suit symbol: art once it's uploaded, otherwise a text symbol.
-local function pip(suitIndex: number, props)
+local function pip(suitIndex: number, props, look: Look?)
 	if Icons.hasArt() then
 		local image = Create("ImageLabel", { BackgroundTransparency = 1, ZIndex = 3 })
-		applyArt(image, SUIT_ART[suitIndex + 1])
+		applyArt(image, SUIT_ART[suitIndex + 1], look)
 		for key, value in props do
 			image[key] = value
 		end
 		return image
 	end
 	props.Text = SUITS[suitIndex + 1]
-	props.TextColor3 = style().suits[suitIndex + 1]
-	return label(props)
+	props.TextColor3 = style(look).suits[suitIndex + 1]
+	return label(props, look)
 end
 
 -- The reflective band. PlayingCard.setSheen(holder, x) moves it (-1 .. 1).
@@ -164,7 +170,7 @@ function PlayingCard.setSheen(holder: Instance, x: number)
 end
 
 -- A portrait standing on the card's bottom rim; without art, a big letter.
-local function portrait(holder: GuiObject, name: string, fallback: string)
+local function portrait(holder: GuiObject, name: string, fallback: string, look: Look?)
 	if Icons.hasArt() then
 		local image = Create("ImageLabel", {
 			Name = "Portrait",
@@ -175,7 +181,7 @@ local function portrait(holder: GuiObject, name: string, fallback: string)
 			ZIndex = 2,
 			Parent = holder,
 		})
-		applyArt(image, name)
+		applyArt(image, name, look)
 	else
 		gold({
 			Text = fallback,
@@ -183,35 +189,41 @@ local function portrait(holder: GuiObject, name: string, fallback: string)
 			Position = UDim2.fromScale(0.5, 0.52),
 			Size = UDim2.fromScale(0.6, 0.42),
 			ZIndex = 2,
-		}).Parent =
+		}, look).Parent =
 			holder
 	end
 end
 
 -- Fills `holder` (any size, card aspect 5:7 looks best) with the card's face.
-function PlayingCard.face(holder: GuiObject, card: number)
+function PlayingCard.face(holder: GuiObject, card: number, look: Look?)
 	if card == Joker.JOKER then
-		base(holder)
-		portrait(holder, "joker", "★")
+		base(holder, nil, look)
+		portrait(holder, "joker", "★", look)
 		gold({
 			Text = "JOKER",
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.fromScale(0.5, 0.06),
 			Size = UDim2.fromScale(0.78, 0.15),
-		}).Parent =
+		}, look).Parent =
 			holder
 		PlayingCard.sheen(holder)
 		return
 	end
 	local rank = Joker.rankOf(card)
-	PlayingCard.drawFace(holder, Joker.RANK_LETTERS[rank], Joker.suitOf(card), COURT[rank])
+	PlayingCard.drawFace(holder, Joker.RANK_LETTERS[rank], Joker.suitOf(card), COURT[rank], look)
 	PlayingCard.sheen(holder)
 end
 
 -- `letter` (A, K, Q, J...) and suit 0-3 (♠ ♥ ♦ ♣). `court` is the portrait for J/Q/K
 -- (nil = a big pip, like an Ace).
-function PlayingCard.drawFace(holder: GuiObject, letter: string, suitIndex: number, court: string?)
-	base(holder)
+function PlayingCard.drawFace(
+	holder: GuiObject,
+	letter: string,
+	suitIndex: number,
+	court: string?,
+	look: Look?
+)
+	base(holder, nil, look)
 	local function index(corner: boolean)
 		Create("Frame", {
 			Name = "Index",
@@ -222,25 +234,25 @@ function PlayingCard.drawFace(holder: GuiObject, letter: string, suitIndex: numb
 			Rotation = if corner then 180 else 0,
 			ZIndex = 3,
 			Children = {
-				gold({ Text = letter, Size = UDim2.fromScale(1, 0.62) }),
+				gold({ Text = letter, Size = UDim2.fromScale(1, 0.62) }, look),
 				pip(suitIndex, {
 					Position = UDim2.fromScale(0.18, 0.62),
 					Size = UDim2.fromScale(0.64, 0.36),
-				}),
+				}, look),
 			},
 			Parent = holder,
 		})
 	end
 	index(false)
 	if court then
-		portrait(holder, court, letter)
+		portrait(holder, court, letter, look)
 	else
 		index(true)
 		pip(suitIndex, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
 			Size = UDim2.fromScale(0.52, 0.38),
-		}).Parent =
+		}, look).Parent =
 			holder
 	end
 end
@@ -255,14 +267,14 @@ function PlayingCard.standard(holder: GuiObject, card: number)
 end
 
 -- A Dealer's Run card: just a number, big enough to read from across the room.
-function PlayingCard.number(holder: GuiObject, value: number)
-	base(holder)
+function PlayingCard.number(holder: GuiObject, value: number, look: Look?)
+	base(holder, nil, look)
 	gold({
 		Text = tostring(value),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.84, 0.62),
-	}).Parent =
+	}, look).Parent =
 		holder
 	for _, corner in { false, true } do
 		gold({
@@ -270,21 +282,21 @@ function PlayingCard.number(holder: GuiObject, value: number)
 			AnchorPoint = if corner then Vector2.new(1, 1) else Vector2.zero,
 			Position = if corner then UDim2.fromScale(0.93, 0.965) else UDim2.fromScale(0.07, 0.035),
 			Size = UDim2.fromScale(0.24, 0.14),
-		}).Parent =
+		}, look).Parent =
 			holder
 	end
 	PlayingCard.sheen(holder)
 end
 
 -- A card with one word on it (STAY, LEAVE).
-function PlayingCard.word(holder: GuiObject, text: string, fill: Color3)
-	base(holder, fill)
+function PlayingCard.word(holder: GuiObject, text: string, fill: Color3, look: Look?)
+	base(holder, fill, look)
 	label({
 		Text = text,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.86, 0.34),
-	}).Parent =
+	}, look).Parent =
 		holder
 end
 
@@ -292,8 +304,8 @@ end
 -- (no `userId`) is Mr. Robot, as in the seats; that picture shows all of him, so only his
 -- head and chest are used.
 local ROBOT = "rbxthumb://type=BundleThumbnail&id=279&w=420&h=420"
-function PlayingCard.player(holder: GuiObject, name: string, userId: number?)
-	base(holder)
+function PlayingCard.player(holder: GuiObject, name: string, userId: number?, look: Look?)
+	base(holder, nil, look)
 	local picture = Create("ImageLabel", {
 		Name = "Picture",
 		BackgroundTransparency = 1,
@@ -308,12 +320,15 @@ function PlayingCard.player(holder: GuiObject, name: string, userId: number?)
 		picture.ImageRectOffset = Vector2.new(143, 95)
 		picture.ImageRectSize = Vector2.new(130, 130)
 	end
+	-- White, or the letters' colour on a light card.
+	local _, _, brightness = style(look).fill:ToHSV()
 	label({
 		Text = name,
+		TextColor3 = if brightness > 0.6 then style(look).letters.Keypoints[1].Value else nil,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.fromScale(0.5, 0.95),
 		Size = UDim2.fromScale(0.86, 0.24),
-	}).Parent =
+	}, look).Parent =
 		holder
 end
 
@@ -323,9 +338,29 @@ function PlayingCard.emblem(image: ImageLabel, tint: Color3)
 	image.ImageColor3 = tint
 end
 
-function PlayingCard.back(holder: GuiObject)
-	local look = style()
-	base(holder, look.back)
+function PlayingCard.back(holder: GuiObject, deck: Look?)
+	local look = style(deck)
+	base(holder, look.back, deck)
+	if look.picture then
+		-- The player's own picture, filling a gold frame.
+		Create("ImageLabel", {
+			Name = "Art",
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.82, 0.87),
+			Image = PictureRules.thumb(look.picture),
+			ScaleType = Enum.ScaleType.Crop,
+			ZIndex = 2,
+			Children = {
+				Create("UICorner", { CornerRadius = UDim.new(0.05, 0) }),
+				scaledStroke("Trim", Theme.Color.GoldBright, 0.03, Enum.BorderStrokePosition.Outer),
+			},
+			Parent = holder,
+		})
+		PlayingCard.sheen(holder)
+		return
+	end
 	if look.art ~= 0 then
 		local picture = Create("ImageLabel", {
 			Name = "Art",
@@ -337,7 +372,7 @@ function PlayingCard.back(holder: GuiObject)
 			Children = { Create("UICorner", { CornerRadius = UDim.new(0.06, 0) }) },
 			Parent = holder,
 		})
-		applyArt(picture, "back")
+		applyArt(picture, "back", deck)
 		picture.ScaleType = Enum.ScaleType.Stretch
 		PlayingCard.sheen(holder)
 		return
@@ -387,16 +422,16 @@ function PlayingCard.back(holder: GuiObject)
 end
 
 -- A card-sized Frame for UI lists.
-function PlayingCard.new(card: number?, width: number, order: number?): Frame
+function PlayingCard.new(card: number?, width: number, order: number?, look: Look?): Frame
 	local frame = Create("Frame", {
 		Name = "Card",
 		Size = UDim2.fromOffset(width, math.floor(width * 1.4)),
 		LayoutOrder = order or 0,
 	})
 	if card then
-		PlayingCard.face(frame, card)
+		PlayingCard.face(frame, card, look)
 	else
-		PlayingCard.back(frame)
+		PlayingCard.back(frame, look)
 	end
 	return frame
 end

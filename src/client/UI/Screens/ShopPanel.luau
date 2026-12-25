@@ -18,6 +18,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local RunService = game:GetService("RunService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local CardDecks = require(ReplicatedStorage.Shared.Config.CardDecks)
 local SessionShop = require(ReplicatedStorage.Shared.Config.SessionShop)
 local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
 local Passes = require(ReplicatedStorage.Shared.Config.Passes)
@@ -34,9 +35,12 @@ local Tabs = require(script.Parent.Parent.Components.Tabs)
 local Button = require(script.Parent.Parent.Components.Button)
 local Chip = require(script.Parent.Parent.Components.Chip)
 local PassCard = require(script.Parent.Parent.Components.PassCard)
+local PicturePicker = require(script.Parent.Parent.Components.PicturePicker)
+local PlayingCard = require(script.Parent.Parent.Components.PlayingCard)
 local Glint = require(script.Parent.Parent.Components.Glint)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local DrinkModels = require(script.Parent.Parent.Parent.Controllers.DrinkModels)
+local CardPicturePanel = require(script.Parent.CardPicturePanel)
 local PanelHost = require(script.Parent.PanelHost)
 
 local ShopPanel = {}
@@ -156,6 +160,15 @@ local function drinkPicture(item): GuiObject?
 	return view
 end
 
+-- The back of the deck, with your own picture if you put one on it.
+local function deckPicture(item): GuiObject
+	local picture = CardDecks.pictureOf(Players.LocalPlayer.UserId)
+	local back = PlayingCard.new(nil, 28, nil, CardDecks.get(item.id, picture))
+	back.AnchorPoint = Vector2.new(0.5, 0.5)
+	back.Position = UDim2.fromScale(0.5, 0.5)
+	return back
+end
+
 local function swatch(item): Frame
 	local frame = Create("Frame", {
 		BackgroundColor3 = Theme.Color.CardRaised,
@@ -169,6 +182,7 @@ local function swatch(item): Frame
 	end
 	local art = SWATCH_ART[item.id] or SWATCH_ART[item.category] or "star"
 	local image = (item.category == "drink" and drinkPicture(item))
+		or (item.category == "cards" and deckPicture(item))
 		or Style.art(art, 38, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
@@ -310,6 +324,9 @@ local function chipRow(item, order: number, owned: boolean, worn: boolean): Fram
 	local price = ChipRules.format(item.price)
 
 	if owned then
+		if item.category == "cards" and PicturePicker.access() ~= "none" then
+			actionButton("Picture", "secondary", 1, CardPicturePanel.open).Parent = actions
+		end
 		if isWorn then
 			if worn then
 				actionButton("Worn", "secondary", 2, function()

@@ -20,7 +20,7 @@ local PictureIcon = require(script.Parent.PictureIcon)
 
 local PassCard = {}
 
-local HEIGHT = 228
+local HEIGHT = 248
 local PICTURE = 196
 local INSET = (HEIGHT - PICTURE) / 2
 local STAGE_W = 156 -- what you get, on the right

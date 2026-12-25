@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local CardDecks = require(ReplicatedStorage.Shared.Config.CardDecks)
 local RoomThemes = require(ReplicatedStorage.Shared.Config.RoomThemes)
 local PlayingCard = require(script.Parent.Parent.UI.Components.PlayingCard)
 local ChipStacks = require(script.Parent.ChipStacks)
@@ -45,6 +46,7 @@ export type Card = {
 	size: Vector3,
 	scale: number,
 	lift: number,
+	deck: CardDecks.Look?, -- of whoever holds it; nil = the room's
 }
 type Glide = {
 	from: CFrame,
@@ -127,10 +129,33 @@ end
 
 TableKit.dealerYaw = dealerYaw
 
--- Puts something on the front of a card; a card starts with only a back. `sharp`: less than
--- usual lets text grow bigger on it.
-function TableKit.showFace(card: Card, draw: (Frame) -> (), sharp: number?)
-	side(card.part, Enum.NormalId.Top, draw, sharp or SHARP)
+-- Puts something on the front of a card, in the deck it belongs to; a card starts with only a
+-- back. `sharp`: less than usual lets text grow bigger on it.
+function TableKit.showFace(card: Card, draw: (Frame, CardDecks.Look?) -> (), sharp: number?)
+	side(card.part, Enum.NormalId.Top, function(holder)
+		draw(holder, card.deck)
+	end, sharp or SHARP)
+end
+
+local function drawBack(card: Card)
+	local old = card.part:FindFirstChild(Enum.NormalId.Bottom.Name)
+	if old then
+		old:Destroy()
+	end
+	card.part.Color = (card.deck or RoomThemes.current().cards).edge
+	side(card.part, Enum.NormalId.Bottom, function(holder)
+		PlayingCard.back(holder, card.deck)
+	end, SHARP)
+end
+
+-- The card is now this player's (a UserId), so it turns into one of their deck. Call it before
+-- showFace. Whenever a card changes hands, or its back would tell where it came from.
+function TableKit.give(card: Card, userId: number?)
+	local deck = CardDecks.of(userId)
+	if deck ~= card.deck then
+		card.deck = deck
+		drawBack(card)
+	end
 end
 
 TableKit.place = place
@@ -317,18 +342,26 @@ function TableKit.new(name: string, clearArea: (number) -> (number, number))
 
 	---------------------------------------------------------------- cards
 
-	-- Face down until it is turned; showFace puts something on the other side.
-	function kit.newCard(size: Vector3, from: CFrame): Card
+	-- Face down until it is turned; showFace puts something on the other side. `userId`: of the
+	-- player it belongs to, if any.
+	function kit.newCard(size: Vector3, from: CFrame, userId: number?): Card
 		local part = Instance.new("Part")
 		part.Name = "TableCard"
-		part.Color = RoomThemes.current().cards.edge
 		part.Material = Enum.Material.SmoothPlastic
 		part.Anchored = true
 		part.CanCollide = false
 		part.CanQuery = false
 		part.CanTouch = false
-		side(part, Enum.NormalId.Bottom, PlayingCard.back, SHARP)
-		local card: Card = { part = part, at = from, turn = math.pi, size = size, scale = 1, lift = 0 }
+		local card: Card = {
+			part = part,
+			at = from,
+			turn = math.pi,
+			size = size,
+			scale = 1,
+			lift = 0,
+			deck = CardDecks.of(userId),
+		}
+		drawBack(card)
 		place(card)
 		part.Parent = folder
 		return card
@@ -554,8 +587,8 @@ function TableKit.new(name: string, clearArea: (number) -> (number, number))
 		end
 	end
 
-	-- Someone has picked: their card slides out, face down.
-	function kit.layPick(index: number)
+	-- Someone (`userId`) has picked: their card slides out, face down.
+	function kit.layPick(index: number, userId: number?)
 		local s = stage :: Stage
 		local seat = seats[index]
 		if not seat or seat.pick then
@@ -565,7 +598,7 @@ function TableKit.new(name: string, clearArea: (number) -> (number, number))
 		-- It lies the right way up for the camera, not for the player: everyone reads it at once.
 		local spot = area.CFrame * Vector3.new(-0.48, area.Size.Y / 2 + PICK.Y / 2 + 0.01, 0)
 		local edge = area.CFrame * Vector3.new(-0.48, 0.5, area.Size.Z / 2 + 1)
-		local card = kit.newCard(PICK, CFrame.new(edge) * s.frame.Rotation)
+		local card = kit.newCard(PICK, CFrame.new(edge) * s.frame.Rotation, userId)
 		seat.pick = card
 		kit.move(card, 0.3, { to = CFrame.new(spot) * s.frame.Rotation, hop = 0.3 })
 		Sfx.play("cardDeal", { at = spot, volume = 0.7 })

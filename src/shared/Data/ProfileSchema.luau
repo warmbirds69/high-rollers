@@ -40,7 +40,8 @@ export type Equipped = { border: string, frame: string, title: string }
 -- Chip-shop items (Config/SessionShop ids) bought with Table Chips and kept for good.
 -- owned: item ids; worn: category -> item id ("" or missing = none). worn can also name an
 -- item from a game pass, which is never in owned: ownership is checked when it's put on.
-export type Keepsakes = { owned: { string }, worn: { [string]: string } }
+-- cardPicture: the Roblox picture on the back of their deck (server CardPictures), 0 = none.
+export type Keepsakes = { owned: { string }, worn: { [string]: string }, cardPicture: number }
 
 -- What the hourly chip limits have paid out already (Room/ChipRules). Saved, so changing
 -- server doesn't start a new hour. windowStart and soloPrizes are os.time().
@@ -119,7 +120,7 @@ function ProfileSchema.new(now: number): Profile
 		economy = ProfileSchema.newEconomy(),
 		settings = ProfileSchema.defaultSettings(),
 		cosmetics = { border = "", frame = "", title = "" },
-		keepsakes = { owned = {}, worn = {} },
+		keepsakes = { owned = {}, worn = {}, cardPicture = 0 },
 	}
 end
 
@@ -241,11 +242,12 @@ local function unusedPlays(value: any): number
 end
 
 local function keepsakes(value: any): Keepsakes
-	local result: Keepsakes = { owned = {}, worn = {} }
+	local result: Keepsakes = { owned = {}, worn = {}, cardPicture = 0 }
 	if type(value) ~= "table" then
 		return result
 	end
 	result.owned = ids(value.owned)
+	result.cardPicture = count(value.cardPicture)
 	if type(value.worn) == "table" then
 		local count = 0
 		for category, id in value.worn do

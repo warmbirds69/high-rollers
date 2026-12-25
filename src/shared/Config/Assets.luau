@@ -29,5 +29,7 @@ Assets.RoomRooftop = 121831735974397
 Assets.CardsYacht = 123090106302263
 Assets.CardsSkyJet = 106527875738547
 Assets.CardsRooftop = 123707758321376
+-- The same for the VIP deck (Config/CardDecks).
+Assets.CardsVip = 90727315116217
 
 return table.freeze(Assets)

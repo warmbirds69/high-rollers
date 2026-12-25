@@ -196,11 +196,14 @@ local function setPictures(fly: boolean)
 		local _, goal, scale = slot(card, #owners)
 		local p = state.players[owner]
 		local from = CFrame.new(seat.area.Position + Vector3.new(0, 0.4, 0)) * goal.Rotation
-		local picture = kit.newCard(PICTURE, if fly then from else goal)
+		if cards[card] then
+			TableKit.give(cards[card], p.id)
+		end
+		local picture = kit.newCard(PICTURE, if fly then from else goal, p.id)
 		picture.turn = 0
 		picture.scale = if fly then scale * 0.6 else scale
-		TableKit.showFace(picture, function(holder)
-			PlayingCard.player(holder, p.name, if p.bot then nil else p.id)
+		TableKit.showFace(picture, function(holder, look)
+			PlayingCard.player(holder, p.name, if p.bot then nil else p.id, look)
 		end)
 		TableKit.place(picture)
 		pictures[card] = picture
@@ -339,8 +342,8 @@ local function onFlip()
 		end
 		kit.at(beats[k], function()
 			local own = cards[card]
-			TableKit.showFace(own, function(holder)
-				PlayingCard.number(holder, final.cards[card])
+			TableKit.showFace(own, function(holder, look)
+				PlayingCard.number(holder, final.cards[card], look)
 			end, NUMBER_SHARP)
 			kit.move(own, FinalCard.FLIP, { turn = 0, hop = 0.35 })
 			Sfx.play("cardDeal", { at = own.at.Position, volume = 1.3, speed = 0.85 })

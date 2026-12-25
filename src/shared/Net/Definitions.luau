@@ -557,6 +557,29 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 5, refillPerSecond = 0.5 },
 	},
 
+	-- Put a picture (asset id) on the back of your Gold Deck, 0 = plain gold. Needs both passes.
+	-- { ok, message?, wait? }
+	Deck_SetPicture = {
+		kind = "Function",
+		from = "Client",
+		args = { Validate.number({ min = 0, max = PictureRules.MAX_ID, integer = true }) },
+		rate = { capacity = 3, refillPerSecond = 0.2 },
+	},
+
+	-- Take the picture off this player's cards (userId) until the room closes: host and mods.
+	Deck_RemovePicture = {
+		kind = "Function",
+		from = "Client",
+		args = { USER_ID },
+		rate = { capacity = 5, refillPerSecond = 0.5 },
+	},
+
+	-- Every card picture here that you may see: { { userId, image } }.
+	Deck_Pictures = {
+		kind = "Event",
+		from = "Server",
+	},
+
 	-- A picture for the chat: { number, by, display, image, reply: key? }.
 	Picture_Show = {
 		kind = "Event",

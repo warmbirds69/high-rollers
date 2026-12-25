@@ -6,6 +6,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local CardDecks = require(ReplicatedStorage.Shared.Config.CardDecks)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Create = require(script.Parent.Parent.Core.Create)
 local Layers = require(script.Parent.Parent.Core.Layers)
@@ -28,6 +29,7 @@ export type Look = {
 	mark: number?, -- the card with an edge round it
 	markColor: Color3?,
 	live: boolean, -- can be tapped
+	deck: CardDecks.Look?, -- of whoever holds the cards; nil = the room's
 }
 
 function CardHand.width(count: number): number
@@ -49,6 +51,7 @@ function CardHand.new(name: string, parent: Instance, onPress: (number) -> ())
 
 	local buttons = {}
 	local drawn = "" -- the cards the buttons were made for
+	local drawnDeck: CardDecks.Look? = nil
 	local live, keysOn = false, false
 
 	local function press(i: number)
@@ -77,13 +80,13 @@ function CardHand.new(name: string, parent: Instance, onPress: (number) -> ())
 		end
 	end
 
-	local function rebuild(cards: { number | false })
+	local function rebuild(cards: { number | false }, deck: CardDecks.Look?)
 		for _, b in buttons do
 			b.button:Destroy()
 		end
 		buttons = {}
 		for i, card in cards do
-			local face = PlayingCard.new(if card then card else nil, CARD_W)
+			local face = PlayingCard.new(if card then card else nil, CARD_W, nil, deck)
 			local edge = Create("UIStroke", {
 				Thickness = 4,
 				Enabled = false,
@@ -121,9 +124,9 @@ function CardHand.new(name: string, parent: Instance, onPress: (number) -> ())
 			end)(),
 			","
 		)
-		if key ~= drawn then
-			drawn = key
-			rebuild(look.cards)
+		if key ~= drawn or look.deck ~= drawnDeck then
+			drawn, drawnDeck = key, look.deck
+			rebuild(look.cards, look.deck)
 		end
 		live = look.live
 		root.Visible = #look.cards > 0

@@ -184,6 +184,7 @@ local function layHand(index: number, time: number)
 	end
 	local target = state.phase == "pull" and state.from == index
 	for k, card in hand do
+		TableKit.give(card, state.players[index].id) -- one that was pulled mustn't stand out
 		kit.move(card, time, { to = handSlot(seat.area, k, #hand, target and state.lift == k) })
 	end
 	if target then
@@ -209,8 +210,8 @@ local function gather(index: number)
 	end)
 end
 
-local function newCard(from: CFrame): TableKit.Card
-	return kit.newCard(CARD, from)
+local function newCard(from: CFrame, index: number): TableKit.Card
+	return kit.newCard(CARD, from, state.players[index].id)
 end
 
 -- Gives everyone as many cards as they hold, without any show.
@@ -223,7 +224,7 @@ local function setHands()
 			kit.drop(table.remove(hand) :: TableKit.Card)
 		end
 		while seat and #hand < p.cards do
-			table.insert(hand, newCard(handSlot(seat.area, #hand + 1, p.cards, false)))
+			table.insert(hand, newCard(handSlot(seat.area, #hand + 1, p.cards, false), i))
 		end
 	end
 end
@@ -315,7 +316,7 @@ local function onDeal()
 			end
 			local goal = handSlot(seat.area, deal.slot, deal.of, false)
 			local hand = if deck then deck:hand() else kit.spot(0, 1.5, -7).Position
-			local card = newCard(CFrame.new(hand) * goal.Rotation)
+			local card = newCard(CFrame.new(hand) * goal.Rotation, deal.player)
 			hands[deal.player] = hands[deal.player] or {}
 			hands[deal.player][deal.slot] = card
 			kit.move(card, 0.32, { to = goal, hop = 0.6 })
@@ -348,8 +349,9 @@ local function showPair(pulled: TableKit.Card, own: TableKit.Card, area: BasePar
 	local middle = before(area, 0, PAIR_IN, 0.05)
 	local across = frame.RightVector * CARD.X * PAIR_SIZE * 0.53
 	for k, card in { pulled, own } do
-		TableKit.showFace(card, function(holder)
-			PlayingCard.face(holder, flip.pair[k])
+		TableKit.give(card, state.players[flip.to].id)
+		TableKit.showFace(card, function(holder, look)
+			PlayingCard.face(holder, flip.pair[k], look)
 		end)
 		kit.move(card, MEET, {
 			to = CFrame.new(middle + across * (if k == 1 then -1 else 1)) * frame,
@@ -425,6 +427,7 @@ local function onShow()
 		return
 	end
 	table.insert(to, card)
+	TableKit.give(card, state.players[flip.to].id)
 	kit.move(card, 0.5, { to = handSlot(seat.area, #to, #to, false), hop = 0.8 })
 	kit.at(0.55, function()
 		JokerHud.reveal()
@@ -476,8 +479,8 @@ local function onJoker()
 			Sfx.play("heartbeat")
 		end)
 	end
-	TableKit.showFace(card, function(holder)
-		PlayingCard.face(holder, Joker.JOKER)
+	TableKit.showFace(card, function(holder, look)
+		PlayingCard.face(holder, Joker.JOKER, look)
 	end)
 	kit.at(Joker.TURN_TIME, function()
 		kit.move(card, 0.3, { turn = 0, hop = 0.5 })

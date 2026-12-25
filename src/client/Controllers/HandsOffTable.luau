@@ -274,7 +274,7 @@ local function onShow()
 	end
 	for i, p in state.players do
 		if p.live then
-			kit.layPick(i) -- whoever ran out of time had one picked for them
+			kit.layPick(i, p.id) -- whoever ran out of time had one picked for them
 		end
 	end
 	kit.watchTable()
@@ -289,8 +289,8 @@ local function onShow()
 					seat.pick = nil
 					table.insert(piles[index].cards, card)
 					local p = state.players[who]
-					TableKit.showFace(card, function(holder)
-						PlayingCard.player(holder, p.name, if p.bot then nil else p.id)
+					TableKit.showFace(card, function(holder, deck)
+						PlayingCard.player(holder, p.name, if p.bot then nil else p.id, deck)
 					end)
 					local goal, size = grabSpot(index, k, #outcome.who)
 					kit.move(
@@ -375,7 +375,7 @@ local function onState(new: any)
 	if state.phase == "pick" then
 		for i, p in state.players do
 			if p.locked then
-				kit.layPick(i)
+				kit.layPick(i, p.id)
 			end
 		end
 	end
