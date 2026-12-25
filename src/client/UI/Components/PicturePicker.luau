@@ -14,6 +14,7 @@ local PictureRules = require(ReplicatedStorage.Shared.Social.PictureRules)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
+local Viewport = require(script.Parent.Parent.Core.Viewport)
 local TextField = require(script.Parent.TextField)
 local Picture = require(script.Parent.Picture)
 
@@ -28,6 +29,7 @@ local PicturePicker = {}
 local PREVIEW = 180
 local COLUMNS = 4
 local GRID_H = 200
+local PHONE_GRID_H = 150 -- keeps the button under it on the screen
 local GAP = 6
 local MAX_RECENT = 12
 local TYPING_PAUSE = 0.6
@@ -102,7 +104,7 @@ function PicturePicker.new(start: number?, layoutOrder: number?): PicturePicker
 		Name = "Grid",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, GRID_H),
+		Size = UDim2.new(1, 0, 0, if Viewport.isPhone() then PHONE_GRID_H else GRID_H),
 		CanvasSize = UDim2.fromOffset(0, 0),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollBarThickness = 4,
@@ -114,7 +116,8 @@ function PicturePicker.new(start: number?, layoutOrder: number?): PicturePicker
 		Children = {
 			Style.padding(3), -- room for the gold rim, which the frame would cut off
 			Create("UIGridLayout", {
-				CellSize = UDim2.new(1 / COLUMNS, -math.ceil(GAP * (COLUMNS - 1) / COLUMNS), 0, 0),
+				-- The height only has to be larger than the width: the ratio below makes it square.
+				CellSize = UDim2.new(1 / COLUMNS, -math.ceil(GAP * (COLUMNS - 1) / COLUMNS), 0, 400),
 				CellPadding = UDim2.fromOffset(GAP, GAP),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 				Children = { Create("UIAspectRatioConstraint", { AspectRatio = 1 }) },

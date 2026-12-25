@@ -3,8 +3,10 @@
 The shop has two passes:
 - **VIP** (id 2133358512, already in `Config/Passes.luau`). The shop shows "Coming soon" until you
   put it on sale on Roblox (step 4), because Roblox only lets the game's owner do that.
-- **Pictures** (post Roblox pictures in chat and in comments). It has no id yet, so in the live game
-  it is hidden and nobody can post pictures. Read the next part before you create it.
+- **Pictures** (post Roblox pictures in chat and in comments). It exists on Roblox (id 2133217495), but
+  the id is left out of `Config/Passes.luau` on purpose until the new age rating is in. Until then
+  it is hidden in the live game and nobody can post pictures. Taking it off sale isn't enough:
+  anyone who already owns it could still post.
 
 ## Before the Pictures pass goes live
 

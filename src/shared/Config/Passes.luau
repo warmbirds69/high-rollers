@@ -28,7 +28,7 @@ local list: { Pass } = {
 		art = "crown",
 	},
 	{
-		-- Before giving this a passId: docs/ROBUX-SHOP.md (it changes the game's age rating).
+		-- Its id is 2133217495. Stays 0 until the 16+ age rating is in: docs/ROBUX-SHOP.md.
 		id = "pictures",
 		passId = 0,
 		attribute = "HR_Pictures",

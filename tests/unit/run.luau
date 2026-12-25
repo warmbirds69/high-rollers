@@ -33,6 +33,7 @@ for _, suite in
 		require("./Leaderboards.spec"),
 		require("./Cosmetics.spec"),
 		require("./Chips.spec"),
+		require("./ReplyRules.spec"),
 		require("./SightLines.spec"),
 		require("./ChipSpots.spec"),
 		require("./PuffTimes.spec"),

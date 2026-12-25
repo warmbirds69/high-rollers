@@ -8,9 +8,17 @@ In Studio use **Test > Clients and Servers** with 2 players (room place).
 3. Type a word, such as `cat`. Pictures from Roblox appear; tap one to pick it (gold edge).
    **More** at the end loads the next ones. Pasting a decal's link or ID works too.
 4. **Send picture**: both players see it in the chat. The button then counts down one minute.
-5. Hover the picture (tap on a phone) and press **Remove**. Whoever sent it, the host and mods can;
+5. Point at the picture (tap on a phone) and press **Remove**. Whoever sent it, the host and mods can;
    a mod can't remove the host's.
 6. Host: **Manage > Pictures in chat** off. The picture button goes away for everyone.
+
+## Replies (written messages and pictures)
+1. Computer: point at a message and click it, or its **Reply** button. "Replying to ..." shows.
+2. Phone: swipe the message to the left until the gold "Reply" is clear, then let go. A tap shows
+   the **Reply** button (and **Remove** on pictures you may remove).
+3. Type the answer, or press the picture button to answer with a picture. The quote above it has
+   the first words, or a small copy of the picture. Removing that picture empties its quotes.
+4. Scrolling the chat up and down must not start a reply.
 
 ## Comments
 1. Click another player, **Leave a comment**, **Add a picture**, and pick one. Words are optional.
