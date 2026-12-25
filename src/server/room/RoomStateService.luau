@@ -16,12 +16,14 @@
 -- When the host leaves, ModerationService passes the room on. Whoever created the room is
 -- host again when they come back.
 
+local LocalizationService = game:GetService("LocalizationService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Environments = require(ReplicatedStorage.Shared.Config.Environments)
 local Activities = require(ReplicatedStorage.Shared.Config.Activities)
 local PictureRules = require(ReplicatedStorage.Shared.Social.PictureRules)
+local ServerList = require(ReplicatedStorage.Shared.Room.ServerList)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local MapLoader = require(script.Parent.MapLoader)
@@ -188,8 +190,18 @@ end
 -- Public rooms report themselves to the Lounge browser (RoomIndex); a room that turns private
 -- is taken off the list.
 local function startListing(current: RoomRecords.Record, activityId: string)
+	local countryOf: { [Player]: string } = {}
 	local function entry(): RoomIndex.Entry
 		local host = Players:GetPlayerByUserId(RoomStateService.hostUserId())
+		local guests: { number } = {}
+		local codes: { string } = {}
+		for _, player in Players:GetPlayers() do
+			if player ~= host and #guests < ServerList.GUESTS_SHOWN then
+				table.insert(guests, player.UserId)
+			end
+			table.insert(codes, countryOf[player] or "")
+		end
+		local playing = folder:GetAttribute("Game")
 		return {
 			id = current.privateServerId,
 			name = current.name,
@@ -200,6 +212,13 @@ local function startListing(current: RoomRecords.Record, activityId: string)
 			players = #Players:GetPlayers(),
 			maxPlayers = Players.MaxPlayers,
 			updatedAt = os.time(),
+			hostDisplayName = if host then host.DisplayName else nil,
+			createdAt = current.createdAt,
+			game = if type(playing) == "string" then playing else "",
+			language = if host then ServerList.languageOf(host.LocaleId) else "",
+			guests = guests,
+			-- A lone player's country would be the host's, so it waits for company.
+			countries = if #codes >= 2 then ServerList.tally(codes) else {},
 		}
 	end
 	local closing = false
@@ -230,8 +249,29 @@ local function startListing(current: RoomRecords.Record, activityId: string)
 		end)
 	end
 	relist = publishSoon
-	Players.PlayerAdded:Connect(publishSoon)
-	Players.PlayerRemoving:Connect(publishSoon)
+	-- Kept only while the player is here, and only ever sent out as totals.
+	local function findCountry(player: Player)
+		local ok, code = pcall(function()
+			return LocalizationService:GetCountryRegionForPlayerAsync(player)
+		end)
+		if ok and type(code) == "string" and player.Parent == Players then
+			countryOf[player] = code
+			publishSoon()
+		end
+	end
+	Players.PlayerAdded:Connect(function(player)
+		publishSoon()
+		findCountry(player)
+	end)
+	for _, player in Players:GetPlayers() do
+		task.spawn(findCountry, player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		countryOf[player] = nil
+		publishSoon()
+	end)
+	folder:GetAttributeChangedSignal("Game"):Connect(publishSoon)
+	folder:GetAttributeChangedSignal("HostUserId"):Connect(publishSoon)
 	task.spawn(function()
 		while not closing do
 			report()

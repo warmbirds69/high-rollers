@@ -133,14 +133,14 @@ function UIController.start()
 	UIController.createRoom = createRoom
 	topBar.ServersActivated:Connect(function()
 		local open = PanelHost.current()
-		if open == browser.games or open == browser.rooms then
+		if open == browser.panel then
 			PanelHost.hide()
 		else
-			browser.openGames()
+			browser.open()
 		end
 	end)
 	PanelHost.Changed:Connect(function(panel)
-		topBar:setServersOpen(panel ~= nil and (panel == browser.games or panel == browser.rooms))
+		topBar:setServersOpen(panel == browser.panel)
 	end)
 
 	-- Players panel (players count in the top bar): seated, audience, seat picker.
