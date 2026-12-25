@@ -195,7 +195,7 @@ local Definitions: { [string]: Definition } = {
 	},
 
 	-- Hands Off. State: the whole match (everyone sees the same; other people's picks are only
-	-- in it once all of them are shown). Pick: the round it is for, and which pile.
+	-- in it once all of them are shown). Pick: which pick this is for, and which pile.
 	Grab_State = {
 		kind = "Event",
 		from = "Server",
@@ -217,6 +217,21 @@ local Definitions: { [string]: Definition } = {
 		from = "Server",
 	},
 	Run_Pick = {
+		kind = "Event",
+		from = "Client",
+		args = {
+			Validate.number({ min = 1, max = 9999, integer = true }),
+			Validate.boolean(),
+		},
+		rate = { capacity = 4, refillPerSecond = 1 },
+	},
+
+	-- Meltdown. The same as Dealer's Run: true to leave.
+	Melt_State = {
+		kind = "Event",
+		from = "Server",
+	},
+	Melt_Pick = {
 		kind = "Event",
 		from = "Client",
 		args = {

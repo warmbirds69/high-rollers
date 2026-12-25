@@ -19,6 +19,7 @@ for _, suite in
 		require("./BoardService.spec"),
 		require("./CalledBluff.spec"),
 		require("./HandsOff.spec"),
+		require("./Meltdown.spec"),
 		require("./DealersRun.spec"),
 		require("./HostActions.spec"),
 		require("./RaisedHands.spec"),

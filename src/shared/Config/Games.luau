@@ -6,6 +6,7 @@ local Assets = require(script.Parent.Assets)
 local CalledBluff = require(script.Parent.Parent.Games.CalledBluff)
 local DealersRun = require(script.Parent.Parent.Games.DealersRun)
 local HandsOff = require(script.Parent.Parent.Games.HandsOff)
+local Meltdown = require(script.Parent.Parent.Games.Meltdown)
 
 export type Game = {
 	id: string,
@@ -27,6 +28,16 @@ local list: { Game } = {
 		art = "cards",
 		min = DealersRun.MIN_PLAYERS,
 		max = DealersRun.MAX_PLAYERS,
+		bots = 8,
+	},
+	{
+		id = "Meltdown",
+		name = "Meltdown",
+		how = "The pile grows and the reactor melts. Leave with your share before it blows.",
+		picture = Assets.GameMeltdown,
+		art = "star",
+		min = Meltdown.MIN_PLAYERS,
+		max = Meltdown.MAX_PLAYERS,
 		bots = 8,
 	},
 	{
