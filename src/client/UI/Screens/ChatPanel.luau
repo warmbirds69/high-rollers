@@ -7,11 +7,10 @@
 -- Look: no panel box. Messages sit straight over the room with a soft text shadow and
 -- get a dark backing only when hovered, like the reference.
 --
--- Replies: hover a message (tap on touch) and press Reply. The reply is sent with
--- Metadata "hr.reply:<MessageId>" and every client draws the quoted strip from the
--- message it already received, so quotes only ever show text Roblox has filtered.
--- Metadata from other clients is treated as untrusted: anything that isn't that exact
--- shape, or points at a message we don't have, just shows no quote.
+-- Replies: click a message or picture, or swipe it to the left on touch (a tap shows its
+-- buttons). The answer can be words or a picture. It carries only the key of what it answers
+-- (ReplyRules) and every client draws the quoted strip from what it already received, so
+-- quotes only ever show what Roblox let this player see. An unknown key shows no quote.
 --
 -- A reply to one of your own messages is drawn in gold, on your screen only.
 --
@@ -52,6 +51,7 @@ local ProfilePanel = require(script.Parent.ProfilePanel)
 local PicturePanel = require(script.Parent.PicturePanel)
 local BoardRules = require(ReplicatedStorage.Shared.Social.BoardRules)
 local PictureRules = require(ReplicatedStorage.Shared.Social.PictureRules)
+local ReplyRules = require(ReplicatedStorage.Shared.Social.ReplyRules)
 local Sfx = require(script.Parent.Parent.Parent.Controllers.Sfx)
 
 local ChatPanel = {}
@@ -71,8 +71,10 @@ local BANNER_H = 30
 local MAX_ROWS = 120
 local GROUP_SECONDS = 120
 local MAX_LENGTH = 200
+local PILL_H = 28 -- the Reply and Remove buttons
+local PHONE_PILL_H = 38 -- phones shrink the whole column
+local SWIPE_BACK = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local PICTURE = 200 -- posted pictures are squares this big, or less in a narrower column
-local REPLY_PREFIX = "hr.reply:"
 
 local SHADOW = Color3.new(0, 0, 0)
 local SHADOW_T = 0.55
@@ -94,7 +96,7 @@ export type ChatPanel = {
 	isTyping: (self: ChatPanel) -> boolean,
 }
 
-type Record = { userId: number, name: string, text: string, color: Color3 }
+type Record = { userId: number, name: string, text: string, color: Color3, image: number? }
 
 local function hostUserId(): number
 	local room = ReplicatedStorage:FindFirstChild("HR_Room")
@@ -167,6 +169,7 @@ function ChatPanel.new(): ChatPanel
 	local received = Signal.new() :: Signal.Signal<>
 	local touchOnly = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 	local width = if Viewport.isPhone() then PHONE_WIDTH else WIDTH
+	local pillHeight = if Viewport.isPhone() then PHONE_PILL_H else PILL_H
 	local ROW_W = width - SCROLLBAR - EDGE * 2
 	local TEXT_W = ROW_W - ROW_PAD_X * 2 - GUTTER
 
@@ -238,7 +241,6 @@ function ChatPanel.new(): ChatPanel
 		Position = UDim2.fromScale(0.5, 0.5),
 		Parent = addPicture.Instance,
 	})
-	addPicture.Activated:Connect(PicturePanel.open)
 	local function showPictureButton()
 		local room = ReplicatedStorage:FindFirstChild("HR_Room")
 		local off = room ~= nil and room:GetAttribute(PictureRules.OFF_ATTRIBUTE) == true
@@ -378,7 +380,8 @@ function ChatPanel.new(): ChatPanel
 		list.Size = UDim2.new(1, 0, 1, -(INPUT_H + 8 + (if record then BANNER_H + 4 else 0)))
 		if record then
 			local safe = string.gsub(record.name, "[<>&]", "")
-			bannerText.Text = `Replying to <b>{safe}</b>`
+			local whose = if record.image then "'s picture" else ""
+			bannerText.Text = `Replying to <b>{safe}</b>{whose}`
 			input:CaptureFocus()
 		end
 		task.defer(follow)
@@ -386,11 +389,35 @@ function ChatPanel.new(): ChatPanel
 	cancelReply.Activated:Connect(function()
 		setReply(nil)
 	end)
+	addPicture.Activated:Connect(function()
+		local key = replyTo
+		local record = key and records[key]
+		PicturePanel.open(if key and record
+			then {
+				key = key,
+				name = record.name,
+				sent = function()
+					if replyTo == key then
+						setReply(nil)
+					end
+				end,
+			}
+			else nil)
+	end)
 
 	---------------------------------------------------------------- rows
 	local order = 0
 	local rows: { { frame: GuiObject, id: string? } } = {}
 	local last: { userId: number, at: number }? = nil
+
+	local function forget(id: string?)
+		if id then
+			records[id] = nil
+			if replyTo == id then
+				setReply(nil)
+			end
+		end
+	end
 
 	local function push(row: GuiObject, id: string?)
 		order += 1
@@ -400,12 +427,7 @@ function ChatPanel.new(): ChatPanel
 		while #rows > MAX_ROWS do
 			local oldest = table.remove(rows, 1)
 			if oldest then
-				if oldest.id then
-					records[oldest.id] = nil
-					if replyTo == oldest.id then
-						setReply(nil)
-					end
-				end
+				forget(oldest.id)
 				oldest.frame:Destroy()
 			end
 		end
@@ -439,9 +461,38 @@ function ChatPanel.new(): ChatPanel
 		return Theme.Color.Text
 	end
 
-	-- The compact quoted strip above a reply: small avatar, name, quoted text.
-	local function quoteStrip(quoted: Record, toMe: boolean): Frame
+	-- Quotes of pictures, by the picture's key, so removing a picture takes it out of them too.
+	local pictureQuotes: { [string]: { () -> () } } = {}
+
+	-- The compact quoted strip above a reply: small avatar, name, quoted text or picture.
+	local function quoteStrip(key: string, quoted: Record, toMe: boolean): Frame
 		local lineColor = if toMe then Theme.Color.Gold else Theme.Color.Line
+		local words = Style.text("Meta", quoted.text, {
+			LayoutOrder = 3,
+			AutomaticSize = Enum.AutomaticSize.None,
+			Size = UDim2.fromOffset(0, 22),
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			-- takes the width the name leaves, so long quotes end in "..."
+			Children = { Create("UIFlexItem", { FlexMode = Enum.UIFlexMode.Fill }) },
+		})
+		local thumb = if quoted.image
+			then Create("ImageLabel", {
+				Name = "Thumb",
+				LayoutOrder = 2,
+				BackgroundTransparency = 1,
+				Size = UDim2.fromOffset(18, 18),
+				Image = PictureRules.thumb(quoted.image, true),
+				ScaleType = Enum.ScaleType.Crop,
+				Children = { Style.corner(4) },
+			})
+			else nil
+		if thumb then
+			pictureQuotes[key] = pictureQuotes[key] or {}
+			table.insert(pictureQuotes[key], function()
+				thumb:Destroy()
+				words.Text = "Picture removed"
+			end)
+		end
 		return Create("Frame", {
 			Name = "Quote",
 			LayoutOrder = 0,
@@ -490,14 +541,8 @@ function ChatPanel.new(): ChatPanel
 							FontFace = Theme.Font.BodyStrong,
 							TextColor3 = quoted.color,
 						}),
-						Style.text("Meta", quoted.text, {
-							LayoutOrder = 2,
-							AutomaticSize = Enum.AutomaticSize.None,
-							Size = UDim2.fromOffset(0, 22),
-							TextTruncate = Enum.TextTruncate.AtEnd,
-							-- takes the width the name leaves, so long quotes end in "..."
-							Children = { Create("UIFlexItem", { FlexMode = Enum.UIFlexMode.Fill }) },
-						}),
+						thumb,
+						words,
 					},
 				}),
 			},
@@ -529,32 +574,198 @@ function ChatPanel.new(): ChatPanel
 		})
 	end
 
-	-- The small button over a hovered row's top-right corner.
-	local function floatingPill(text: string): TextButton
+	-- A small button over a hovered row.
+	local function floatingPill(text: string, layoutOrder: number): TextButton
 		return Create("TextButton", {
 			Name = text,
-			Visible = false,
-			ZIndex = 3,
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, 0, 0, 0),
-			Size = UDim2.fromOffset(0, 24),
+			LayoutOrder = layoutOrder,
+			Size = UDim2.fromOffset(0, pillHeight),
 			AutomaticSize = Enum.AutomaticSize.X,
 			BackgroundColor3 = Theme.Color.CardRaised,
 			AutoButtonColor = true,
-			FontFace = Theme.Font.Meta,
+			FontFace = Theme.Font.BodyStrong,
 			TextSize = Theme.TextSize.Meta,
 			TextColor3 = Theme.Color.Text,
 			Text = text,
 			Children = {
 				Style.corner(Theme.Radius.Pill),
-				Style.padding(0, 10, 0, 10),
+				Style.padding(0, 14, 0, 14),
 				Style.stroke(Theme.Color.Line),
 			},
 		})
 	end
 
-	local function userLine(id: string, userId: number, name: string, text: string, quoted: Record?)
+	local closeOpen: (() -> ())? = nil -- hides the buttons a tap has brought up
+
+	type RowProps = {
+		id: string, -- its key in `records`
+		stack: GuiObject, -- what follows the finger
+		toMe: boolean,
+		continued: boolean, -- a bare line of text under the same name
+		mayRemove: (() -> boolean)?,
+		remove: (() -> ())?,
+	}
+	-- A row that can be answered. Mouse: hover shows its buttons and a click replies. Touch: a
+	-- swipe to the left replies and a tap shows the buttons.
+	local function replyRow(name: string, props: RowProps): ImageButton
+		local restAlpha = if props.toMe then 0.78 else 1
+		local stack = props.stack
+		local reply = floatingPill("Reply", 1)
+		local remove = if props.remove then floatingPill("Remove", 2) else nil
+		local buttons = Create("Frame", {
+			Name = "Buttons",
+			Visible = false,
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(1, if props.continued then 0.5 else 0),
+			Position = UDim2.fromScale(1, if props.continued then 0.5 else 0),
+			Size = UDim2.fromOffset(0, pillHeight),
+			AutomaticSize = Enum.AutomaticSize.X,
+			Children = { Style.list(Enum.FillDirection.Horizontal, 6), reply, remove },
+		})
+		local arrow = Style.icon("arrow-left", 24, Theme.Color.GoldBright, {
+			Name = "SwipeArrow",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.fromScale(1, 0.5),
+			ImageTransparency = 1,
+		})
+		local row: ImageButton = Create("ImageButton", {
+			Name = name,
+			AutoButtonColor = false,
+			Image = "",
+			BackgroundColor3 = if props.toMe then Theme.Color.Gold else Theme.Color.Base,
+			BackgroundTransparency = restAlpha,
+			Size = UDim2.fromOffset(ROW_W, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Children = {
+				Style.corner(Theme.Radius.Control),
+				if props.toMe then Style.stroke(Theme.Color.Gold, 2) else nil,
+				Style.padding(
+					if props.continued then 1 else 5,
+					ROW_PAD_X,
+					if props.continued then 1 else 3,
+					ROW_PAD_X
+				),
+				stack,
+				-- Lies over the row, so what is in it never changes the row's height.
+				Create("Frame", {
+					Name = "Over",
+					BackgroundTransparency = 1,
+					Size = UDim2.fromScale(1, 1),
+					ZIndex = 3,
+					Children = { buttons, arrow },
+				}),
+			},
+		})
+
+		local function setHover(on: boolean)
+			row.BackgroundTransparency = if on then (if props.toMe then 0.65 else 0.45) else restAlpha
+			row.ZIndex = if on then 2 else 1 -- the buttons can be taller than a one-line row
+			if remove and props.mayRemove then
+				remove.Visible = props.mayRemove()
+			end
+			buttons.Visible = on
+		end
+		local function close()
+			setHover(false)
+		end
+		local function answer()
+			setHover(false)
+			setReply(props.id)
+		end
+		local function byTouch(): boolean
+			return touchOnly or UserInputService:GetLastInputType() == Enum.UserInputType.Touch
+		end
+
+		row.MouseEnter:Connect(function()
+			if not byTouch() then
+				setHover(true)
+			end
+		end)
+		row.MouseLeave:Connect(function()
+			if not byTouch() then
+				setHover(false)
+			end
+		end)
+
+		local swiped = false
+		row.InputBegan:Connect(function(touch: InputObject)
+			if touch.UserInputType ~= Enum.UserInputType.Touch then
+				return
+			end
+			swiped = false
+			local start = touch.Position
+			local pull = 0
+			local connections: { RBXScriptConnection } = {}
+			local function stop()
+				for _, connection in connections do
+					connection:Disconnect()
+				end
+			end
+			table.insert(
+				connections,
+				UserInputService.TouchMoved:Connect(function(moved)
+					if moved ~= touch then
+						return
+					end
+					local delta = moved.Position - start
+					if not swiped then
+						local gesture = ReplyRules.gesture(delta.X, delta.Y)
+						if gesture == "scroll" then
+							stop()
+						end
+						if gesture ~= "swipe" then
+							return
+						end
+						swiped = true
+						list.ScrollingEnabled = false
+					end
+					pull = math.clamp(-delta.X, 0, ReplyRules.SWIPE_MAX)
+					stack.Position = UDim2.fromOffset(-pull / Layers.Scale:get(), 0)
+					arrow.ImageTransparency = 1 - math.min(pull / ReplyRules.SWIPE_COMMIT, 1)
+				end)
+			)
+			table.insert(
+				connections,
+				UserInputService.TouchEnded:Connect(function(ended)
+					if ended ~= touch then
+						return
+					end
+					stop()
+					if not swiped then
+						return
+					end
+					list.ScrollingEnabled = true
+					arrow.ImageTransparency = 1
+					TweenService:Create(stack, SWIPE_BACK, { Position = UDim2.new() }):Play()
+					if pull >= ReplyRules.SWIPE_COMMIT then
+						task.defer(answer) -- after the touch, or it takes the focus away again
+					end
+				end)
+			)
+		end)
+
+		row.Activated:Connect(function()
+			if not byTouch() then
+				answer()
+			elseif not swiped then
+				local opening = not buttons.Visible
+				if closeOpen then
+					closeOpen()
+				end
+				closeOpen = if opening then close else nil
+				setHover(opening)
+			end
+		end)
+		reply.Activated:Connect(answer)
+		if remove and props.remove then
+			remove.Activated:Connect(props.remove)
+		end
+		return row
+	end
+
+	local function userLine(id: string, userId: number, name: string, text: string, replyKey: string?)
 		local now = os.clock()
+		local quoted = replyKey and records[replyKey]
 		local continued = quoted == nil
 			and last ~= nil
 			and last.userId == userId
@@ -615,10 +826,7 @@ function ChatPanel.new(): ChatPanel
 			end
 		end
 
-		local replyButton = floatingPill("Reply")
-
-		-- The stack holds the quote and message; the reply pill floats over the row's
-		-- top-right corner as a sibling, so it never takes a layout slot.
+		-- The quote and the message.
 		local stack: Frame = Create("Frame", {
 			Name = "Stack",
 			BackgroundTransparency = 1,
@@ -626,117 +834,87 @@ function ChatPanel.new(): ChatPanel
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Children = {
 				Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }),
-				if quoted then quoteStrip(quoted, toMe) else nil,
+				if replyKey and quoted then quoteStrip(replyKey, quoted, toMe) else nil,
 				main,
 			},
 		})
-		local restAlpha = if toMe then 0.78 else 1
-		local row: ImageButton = Create("ImageButton", {
-			Name = "Message",
-			AutoButtonColor = false,
-			Image = "",
-			BackgroundColor3 = if toMe then Theme.Color.Gold else Theme.Color.Base,
-			BackgroundTransparency = restAlpha,
-			Size = UDim2.fromOffset(ROW_W, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			Children = {
-				Style.corner(Theme.Radius.Control),
-				if toMe then Style.stroke(Theme.Color.Gold, 2) else nil,
-				Style.padding(if continued then 1 else 5, ROW_PAD_X, if continued then 1 else 3, ROW_PAD_X),
-				stack,
-				replyButton,
-			},
-		})
-
-		local function setHover(on: boolean)
-			row.BackgroundTransparency = if on then (if toMe then 0.65 else 0.45) else restAlpha
-			replyButton.Visible = on
-		end
-		row.MouseEnter:Connect(function()
-			setHover(true)
-		end)
-		row.MouseLeave:Connect(function()
-			setHover(false)
-		end)
-		if touchOnly then
-			row.Activated:Connect(function()
-				setHover(not replyButton.Visible)
-			end)
-		end
-		replyButton.Activated:Connect(function()
-			setHover(false)
-			setReply(id)
-		end)
-		push(row, id)
+		push(replyRow("Message", { id = id, stack = stack, toMe = toMe, continued = continued }), id)
 	end
 
-	-- A picture someone posted (ChatPictures). It has no words, so it can't be replied to.
-	type Posted = { number: number, by: number, display: string, image: number }
+	-- A picture someone posted (ChatPictures).
+	type Posted = { number: number, by: number, display: string, image: number, reply: string? }
 	local function pictureLine(data: Posted)
 		last = nil
+		local id = ReplyRules.pictureKey(data.number)
+		local color = nameColor(data.by)
+		local quoted = data.reply and records[data.reply]
+		local toMe = quoted ~= nil and quoted.userId == localPlayer.UserId
+		records[id] =
+			{ userId = data.by, name = data.display, text = "Picture", color = color, image = data.image }
 		local avatar = Avatar.new({ userId = data.by, size = AVATAR }).Instance
-		local header = messageHeader(data.display, nameColor(data.by))
-		local remove = floatingPill("Remove")
-		local row: ImageButton = Create("ImageButton", {
-			Name = `Picture_{data.number}`,
-			AutoButtonColor = false,
-			Image = "",
-			BackgroundColor3 = Theme.Color.Base,
+		local header = messageHeader(data.display, color)
+		local stack = Create("Frame", {
+			Name = "Stack",
 			BackgroundTransparency = 1,
-			Size = UDim2.fromOffset(ROW_W, 0),
+			Size = UDim2.fromOffset(ROW_W - ROW_PAD_X * 2, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Children = {
-				Style.corner(Theme.Radius.Control),
-				Style.padding(5, ROW_PAD_X, 3, ROW_PAD_X),
-				avatar,
+				Style.list(Enum.FillDirection.Vertical, 2),
+				if data.reply and quoted then quoteStrip(data.reply, quoted, toMe) else nil,
 				Create("Frame", {
-					Name = "Content",
+					Name = "Main",
+					LayoutOrder = 1,
 					BackgroundTransparency = 1,
-					Position = UDim2.fromOffset(GUTTER, 0),
-					Size = UDim2.fromOffset(TEXT_W, 0),
+					Size = UDim2.fromOffset(ROW_W - ROW_PAD_X * 2, 0),
 					AutomaticSize = Enum.AutomaticSize.Y,
 					Children = {
-						Style.list(Enum.FillDirection.Vertical, 4),
-						header,
-						Picture.new(data.image, math.min(PICTURE, TEXT_W), { LayoutOrder = 2 }),
+						avatar,
+						Create("Frame", {
+							Name = "Content",
+							BackgroundTransparency = 1,
+							Position = UDim2.fromOffset(GUTTER, 0),
+							Size = UDim2.fromOffset(TEXT_W, 0),
+							AutomaticSize = Enum.AutomaticSize.Y,
+							Children = {
+								Style.list(Enum.FillDirection.Vertical, 4),
+								header,
+								Picture.new(data.image, math.min(PICTURE, TEXT_W), { LayoutOrder = 2 }),
+							},
+						}),
 					},
 				}),
-				remove,
 			},
 		})
 		ProfileCard.attach(avatar, data.by)
 		ProfileCard.attach(header:FindFirstChild("UserName"), data.by)
-		local function setHover(on: boolean)
-			row.BackgroundTransparency = if on then 0.45 else 1
-			local isMod = localPlayer:GetAttribute("HR_Mod") == true
-			remove.Visible = on and PictureRules.mayRemove(localPlayer.UserId, isMod, hostUserId(), data.by)
-		end
-		row.MouseEnter:Connect(function()
-			setHover(true)
-		end)
-		row.MouseLeave:Connect(function()
-			setHover(false)
-		end)
-		if touchOnly then
-			row.Activated:Connect(function()
-				setHover(not remove.Visible)
-			end)
-		end
-		remove.Activated:Connect(function()
-			local ok, result = pcall(NetClient.invoke, "Picture_Remove", data.number)
-			if not (ok and type(result) == "table" and result.ok) then
-				local message = if ok and type(result) == "table" then result.message else nil
-				Toast.show(message or "That didn't work. Try again in a moment.", "error", 3)
-			end
-		end)
-		push(row)
+		local row = replyRow(id, {
+			id = id,
+			stack = stack,
+			toMe = toMe,
+			continued = false,
+			mayRemove = function()
+				local isMod = localPlayer:GetAttribute("HR_Mod") == true
+				return PictureRules.mayRemove(localPlayer.UserId, isMod, hostUserId(), data.by)
+			end,
+			remove = function()
+				local ok, result = pcall(NetClient.invoke, "Picture_Remove", data.number)
+				if not (ok and type(result) == "table" and result.ok) then
+					local message = if ok and type(result) == "table" then result.message else nil
+					Toast.show(message or "That didn't work. Try again in a moment.", "error", 3)
+				end
+			end,
+		})
+		push(row, id)
 	end
 
 	local function dropRow(name: string)
 		for i = #rows, 1, -1 do
 			if rows[i].frame.Name == name then
-				rows[i].frame:Destroy()
-				table.remove(rows, i)
+				local dropped = table.remove(rows, i)
+				if dropped then
+					forget(dropped.id)
+					dropped.frame:Destroy()
+				end
 			end
 		end
 	end
@@ -750,7 +928,12 @@ function ChatPanel.new(): ChatPanel
 		end
 	end)
 	NetClient.on("Picture_Gone", function(number: number)
-		dropRow(`Picture_{number}`)
+		local id = ReplyRules.pictureKey(number)
+		dropRow(id)
+		for _, clear in (pictureQuotes[id] or {}) :: { () -> () } do
+			clear()
+		end
+		pictureQuotes[id] = nil
 	end)
 
 	-- A new profile comment: a white card with the writer, whose profile, the text and badge.
@@ -868,12 +1051,7 @@ function ChatPanel.new(): ChatPanel
 		if source then
 			local player = Players:GetPlayerByUserId(source.UserId)
 			local name = if player then player.DisplayName else source.Name
-			local quoted: Record? = nil
-			local metadata = message.Metadata
-			if type(metadata) == "string" and string.sub(metadata, 1, #REPLY_PREFIX) == REPLY_PREFIX then
-				quoted = records[string.sub(metadata, #REPLY_PREFIX + 1)]
-			end
-			userLine(message.MessageId, source.UserId, name, message.Text, quoted)
+			userLine(message.MessageId, source.UserId, name, message.Text, ReplyRules.read(message.Metadata))
 			if source.UserId ~= localPlayer.UserId then
 				received:Fire()
 			end
@@ -900,7 +1078,7 @@ function ChatPanel.new(): ChatPanel
 			systemLine("Chat isn't ready yet. Try again in a moment.", Theme.Color.DangerSoft)
 			return
 		end
-		local metadata = if replyTo then REPLY_PREFIX .. replyTo else nil
+		local metadata = if replyTo then ReplyRules.metadata(replyTo) else nil
 		input.Text = ""
 		setReply(nil)
 		sending = true

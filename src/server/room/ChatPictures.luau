@@ -40,7 +40,7 @@ local function refusal(player: Player): string?
 	return PictureService.problem(player)
 end
 
-local function show(player: Player, image: number)
+local function show(player: Player, image: number, reply: string?)
 	count += 1
 	local number = count
 	posters[number] = player.UserId
@@ -56,6 +56,7 @@ local function show(player: Player, image: number)
 						by = player.UserId,
 						display = player.DisplayName,
 						image = image,
+						reply = reply,
 					})
 				end
 			end)
@@ -64,7 +65,7 @@ local function show(player: Player, image: number)
 	Log.info("Picture", `{player.Name} posted {image} in chat`)
 end
 
-local function send(player: Player, image: number): Result
+local function send(player: Player, image: number, reply: string?): Result
 	local left = PictureRules.waitLeft(sentAt[player.UserId], os.clock())
 	if left > 0 then
 		return fail(`You can send another picture in {left} seconds.`, left)
@@ -80,7 +81,7 @@ local function send(player: Player, image: number): Result
 		return fail(problem)
 	end
 	sentAt[player.UserId] = os.clock()
-	show(player, image)
+	show(player, image, reply)
 	return { ok = true, wait = PictureRules.COOLDOWN }
 end
 
@@ -99,12 +100,12 @@ local function remove(player: Player, number: number): Result
 end
 
 function ChatPictures.init()
-	NetServer.handle("Picture_Send", function(player: Player, image: number): Result
+	NetServer.handle("Picture_Send", function(player: Player, image: number, reply: string?): Result
 		if busy[player] then
 			return fail("One moment, still sending the last one.")
 		end
 		busy[player] = true
-		local ok, result = pcall(send, player, image)
+		local ok, result = pcall(send, player, image, reply)
 		busy[player] = nil
 		if not ok then
 			Log.warn("Picture", `send failed: {result}`)

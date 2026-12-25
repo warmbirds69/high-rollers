@@ -12,6 +12,7 @@ local HandsOff = require(script.Parent.Parent.Games.HandsOff)
 local HostActions = require(script.Parent.Parent.Room.HostActions)
 local BoardRules = require(script.Parent.Parent.Social.BoardRules)
 local PictureRules = require(script.Parent.Parent.Social.PictureRules)
+local ReplyRules = require(script.Parent.Parent.Social.ReplyRules)
 
 -- A player's UserId. Studio test players (Clients and Servers) have negative ids
 -- (-1, -2, ...), so negatives must pass; the server checks the player is here.
@@ -518,11 +519,15 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 8, refillPerSecond = 0.7 },
 	},
 
-	-- Post a picture in the room chat (asset id). { ok, message?, wait: seconds until the next }
+	-- Post a picture in the room chat: asset id, and the key of what it replies to
+	-- (ReplyRules; other clients only look it up). { ok, message?, wait: seconds until the next }
 	Picture_Send = {
 		kind = "Function",
 		from = "Client",
-		args = { PICTURE_ID },
+		args = {
+			PICTURE_ID,
+			Validate.optional(Validate.string({ minLength = 1, maxLength = ReplyRules.MAX_KEY })),
+		},
 		rate = { capacity = 3, refillPerSecond = 0.2 },
 	},
 
@@ -534,7 +539,7 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 5, refillPerSecond = 0.5 },
 	},
 
-	-- A picture for the chat: { number, by, display, image }.
+	-- A picture for the chat: { number, by, display, image, reply: key? }.
 	Picture_Show = {
 		kind = "Event",
 		from = "Server",

@@ -15,12 +15,19 @@ local ShopPanel = require(script.Parent.ShopPanel)
 
 local PicturePanel = {}
 
+local TITLE = "Send a picture"
+local SUBTITLE = "Everyone in the room sees it in the chat."
+
 local panel: Panel.Panel? = nil
 local picker = nil
 local send = nil
 local sending = false
 local nextAt = 0 -- os.clock() when the next picture may be sent
 local ticking = false
+
+-- The chat message the picture answers.
+export type Reply = { key: string, name: string, sent: () -> () }
+local reply: Reply? = nil
 
 local function refresh()
 	if not send then
@@ -55,7 +62,8 @@ local function submit()
 	sending = true
 	refresh()
 	send:setLoading(true)
-	local ok, result = pcall(NetClient.invoke, "Picture_Send", id)
+	local answering = reply
+	local ok, result = pcall(NetClient.invoke, "Picture_Send", id, if answering then answering.key else nil)
 	sending = false
 	send:setLoading(false)
 	local answer = if ok and type(result) == "table" then result else {}
@@ -64,6 +72,9 @@ local function submit()
 	end
 	if answer.ok then
 		PicturePicker.remember(id)
+		if answering then
+			answering.sent()
+		end
 		if PanelHost.current() == panel then
 			PanelHost.hide()
 		end
@@ -78,8 +89,8 @@ local function getPanel(): Panel.Panel
 		return panel
 	end
 	local p = Panel.new({
-		title = "Send a picture",
-		subtitle = "Everyone in the room sees it in the chat.",
+		title = TITLE,
+		subtitle = SUBTITLE,
 		width = 420,
 		keepOpen = true,
 	})
@@ -98,7 +109,7 @@ local function getPanel(): Panel.Panel
 end
 
 -- Opens the picker, or the shop for players without the pass.
-function PicturePanel.open()
+function PicturePanel.open(replyTo: Reply?)
 	local access = PicturePicker.access()
 	if access == "locked" then
 		ShopPanel.open("robux")
@@ -106,7 +117,9 @@ function PicturePanel.open()
 	elseif access == "none" then
 		return
 	end
+	reply = replyTo
 	local p = getPanel()
+	p:setTitle(TITLE, if replyTo then `Replying to {replyTo.name}` else SUBTITLE)
 	if picker then
 		picker.Instance:Destroy()
 	end
