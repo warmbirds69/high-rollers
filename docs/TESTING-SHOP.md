@@ -38,7 +38,10 @@ and anything you buy in Studio are never saved to your real profile.
 ## Robux shop, in Studio
 The Robux shop tab only shows in the real game once a pass is on sale (ROBUX-SHOP.md). In Studio it
 always shows, with a "Test it (Studio)" button instead of a price. It costs nothing.
-- [ ] VIP: press Test it. Four gold items appear under it with Wear buttons.
+- [ ] Before you own a pass: the Shop button and the Robux shop tab say NEW until you open the
+      Robux shop (for passes in their first two weeks, `newUntil` in Config/Passes).
+- [ ] Each pass is a big card with the pass's picture, what you get and the buy button.
+- [ ] VIP: press Test it. Five gold items appear under it with Wear buttons.
 
 ## In the published game (publish both places)
 - [ ] Note your chips, leave the room, join another: same number.

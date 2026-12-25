@@ -12,6 +12,8 @@ local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Motion = require(script.Parent.Parent.Core.Motion)
+local Glint = require(script.Parent.Glint)
+local NewBadge = require(script.Parent.NewBadge)
 local Interact = require(script.Parent.Parent.Core.Interact)
 local Icons = require(script.Parent.Parent.Core.Icons)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
@@ -33,6 +35,7 @@ export type IconButton = {
 	Instance: ImageButton,
 	Activated: Signal.Signal<>,
 	setBadge: (self: IconButton, count: number?) -> (),
+	setNew: (self: IconButton, on: boolean) -> (), -- a red NEW tag in the corner
 	setIcon: (self: IconButton, name: string) -> (),
 	setVariant: (self: IconButton, variant: Variant) -> (),
 }
@@ -115,27 +118,7 @@ function IconButton.new(props: Props): IconButton
 
 	if variant == "feature" then
 		rim.Thickness = Theme.Size.RimWidth + 1
-		local band: UIGradient = Create("UIGradient", {
-			Rotation = 25,
-			Offset = Vector2.new(-1, 0),
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(0.4, 1),
-				NumberSequenceKeypoint.new(0.5, 0.45),
-				NumberSequenceKeypoint.new(0.6, 1),
-				NumberSequenceKeypoint.new(1, 1),
-			}),
-		})
-		Create("Frame", {
-			Name = "Glint",
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			Size = UDim2.fromScale(1, 1),
-			ZIndex = 2,
-			Children = { Style.corner(Theme.Radius.Control), band },
-			Parent = root,
-		})
-		-- Crosses the tile in the first second or so; the rest of the loop is off it.
-		Motion.loop(band, 5, { Offset = Vector2.new(7, 0) })
+		Glint.new(Theme.Radius.Control).Parent = root
 	end
 
 	local function refresh()
@@ -199,6 +182,21 @@ function IconButton.new(props: Props): IconButton
 			badgeLabel.Text = if count > 99 then "99+" else tostring(count)
 		else
 			badge.Visible = false
+		end
+	end
+
+	local newBadge: Frame? = nil
+	function self:setNew(on: boolean)
+		if on and not newBadge then
+			newBadge = NewBadge.new(11, {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(1, -8, 0, 4),
+				ZIndex = 3,
+				Parent = root,
+			})
+		elseif newBadge and not on then
+			newBadge:Destroy()
+			newBadge = nil
 		end
 	end
 
