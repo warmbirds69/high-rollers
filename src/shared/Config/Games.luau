@@ -5,7 +5,7 @@
 local Assets = require(script.Parent.Assets)
 local CalledBluff = require(script.Parent.Parent.Games.CalledBluff)
 local DealersRun = require(script.Parent.Parent.Games.DealersRun)
-local StopTheBall = require(script.Parent.Parent.Games.StopTheBall)
+local HandsOff = require(script.Parent.Parent.Games.HandsOff)
 
 export type Game = {
 	id: string,
@@ -30,13 +30,13 @@ local list: { Game } = {
 		bots = 8,
 	},
 	{
-		id = "StopTheBall",
-		name = "Stop the Ball",
-		how = "Tap once to stop your ball on the gold line. The furthest balls are out.",
-		picture = Assets.GameStopTheBall,
+		id = "HandsOff",
+		name = "Hands Off",
+		how = "Secretly grab a pile. It's yours only if nobody else grabs the same one.",
+		picture = Assets.GameHandsOff,
 		art = "star",
-		min = StopTheBall.MIN_BALLS,
-		max = StopTheBall.MAX_BALLS,
+		min = HandsOff.MIN_PLAYERS,
+		max = HandsOff.MAX_PLAYERS,
 		bots = 8,
 	},
 	{

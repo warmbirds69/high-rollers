@@ -14,7 +14,7 @@ Assets.HudIcons = 103158222133298
 
 -- assets/icons/game-*.png: the pictures in the game picker (tools/game-pictures).
 Assets.GameDealersRun = 118270030809223
-Assets.GameStopTheBall = 100690567806431
+Assets.GameHandsOff = 121741751794370
 Assets.GameCalledBluff = 91405872862315
 
 -- assets/rooms/*.jpg: the picture of each room on Create a room (Config/Environments).

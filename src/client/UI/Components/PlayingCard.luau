@@ -259,6 +259,35 @@ function PlayingCard.word(holder: GuiObject, text: string, fill: Color3)
 		holder
 end
 
+-- A card that stands for a player: their picture with their name under it. An AI player
+-- (no `userId`) is Mr. Robot, as in the seats; that picture shows all of him, so only his
+-- head and chest are used.
+local ROBOT = "rbxthumb://type=BundleThumbnail&id=279&w=420&h=420"
+function PlayingCard.player(holder: GuiObject, name: string, userId: number?)
+	base(holder)
+	local picture = Create("ImageLabel", {
+		Name = "Picture",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.07),
+		Size = UDim2.fromScale(0.86, 0.614),
+		Image = if userId then `rbxthumb://type=AvatarHeadShot&id={userId}&w=150&h=150` else ROBOT,
+		ZIndex = 3,
+		Parent = holder,
+	})
+	if not userId then
+		picture.ImageRectOffset = Vector2.new(143, 95)
+		picture.ImageRectSize = Vector2.new(130, 130)
+	end
+	label({
+		Text = name,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 0.95),
+		Size = UDim2.fromScale(0.86, 0.24),
+	}).Parent =
+		holder
+end
+
 function PlayingCard.back(holder: GuiObject)
 	base(holder, BACK_PURPLE)
 	-- An inner gold frame and a turned square behind the crown.
