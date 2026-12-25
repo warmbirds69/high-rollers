@@ -153,13 +153,19 @@ function TopBar.new(): TopBar
 		Name = "HandsUp",
 		BackgroundColor3 = Theme.Color.Danger,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, 0, 0, 3),
+		Position = UDim2.fromScale(1, 0),
 		Size = UDim2.fromOffset(20, 20),
 		Visible = false,
 		Children = { Style.corner(Theme.Radius.Pill), Chunky.outline(2), handsLabel },
 	})
-	local playersArt = Style.art("players", 30, { LayoutOrder = 1, ZIndex = 2 })
-	handsBadge.Parent = playersArt
+	-- The button's right end, so the badge sits on its top right corner.
+	local playersEnd: Frame = Create("Frame", {
+		Name = "End",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(0, 6, 1, 0),
+		LayoutOrder = 3,
+		Children = { handsBadge },
+	})
 	local players: TextButton = Create("TextButton", {
 		Name = "Players",
 		Text = "",
@@ -176,9 +182,9 @@ function TopBar.new(): TopBar
 				Enum.VerticalAlignment.Center
 			),
 			Style.spacer(2, 1, 0),
-			playersArt,
+			Style.art("players", 30, { LayoutOrder = 1 }),
 			countLabel,
-			Style.spacer(6, 1, 3),
+			playersEnd,
 			Style.corner(Theme.Radius.Control),
 		},
 	})

@@ -13,14 +13,14 @@ local Layers = require(script.Parent.Parent.Core.Layers)
 
 export type Kind = "info" | "success" | "error" | "mod" | "host" | "seated" | "unseated"
 
-local KINDS: { [Kind]: { icon: string, color: Color3 } } = {
+local KINDS: { [Kind]: { icon: string, color: Color3, badge: boolean? } } = {
 	info = { icon = "info", color = Theme.Color.PurpleSoft },
 	success = { icon = "circle-check", color = Theme.Color.Gold },
 	error = { icon = "triangle-alert", color = Theme.Color.Danger },
-	mod = { icon = "shield", color = Theme.Color.Blue },
-	host = { icon = "crown", color = Theme.Color.Gold },
-	seated = { icon = "armchair", color = Theme.Color.Success },
-	unseated = { icon = "armchair", color = Theme.Color.Danger },
+	mod = { icon = "shield", color = Theme.Color.Blue, badge = true },
+	host = { icon = "crown", color = Theme.Color.Gold, badge = true },
+	seated = { icon = "armchair", color = Theme.Color.Success, badge = true },
+	unseated = { icon = "armchair", color = Theme.Color.Danger, badge = true },
 }
 
 local MAX_VISIBLE = 3
@@ -83,6 +83,25 @@ function Toast.show(text: string, kind: Kind?, duration: number?)
 	end
 
 	order += 1
+	local icon: GuiObject
+	if spec.badge then
+		-- News about you in the room: a filled disc, easy to read at a glance.
+		icon = Create("Frame", {
+			Name = "Badge",
+			BackgroundColor3 = spec.color,
+			Size = UDim2.fromOffset(28, 28),
+			LayoutOrder = 1,
+			Children = {
+				Style.corner(Theme.Radius.Pill),
+				Style.icon(spec.icon, 20, Color3.new(1, 1, 1), {
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.5),
+				}),
+			},
+		})
+	else
+		icon = Style.icon(spec.icon, 18, spec.color, { LayoutOrder = 1 })
+	end
 	local toast: CanvasGroup = Create("CanvasGroup", {
 		Name = "Toast",
 		BackgroundColor3 = Theme.Color.Panel,
@@ -102,7 +121,7 @@ function Toast.show(text: string, kind: Kind?, duration: number?)
 				Enum.HorizontalAlignment.Left,
 				Enum.VerticalAlignment.Center
 			),
-			Style.icon(spec.icon, 18, spec.color, { LayoutOrder = 1 }),
+			icon,
 			Style.text("BodyStrong", text, { LayoutOrder = 2, FontFace = Theme.Font.Label }),
 		},
 		Parent = container,
