@@ -3,17 +3,16 @@
 The shop has two passes:
 - **VIP** (id 2133358512, already in `Config/Passes.luau`). The shop shows "Coming soon" until you
   put it on sale on Roblox (step 4), because Roblox only lets the game's owner do that.
-- **Pictures** (post Roblox pictures in chat and in comments). It exists on Roblox (id 2133217495), but
-  the id is left out of `Config/Passes.luau` on purpose until the new age rating is in. Until then
-  it is hidden in the live game and nobody can post pictures. Taking it off sale isn't enough:
-  anyone who already owns it could still post.
+- **Pictures** (post Roblox pictures in chat and in comments). Id 2133217495, already in
+  `Config/Passes.luau`. To switch pictures off for everyone, set that id back to 0 and publish.
+  Taking the pass off sale isn't enough: anyone who already owns it can still post.
 
-## Before the Pictures pass goes live
+## The Pictures pass and the age rating
 
 Roblox calls this "media sharing", and games that have it are only open to players aged 16 and up.
-Before you publish with the pass switched on, open Creator Hub > HIGH ROLLERS > the content
-maturity questionnaire and answer **yes** to media sharing. Leaving it out can get the game
-taken down. See https://create.roblox.com/docs/production/promotion/content-maturity
+The content maturity questionnaire (Creator Hub > HIGH ROLLERS) was updated to 16+ on
+2026-12-25. Keep answering **yes** to media sharing while the pass is connected. Leaving it out
+can get the game taken down. See https://create.roblox.com/docs/production/promotion/content-maturity
 
 ## Creating a pass
 
