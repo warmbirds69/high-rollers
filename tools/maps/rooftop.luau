@@ -44,7 +44,6 @@ local t = {
 	sofa = hex("#0a6478"),
 	sofaBack = hex("#0c7488"),
 	sofaBase = INK,
-	drinks = { hex("#ff5a9d"), hex("#28d3e8"), hex("#ffb84a") },
 }
 room.table(t)
 room.chairs(t)

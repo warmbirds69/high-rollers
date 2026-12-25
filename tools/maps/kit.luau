@@ -288,13 +288,6 @@ function Kit.new(name: string)
 					)
 				end
 			end
-			if not host then
-				room.drink(
-					Kit.around(angle - 12.5, 8.95, TABLE_TOP + 0.05),
-					t.drinks[i % #t.drinks + 1],
-					i % 2 == 0
-				)
-			end
 		end
 	end
 
@@ -360,23 +353,6 @@ function Kit.new(name: string)
 	end
 
 	------------------------------------------------------------ small things
-	function room.drink(at, color, tall: boolean?)
-		if tall then
-			mesh(
-				"Tumbler",
-				CFrame.new(at),
-				Color3.fromRGB(230, 232, 240),
-				GLASS,
-				Decor,
-				{ transparency = 0.55 }
-			)
-			drum("Drink", 0.17, 0.26, at + Vector3.new(0, 0.35, 0), color, PLASTIC, Decor)
-		else
-			mesh("Coupe", CFrame.new(at), Color3.fromRGB(230, 232, 240), GLASS, Decor, { transparency = 0.5 })
-			drum("Drink", 0.235, 0.04, at + Vector3.new(0, 0.69, 0), color, PLASTIC, Decor)
-		end
-	end
-
 	-- The house emblem standing at `cframe`, facing its -Z. 2 studs wide at scale 1.
 	function room.emblem(model: string, cframe, scale: number, color, material, parent)
 		return mesh(model, cframe, color, material, parent, { scale = scale })
@@ -438,7 +414,7 @@ function Kit.new(name: string)
 		spawn.Duration = 0
 		spawn.Neutral = true
 		spawn.Parent = root
-		local hide = { Coupe = true, Tumbler = true, Drink = true }
+		local hide = {}
 		for _, item in detail do
 			hide[item] = true
 		end

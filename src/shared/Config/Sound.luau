@@ -34,8 +34,8 @@ local JAZZ = {
 }
 Sound.ROOMS = {
 	GoldRoom = {
-		tone = 9112875348, -- Spago Bar Area 1 (Pro Sound Effects)
-		toneVolume = 0.05,
+		tone = 9112891623, -- Urban Traffic 2: the city below the windows (Pro Sound Effects)
+		toneVolume = 0.03, -- never a bar or pub recording: the game shows no alcohol
 		music = JAZZ,
 		musicVolume = 0.14,
 	},

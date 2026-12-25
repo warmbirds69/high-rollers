@@ -18,8 +18,8 @@ Replaces the chip, price and Keepsake notes in TESTING-M9.md.
 | Velvet Chair / VIP Lounge Seat | 300 / 1,500 for one visit | 150 / 400 for good |
 | Gold Throne / Royal Throne | 5,000 / 12,000 for one visit | 1,200 / 3,000 for good |
 | Nameplates | 300 / 1,000 / 4,000 for one visit | 100 / 300 / 1,000 for good |
-| Drinks: Fizz Pop / Soda / Grape | 40 / 250 / 600 | 15 / 50 / 100 |
-| Rounds: Fizz Pop / Soda / Grape | 150 / 500 / 1,200 | 50 / 150 / 300 |
+| Drinks: Fizz Pop / Slushie / Root Beer Float | 40 / 250 / 600 | 15 / 50 / 100 |
+| Rounds: Fizz Pop / Slushie / Root Beer Float | 150 / 500 / 1,200 | 50 / 150 / 300 |
 | Emotes | 150 for 5 | free |
 
 An hour in a room pays up to 300 chips. House Prizes are extra, from 100.

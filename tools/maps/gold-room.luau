@@ -415,15 +415,16 @@ for _, layer in { { 3.5, 0.1, 0, C.Glow, NEON }, { 3.3, 0.16, 0.1, C.Lacquer, PL
 end
 mesh("Crown", crownFrame * CFrame.new(0, 0, -0.3) * yaw(180), C.Brass, METAL, Decor, { scale = 0.78 })
 
--- What stands on the shelves: model, colour, material, scale.
+-- What stands on the shelves: model, colour, material, scale. Nothing shaped like a bottle or
+-- decanter, or the wall reads as a bar.
 local display = {
-	{ "VaseTall", C.Violet, GLASS, 0.85 },
+	{ "VaseRound", C.Violet, PLASTIC, 0.95 },
 	{ "Books", C.LeatherSoft, LEATHER, 1 },
 	{ "Sculpture", C.Brass, METAL, 1.05 },
 	{ "VaseRound", C.Cream, PLASTIC, 1.1 },
-	{ "Decanter", Color3.fromRGB(186, 150, 235), GLASS, 0.9 },
-	{ "VaseTall", C.Brass, METAL, 0.8 },
-	{ "Decanter", Color3.fromRGB(240, 190, 130), GLASS, 0.85 },
+	{ "Books", C.Velvet, LEATHER, 1 },
+	{ "Crown", C.Brass, METAL, 0.27 },
+	{ "Sculpture", C.Violet, METAL, 0.95 },
 	{ "Books", C.Walnut, LEATHER, 1 },
 	{ "VaseRound", C.Velvet, GLASS, 1.05 },
 }
@@ -444,7 +445,10 @@ for _, side in { -1, 1 } do
 			local item = display[(i * 2 + level * 3 + (side + 1) * 2) % #display + 1]
 			mesh(
 				item[1],
-				north * CFrame.new(side * x, y + 0.1, -0.95) * yaw(180 + (i * 37 + level * 20) % 40 - 20),
+				-- The crown is modelled about its middle, not its foot.
+				north
+					* CFrame.new(side * x, y + 0.1 + (if item[1] == "Crown" then 0.59 else 0), -0.95)
+					* yaw(180 + (i * 37 + level * 20) % 40 - 20),
 				item[2],
 				item[3],
 				Decor,
@@ -570,16 +574,7 @@ disc("Felt", 8.25, 0.02, TABLE_TOP + 0.02, C.Felt, PLASTIC, TableModel)
 disc("FeltRing", 5.88, 0.01, TABLE_TOP + 0.03, C.FeltLine, PLASTIC, TableModel)
 disc("FeltCentre", 5.8, 0.01, TABLE_TOP + 0.04, C.Felt, PLASTIC, TableModel)
 
----------------------------------------------------------------- drinks
-local GRAPE, HONEY = Color3.fromRGB(126, 48, 160), Color3.fromRGB(226, 150, 70)
-local function tumbler(at, color)
-	mesh("Tumbler", CFrame.new(at), Color3.fromRGB(225, 220, 240), GLASS, Decor, { transparency = 0.55 })
-	drum("Drink", 0.17, 0.26, at + Vector3.new(0, 0.35, 0), color, PLASTIC, Decor)
-end
-local function coupe(at, color)
-	mesh("Coupe", CFrame.new(at), Color3.fromRGB(225, 220, 240), GLASS, Decor, { transparency = 0.5 })
-	drum("Drink", 0.235, 0.04, at + Vector3.new(0, 0.69, 0), color, PLASTIC, Decor)
-end
+---------------------------------------------------------------- candles
 local function candle(at)
 	drum("Candle", 0.2, 0.3, at + Vector3.new(0, 0.3, 0), C.Cream, PLASTIC, Decor)
 	ball("CandleFlame", 0.09, at + Vector3.new(0, 0.42, 0), C.Glow, NEON, Decor):SetAttribute(
@@ -644,15 +639,6 @@ for i = 1, 9 do
 			block("CardOutline", strip[1], cardLook * CFrame.new(strip[2]), C.FeltLine, PLASTIC, TableModel)
 		end
 	end
-	-- A drink on the rail by most players' right hands.
-	if i ~= 5 then
-		local glass = around(angle - 12.5, 8.95, TABLE_TOP + 0.05)
-		if i % 2 == 0 then
-			tumbler(glass, HONEY)
-		else
-			coupe(glass, GRAPE)
-		end
-	end
 end
 
 -- Audience: two curved velvet sofas, one section to a spot.
@@ -703,7 +689,6 @@ for _, side in { -1, 1 } do
 	local foot = around(side * 15, 14.55, CONSOLE_Y)
 	mesh("GlobeLamp", CFrame.new(foot), C.Brass, METAL, Decor)
 	ball("Globe", 0.5, foot + Vector3.new(0, 1.36, 0), C.Globe, NEON, Decor)
-	coupe(around(side * 30, 14.4, CONSOLE_Y), if side < 0 then GRAPE else HONEY)
 	mesh("VaseRound", CFrame.new(around(side * 34, 14.6, CONSOLE_Y)), C.Brass, METAL, Decor, { scale = 0.7 })
 end
 local trayPos = around(0, 7.45, TABLE_TOP + 0.2)
@@ -719,15 +704,10 @@ mesh("TrayChipsBlack", trayFrame, Color3.fromRGB(18, 18, 22), PLASTIC, TableMode
 mesh("TrayChipsGold", trayFrame, Color3.fromRGB(186, 134, 62), PLASTIC, TableModel)
 
 ---------------------------------------------------------------- round the table
--- Side tables tucked between the chairs, with drinks and candles.
-for i, angle in { 54, 126, 234, 306 } do
+-- Side tables tucked between the chairs, with candles.
+for _, angle in { 54, 126, 234, 306 } do
 	local top = sideTable(around(angle, 14.4, FLOOR_Y + 0.12))
 	candle(top + Vector3.new(0.35, 0, 0.3))
-	if i % 2 == 0 then
-		tumbler(top + Vector3.new(-0.4, 0, -0.1), GRAPE)
-	else
-		coupe(top + Vector3.new(-0.4, 0, -0.1), HONEY)
-	end
 end
 
 -- By the fire: two round armchairs, a low table and a tall lamp.
@@ -741,8 +721,6 @@ armchair(Vector3.new(17.2, FLOOR_Y, -9.3), Vector3.new(20, 0, -4))
 armchair(Vector3.new(17.4, FLOOR_Y, 1.2), Vector3.new(20, 0, -4))
 local hearth = sideTable(Vector3.new(16.9, FLOOR_Y, -4.2))
 candle(hearth + Vector3.new(0.3, 0, 0.3))
-tumbler(hearth + Vector3.new(-0.3, 0, 0.35), HONEY)
-coupe(hearth + Vector3.new(0, 0, -0.45), GRAPE)
 local lampFrame = CFrame.new(20.6, FLOOR_Y, -12.6) * yaw(200)
 mesh("ArcLamp", lampFrame, C.Brass, METAL, Decor)
 ball("LampGlobe", 0.5, (lampFrame * CFrame.new(2.1, 4.95, 0)).Position, C.Globe, NEON, Decor)
@@ -948,9 +926,6 @@ local DETAIL = {
 	HaloBody = true, -- the glowing rings stay
 	CrystalRods = true,
 	CrystalCaps = true,
-	Coupe = true,
-	Tumbler = true,
-	Drink = true,
 	DisplayPiece = true,
 	PlantLeaves = true,
 	PlantStems = true,
