@@ -35,7 +35,7 @@ export type Settings = {
 -- Equipped cosmetics (Config/Cosmetics ids; "" = the default item). Kept as plain
 -- strings here so this module stays pure; Cosmetics.resolve checks the ids on use.
 -- Added without a version bump: older code simply drops the field.
-export type Equipped = { border: string, frame: string, title: string }
+export type Equipped = { border: string, title: string }
 
 -- Chip-shop items (Config/SessionShop ids) bought with Table Chips and kept for good.
 -- owned: item ids; worn: category -> item id ("" or missing = none). worn can also name an
@@ -119,7 +119,7 @@ function ProfileSchema.new(now: number): Profile
 		clubItems = {},
 		economy = ProfileSchema.newEconomy(),
 		settings = ProfileSchema.defaultSettings(),
-		cosmetics = { border = "", frame = "", title = "" },
+		cosmetics = { border = "", title = "" },
 		keepsakes = { owned = {}, worn = {}, cardPicture = 0 },
 	}
 end
@@ -165,9 +165,9 @@ local function settings(value: any): Settings
 end
 
 local function equipped(value: any): Equipped
-	local result = { border = "", frame = "", title = "" }
+	local result = { border = "", title = "" }
 	if type(value) == "table" then
-		for _, key in { "border", "frame", "title" } do
+		for _, key in { "border", "title" } do
 			local id = value[key]
 			if type(id) == "string" and #id <= 40 then
 				(result :: any)[key] = id

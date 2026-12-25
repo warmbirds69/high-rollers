@@ -5,6 +5,7 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local task = require("@lune/task")
 local H = require("./Harness")
+local Cosmetics = require("../../src/shared/Config/Cosmetics")
 local ProfileSchema = require("../../src/shared/Data/ProfileSchema")
 local SessionLock = require("../../src/shared/Data/SessionLock")
 local Signal = require("../../src/shared/Util/Signal")
@@ -168,6 +169,36 @@ return function()
 			wait(10)
 			H.equal(store.data.u_7.profile.chips, ProfileSchema.START_CHIPS + 501, "and still save")
 		end)
+
+		H.test(
+			"a frame refund is saved once across servers, and a Studio test leaves it for later",
+			function()
+				local store = newStore()
+				local old = ProfileSchema.new(1)
+				old.economy.credits = 75
+				old.clubItems = { "frame_rosegold", "border_ice" }
+				store.data.u_7 = { profile = old }
+				local function visit(server)
+					server.service.Loaded:Connect(function(_, profile)
+						profile.economy.credits += Cosmetics.takeRefunded(profile.clubItems) -- as EconomyService does
+					end)
+					local player = server.join(7)
+					server.service.whenLoaded(player)
+					wait(1)
+					server.leave(player)
+					wait(5)
+					return store.data.u_7.profile
+				end
+				local studio = visit(newServer("studio", store, true))
+				H.equal(studio.economy.credits, 75, "Studio pays nothing")
+				H.equal(#studio.clubItems, 2, "Studio takes nothing")
+				for _, id in { "A", "B" } do
+					local saved = visit(newServer(id, store))
+					H.equal(saved.economy.credits, 675, `server {id} Credits`)
+					H.equal(table.concat(saved.clubItems, ","), "border_ice", `server {id} items`)
+				end
+			end
+		)
 
 		H.test("Studio test chips and what they buy are never saved", function()
 			local store = newStore()

@@ -1,6 +1,6 @@
 --!strict
 -- Equipped social cosmetics (Config/Cosmetics), saved in the profile.
--- Each player's equipped ids live in Player attributes (HR_Border, HR_Frame, HR_Title)
+-- Each player's equipped ids live in Player attributes (HR_Border, HR_Title)
 -- so every client can draw them. Equipping is checked here against the player's own
 -- profile stats and what they bought with Credits (Cosmetics_Buy); the client only asks.
 
@@ -129,7 +129,7 @@ local function applyItems(player: Player, profile: ProfileSchema.Profile)
 	end
 end
 
----------------------------------------------------------------- borders, frames and titles
+---------------------------------------------------------------- borders and titles
 
 local function publishBought(player: Player, profile: ProfileSchema.Profile)
 	player:SetAttribute(Cosmetics.BOUGHT_ATTRIBUTE, table.concat(profile.clubItems, ","))

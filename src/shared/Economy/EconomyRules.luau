@@ -4,9 +4,8 @@
 --
 -- Credits (CR) are saved in the profile and only ever come from the fixed rewards
 -- below: no randomness, never bought with Robux, never traded. Prestige (PR) comes
--- only from level milestones and can't be bought or exchanged. Credits buy borders,
--- frames and titles in the Credits shop (Config/Cosmetics); nothing stakes them on an
--- outcome.
+-- only from level milestones and can't be bought or exchanged. Credits buy borders
+-- and titles in the Credits shop (Config/Cosmetics); nothing stakes them on an outcome.
 
 local EconomyRules = {}
 

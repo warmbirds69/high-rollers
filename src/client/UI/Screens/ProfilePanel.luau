@@ -274,7 +274,7 @@ local function header(order: number): Frame
 				BackgroundTransparency = 1,
 				Position = UDim2.fromOffset(14, 12),
 				Size = UDim2.fromOffset(96, 96),
-				Children = { Avatar.new({ userId = shownUser, size = 96, frame = true }).Instance },
+				Children = { Avatar.new({ userId = shownUser, size = 96 }).Instance },
 			}),
 			Create("Frame", {
 				Name = "Names",

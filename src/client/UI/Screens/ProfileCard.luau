@@ -290,7 +290,6 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			Avatar.new({
 				userId = userId,
 				size = 64,
-				frame = true,
 			}).Instance,
 			Create("Frame", {
 				Name = "Names",

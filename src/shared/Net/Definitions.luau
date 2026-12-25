@@ -58,14 +58,14 @@ local Definitions: { [string]: Definition } = {
 		from = "Client",
 		args = {
 			Validate.struct({
-				kind = Validate.oneOf({ "border", "frame", "title" }),
+				kind = Validate.oneOf({ "border", "title" }),
 				id = Validate.string({ maxLength = 40 }),
 			}),
 		},
 		rate = { capacity = 8, refillPerSecond = 2 },
 	},
 
-	-- Buy a border, frame or title with Credits (Config/Cosmetics id). { ok, message? }
+	-- Buy a border or title with Credits (Config/Cosmetics id). { ok, message? }
 	Cosmetics_Buy = {
 		kind = "Function",
 		from = "Client",

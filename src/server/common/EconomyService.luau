@@ -13,6 +13,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
 local EconomyRules = require(ReplicatedStorage.Shared.Economy.EconomyRules)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local ProfileSchema = require(ReplicatedStorage.Shared.Data.ProfileSchema)
@@ -118,6 +119,21 @@ function EconomyService.roomVisit(player: Player)
 	EconomyService.addXp(player, EconomyRules.ROOM_VISIT_XP, ARRIVAL_NOTICE_DELAY + 2)
 end
 
+-- Pays back Credits items that are no longer in the game. They leave the profile in the same
+-- save as the Credits arrive, so it pays once.
+local function applyRefund(player: Player, profile: ProfileSchema.Profile)
+	local refund = Cosmetics.takeRefunded(profile.clubItems)
+	if refund > 0 then
+		credit(profile, refund)
+		notify(
+			player,
+			`Profile frames are gone, so you got your {EconomyRules.format(refund)} Credits back.`,
+			ARRIVAL_NOTICE_DELAY
+		)
+		Log.info("Economy", `{player.Name} refunded {refund} Credits for profile frames`)
+	end
+end
+
 local function applyAllowance(player: Player, profile: ProfileSchema.Profile)
 	local now = os.time()
 	local top = EconomyRules.allowance(profile.economy.credits, profile.economy.allowanceAt, now)
@@ -195,6 +211,7 @@ function EconomyService.start()
 		if RunService:IsStudio() then
 			profile.economy.credits = EconomyRules.STUDIO_CREDITS
 		end
+		applyRefund(player, profile) -- first: the allowance depends on the balance
 		applyAllowance(player, profile)
 		publish(player, profile)
 		if EconomyRules.canClaimVault(profile.economy.vault, os.time()) then
