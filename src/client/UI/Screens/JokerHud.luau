@@ -13,6 +13,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local CardDecks = require(ReplicatedStorage.Shared.Config.CardDecks)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Joker = require(ReplicatedStorage.Shared.Games.Joker)
 local CardHand = require(script.Parent.Parent.Components.CardHand)
@@ -209,7 +210,13 @@ local function paintHand()
 	local button = ui.button
 	if myPull() then
 		local backs = table.create(s.players[s.from].cards, false)
-		ui.hand.show({ cards = backs, up = s.lift, mark = reached, live = true })
+		ui.hand.show({
+			cards = backs,
+			up = s.lift,
+			mark = reached,
+			live = true,
+			deck = CardDecks.of(s.players[s.from].id),
+		})
 		button.label.Text = "Take it"
 		button.button.BackgroundColor3 = if reached then Theme.Color.GoldBright else Theme.Color.Line
 	elseif plays() and (s.phase ~= "deal" or shown) and s.phase ~= "joker" and s.phase ~= "over" then
@@ -225,6 +232,7 @@ local function paintHand()
 			mark = if mine then s.hover else got,
 			markColor = if mine then Theme.Color.DangerSoft else nil,
 			live = mine,
+			deck = CardDecks.of(s.players[ui.me].id),
 		})
 		button.label.Text = "Shuffle"
 		button.button.BackgroundColor3 = Theme.Color.GoldBright

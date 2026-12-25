@@ -24,7 +24,7 @@ local list: { Pass } = {
 		passId = 2133358512,
 		attribute = "HR_VIP",
 		name = "VIP",
-		description = "An all-gold chair, all-gold chips, a gold aura that makes your chair shine and a VIP tag.",
+		description = "An all-gold chair, all-gold chips, a gold deck of cards, a gold aura that makes your chair shine and a VIP tag.",
 		art = "crown",
 	},
 	{

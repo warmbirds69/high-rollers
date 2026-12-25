@@ -18,7 +18,7 @@
 -- on the spot; drinks they already hold are untouched.
 -- Colours are hex strings so this file loads in unit tests.
 
-export type Category = string -- "seat" | "drink" | "nameplate" | "aura" | "entrance" | "reaction"
+export type Category = string -- "seat" | "drink" | "nameplate" | "aura" | "entrance" | "reaction" | "chips" | "cards"
 export type Kind = string -- "keep" | "sips" | "emote"
 
 export type Item = {
@@ -340,6 +340,17 @@ local items: { Item } = {
 		colors = { GOLD_SOFT, GOLD },
 	},
 	{
+		id = "cards_vipgold",
+		category = "cards",
+		name = "Gold Deck",
+		description = "Your cards turn gold in every game, on every map, for everyone to see.",
+		tier = "Legendary",
+		price = 0,
+		kind = "keep",
+		pass = "vip",
+		colors = { GOLD_SOFT, GOLD },
+	},
+	{
 		id = "aura_vipgold",
 		category = "aura",
 		name = "Gold Aura",
@@ -396,6 +407,7 @@ SessionShop.ATTRIBUTE = table.freeze({
 	aura = "HR_Aura",
 	entrance = "HR_Entrance",
 	chips = "HR_ChipStyle",
+	cards = "HR_CardDeck",
 } :: { [string]: string })
 
 -- Player attribute with the chugs left in the drink in your hand.

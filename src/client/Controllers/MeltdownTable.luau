@@ -341,7 +341,7 @@ end
 local function onShow()
 	local show = state.show
 	for _, pick in show.picks do
-		kit.layPick(pick.index) -- whoever ran out of time stays
+		kit.layPick(pick.index, state.players[pick.index].id) -- whoever ran out of time stays
 	end
 	render(false)
 	kit.at(0.35, function()
@@ -349,11 +349,12 @@ local function onShow()
 			local seat = kit.seat(pick.index)
 			local card = seat and seat.pick
 			if card then
-				TableKit.showFace(card, function(holder)
+				TableKit.showFace(card, function(holder, look)
 					PlayingCard.word(
 						holder,
 						if pick.leave then "LEAVE" else "STAY",
-						if pick.leave then Theme.Color.GoldPressed else Theme.Color.Purple
+						if pick.leave then Theme.Color.GoldPressed else Theme.Color.Purple,
+						look
 					)
 				end)
 				kit.move(card, 0.35, { turn = 0, scale = 1.15, hop = 0.35 })
@@ -497,7 +498,7 @@ local function onState(new: any)
 	if state.phase == "pick" then
 		for i, p in state.players do
 			if p.locked then
-				kit.layPick(i)
+				kit.layPick(i, p.id)
 			end
 		end
 	end
