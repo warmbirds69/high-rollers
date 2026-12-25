@@ -210,7 +210,7 @@ function RoomHeader.new(options: Options)
 		return Vector2.new(screen.X - 2 * 68, math.huge)
 	end)
 
-	-- Phones: the seat and hand buttons keep their words, the other buttons show their icon only,
+	-- Phones: Quick seat and Unseat keep their words, the other buttons show their icon only,
 	-- and the details keep to the essentials.
 	local function layOut()
 		local phone = Viewport.isPhone()
