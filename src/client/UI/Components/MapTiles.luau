@@ -61,7 +61,7 @@ function MapTiles.new(props: Props): MapTiles
 	for i, id in Environments.order do
 		local env = Environments.byId[id]
 		local rim = Chunky.rim()
-		local tick = Style.icon("circle-check", 20, Theme.Color.GoldSoft, {
+		local tick = Style.icon("circle-check", 24, Theme.Color.GoldBright, {
 			Name = "Tick",
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.new(1, -6, 0, 6),
@@ -71,6 +71,7 @@ function MapTiles.new(props: Props): MapTiles
 			Name = "Tag",
 			BackgroundTransparency = 0,
 			BackgroundColor3 = Theme.Color.Purple,
+			TextColor3 = Color3.new(1, 1, 1),
 			Position = UDim2.fromOffset(6, 6),
 			ZIndex = 4,
 			Visible = false,
