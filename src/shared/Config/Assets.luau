@@ -19,5 +19,14 @@ Assets.GameCalledBluff = 91405872862315
 
 -- assets/rooms/*.jpg: the picture of each room on Create a room (Config/Environments).
 Assets.RoomGoldRoom = 71635975887331
+Assets.RoomYacht = 0
+Assets.RoomSkyJet = 0
+Assets.RoomRooftop = 0
+
+-- assets/cards/*.png: a room's own card back, suits, emblem and portraits (tools/card-art,
+-- read by UI/Components/PlayingCard).
+Assets.CardsYacht = 123090106302263
+Assets.CardsSkyJet = 106527875738547
+Assets.CardsRooftop = 123707758321376
 
 return table.freeze(Assets)

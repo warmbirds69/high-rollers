@@ -46,6 +46,15 @@
         "$className": "Folder",
         "GoldRoom": {
           "$path": "assets/maps/GoldRoom.rbxm"
+        },
+        "Yacht": {
+          "$path": "assets/maps/Yacht.rbxm"
+        },
+        "SkyJet": {
+          "$path": "assets/maps/SkyJet.rbxm"
+        },
+        "Rooftop": {
+          "$path": "assets/maps/Rooftop.rbxm"
         }
       }
     },

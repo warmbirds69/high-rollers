@@ -1,0 +1,8 @@
+{
+  "name": "high-rollers-room-models",
+  "private": true,
+  "type": "module",
+  "description": "Makes the meshes of the Rooftop, Sky Jet and Yacht rooms",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": { "three": "0.170.0" }
+}

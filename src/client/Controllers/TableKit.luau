@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local RoomThemes = require(ReplicatedStorage.Shared.Config.RoomThemes)
 local PlayingCard = require(script.Parent.Parent.UI.Components.PlayingCard)
 local ChipStacks = require(script.Parent.ChipStacks)
 local Dealer = require(script.Parent.DealerController)
@@ -316,7 +317,7 @@ function TableKit.new(name: string, clearArea: (number) -> (number, number))
 	function kit.newCard(size: Vector3, from: CFrame): Card
 		local part = Instance.new("Part")
 		part.Name = "TableCard"
-		part.Color = Color3.fromRGB(24, 22, 29)
+		part.Color = RoomThemes.current().cards.edge
 		part.Material = Enum.Material.SmoothPlastic
 		part.Anchored = true
 		part.CanCollide = false
@@ -516,7 +517,7 @@ function TableKit.new(name: string, clearArea: (number) -> (number, number))
 		local seat = seats[index]
 		if seat then
 			seat.lamp.Material = if color then Enum.Material.Neon else Enum.Material.SmoothPlastic
-			seat.lamp.Color = color or Theme.Color.PurpleDeep
+			seat.lamp.Color = color or RoomThemes.current().pad
 		end
 	end
 

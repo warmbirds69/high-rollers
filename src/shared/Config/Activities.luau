@@ -17,7 +17,7 @@ local Activities: { [string]: Activity } = {
 		displayName = "Lounge Talk",
 		description = "Hang out and talk at the table.",
 		art = "chat",
-		environments = table.freeze({ "GoldRoom" }),
+		environments = table.freeze({ "GoldRoom", "Yacht", "SkyJet", "Rooftop" }),
 	}),
 }
 

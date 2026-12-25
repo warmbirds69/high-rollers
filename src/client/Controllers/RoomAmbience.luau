@@ -15,15 +15,6 @@ local RoomAmbience = {}
 
 local STEP = 1 / 30 -- seconds between updates
 
--- Creator Store audio from Roblox's licensed partners.
-local MUSIC = {
-	"rbxassetid://134680858099744", -- Late Night Saxophone (DistroKid)
-	"rbxassetid://118638936958413", -- Midnight Chill Jazz (DistroKid)
-	"rbxassetid://88120440731435", -- Sunset Chill Jazz (DistroKid)
-}
-local MUSIC_VOLUME = 0.14 * Sound.level("music")
-local ROOM_TONE = "rbxassetid://9112875348" -- Spago Bar Area 1 (Pro Sound Effects)
-local ROOM_TONE_VOLUME = 0.05 * Sound.level("ambience")
 -- Now and then: chips being handled, glasses touching.
 local MOMENTS = {
 	"rbxassetid://9114551970",
@@ -129,6 +120,7 @@ local function wire(from: Instance, to: Instance)
 	w.Parent = to
 end
 
+-- The music and the room tone follow the room, also when its map changes.
 local function sound()
 	local folder = Instance.new("Folder")
 	folder.Name = "RoomAmbience"
@@ -148,10 +140,9 @@ local function sound()
 		return p
 	end
 
-	local tone = player("RoomTone", ROOM_TONE_VOLUME)
-	tone.Asset = ROOM_TONE
+	local tone = player("RoomTone", 0)
 	tone.Looping = true
-	local music = player("Music", MUSIC_VOLUME)
+	local music = player("Music", 0)
 	local moment = player("Moment", MOMENT_VOLUME)
 	folder.Parent = SoundService
 
@@ -160,24 +151,38 @@ local function sound()
 		return me:GetAttribute("HR_RoomSound") ~= false
 	end
 
-	local track = math.random(#MUSIC)
+	local place = ReplicatedStorage:FindFirstChild("HR_Room")
+	local room = Sound.ROOMS.GoldRoom
+	local track = 1
 	local function playTrack()
-		music.Asset = MUSIC[track]
+		music.Asset = `rbxassetid://{room.music[track]}`
 		music.TimePosition = 0
 		music:Play()
 	end
 	music.Ended:Connect(function()
-		track = track % #MUSIC + 1
+		track = track % #room.music + 1
 		playTrack()
 	end)
+	local function settle()
+		local id = place and place:GetAttribute("EnvironmentId")
+		room = if type(id) == "string" and Sound.ROOMS[id] then Sound.ROOMS[id] else Sound.ROOMS.GoldRoom
+		tone.Volume = room.toneVolume * Sound.level("ambience")
+		tone.Asset = `rbxassetid://{room.tone}`
+		tone:Play()
+		music.Volume = room.musicVolume * Sound.level("music")
+		track = math.random(#room.music)
+		playTrack()
+	end
+	if place then
+		place:GetAttributeChangedSignal("EnvironmentId"):Connect(settle)
+	end
 
 	local function apply()
 		master.Volume = if on() then 1 else 0
 	end
 	me:GetAttributeChangedSignal("HR_RoomSound"):Connect(apply)
 	apply()
-	tone:Play()
-	playTrack()
+	settle()
 
 	task.spawn(function()
 		while true do

@@ -14,6 +14,7 @@ local Log = require(ReplicatedStorage.Shared.Util.Log)
 local RoomHeader = require(script.Parent.Parent.UI.Screens.RoomHeader)
 local SeatRow = require(script.Parent.Parent.UI.Screens.SeatRow)
 local RoomAmbience = require(script.Parent.RoomAmbience)
+local RoomMotion = require(script.Parent.RoomMotion)
 local RoomCamera = require(script.Parent.RoomCamera)
 local RoomContext = require(script.Parent.RoomContext)
 local HeadBadges = require(script.Parent.Parent.UI.Screens.HeadBadges)
@@ -163,6 +164,7 @@ function RoomController.start()
 		DealersRunTable.start(map)
 		DealerController.start() -- the dealer's idle moves
 		task.spawn(RoomAmbience.start, map) -- decoration only: never holds up the room
+		task.spawn(RoomMotion.start)
 		RoomHeader.new({
 			folder = folder,
 			fallbackName = env.displayName,
