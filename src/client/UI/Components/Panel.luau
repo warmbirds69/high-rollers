@@ -41,10 +41,14 @@ export type Panel = {
 	close: (self: Panel, onClosed: (() -> ())?) -> (),
 	isOpen: (self: Panel) -> boolean,
 	setTitle: (self: Panel, title: string, subtitle: string?) -> (),
+	-- An amount in the title bar, left of the close button: it stays put while the body
+	-- scrolls. nil hides it. Not together with `action`, which sits in the same place.
+	setAmount: (self: Panel, art: string?, text: string?) -> (),
 }
 
 local HEADER_HEIGHT = 76
 local ACTION_W = 116
+local AMOUNT_W = 138 -- room kept for it beside the title; seven digits fit
 local PHONE_TOP = 62 -- the top bar's row
 local PHONE_BOTTOM = 8
 local PHONE_HEIGHT = 0.72 -- of the screen, so the game stays visible around it
@@ -116,7 +120,7 @@ function Panel.new(props: Props): Panel
 		textLeft += 56
 	end
 
-	Create("Frame", {
+	local titleBlock: Frame = Create("Frame", {
 		Name = "TitleBlock",
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(textLeft, 0),
@@ -133,6 +137,33 @@ function Panel.new(props: Props): Panel
 		},
 		Parent = header,
 	})
+
+	local amountLabel = Style.text("Heading", "", { Name = "Text", LayoutOrder = 2, TextSize = 18 })
+	Chunky.ink(amountLabel)
+	local amount: Frame = Create("Frame", {
+		Name = "Amount",
+		BackgroundColor3 = Theme.Color.Base,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -48, 0.5, -1),
+		Size = UDim2.fromOffset(0, 40),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Visible = false,
+		Children = {
+			Style.corner(Theme.Radius.Pill),
+			Chunky.outline(),
+			Chunky.rim(Theme.Color.Gold),
+			Style.padding(0, 14, 0, 6),
+			Style.list(
+				Enum.FillDirection.Horizontal,
+				6,
+				Enum.HorizontalAlignment.Left,
+				Enum.VerticalAlignment.Center
+			),
+			amountLabel,
+		},
+		Parent = header,
+	})
+	local amountArt: string? = nil
 
 	if props.action then
 		local action = Button.new({
@@ -232,7 +263,14 @@ function Panel.new(props: Props): Panel
 		return if Viewport.isPhone() then (PHONE_TOP - PHONE_BOTTOM) / 2 else 0
 	end
 	bodyLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
-	root:GetPropertyChangedSignal("Parent"):Connect(fit)
+	root:GetPropertyChangedSignal("Parent"):Connect(function()
+		-- The ScreenGui settles later than the camera when the screen changes (a turned phone).
+		local gui = root.Parent
+		if gui and gui:IsA("LayerCollector") then
+			gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		end
+		fit()
+	end)
 	Viewport.Size.Changed:Connect(fit)
 	Viewport.Breakpoint.Changed:Connect(function()
 		if opened then
@@ -294,6 +332,20 @@ function Panel.new(props: Props): Panel
 		titleLabel.Text = title
 		subtitleLabel.Text = subtitle or ""
 		subtitleLabel.Visible = subtitle ~= nil
+	end
+
+	function self:setAmount(art: string?, text: string?)
+		amount.Visible = art ~= nil
+		titleBlock.Size = UDim2.new(1, -textLeft - 48 - (if art then AMOUNT_W + 12 else 0), 1, 0)
+		amountLabel.Text = text or ""
+		if art and art ~= amountArt then
+			local old = amount:FindFirstChild("Art")
+			if old then
+				old:Destroy()
+			end
+			Style.art(art, 28, { Name = "Art", LayoutOrder = 1, Parent = amount })
+			amountArt = art
+		end
 	end
 
 	return self

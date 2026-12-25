@@ -3,9 +3,10 @@
 --
 -- Everyone holds a few cards, and one of them is the Joker. On your turn you pull a card from
 -- the next player, who may push one up to tempt you. A pair is laid down and pays points from
--- the mountain in the middle. When only the Joker is left, whoever holds it loses half their
--- points. Once per round you can point at who you think has it. Most points wins the House
--- Prize; tied players play on.
+-- the mountain in the middle. The first players to run out of cards are paid for it. When only
+-- the Joker is left, whoever holds it loses half their points. Once per round you can point at
+-- who you think has it. Most points wins the House Prize; tied players play on, and after two
+-- tiebreaks the Final Card decides (Games/FinalCard).
 --
 -- The points are only a score. Nobody pays in or stakes anything.
 
@@ -15,6 +16,7 @@ Joker.JOKER = 0 -- the other cards are a rank (1 to 4: J, Q, K, A) + 10 x a suit
 Joker.RANK_LETTERS = { "J", "Q", "K", "A" }
 Joker.RANK_NAMES = { "Jacks", "Queens", "Kings", "Aces" }
 Joker.PAIR = { 100, 200, 300, 400 }
+Joker.OUT = 100 -- the last place that is paid for getting out; each one before it 100 more
 Joker.CALL = 300 -- for pointing at the right player
 Joker.MAX_HAND = 5 -- one of each rank and the Joker
 Joker.MIN_PLAYERS = 3
@@ -27,6 +29,8 @@ Joker.DEAL_TIME = 4.2
 Joker.THINK_TIME = 10 -- to pull a card
 Joker.SHOW_TIME = 1.6 -- a card moves over; always as long, so that it gives nothing away
 Joker.PAIR_TIME = 2.1 -- a pair is laid down and paid
+Joker.OUT_FROM = { pair = 1.7, card = 0.9 } -- when someone is paid for getting out
+Joker.OUT_TIME = 1.1 -- longer then
 Joker.TURN_TIME = 1.2 -- the last card lies in the middle and turns over
 Joker.JOKER_TIME = 4.2
 Joker.CALLS_FROM = 3.4 -- who spotted it, if anyone did
@@ -39,6 +43,7 @@ export type Player = {
 	hand: { number },
 	had: boolean, -- has held the Joker this round, so knows too much to point
 	call: number?, -- who they pointed at
+	out: number?, -- 1 for the first to run out of cards this round, 2 for the next
 	bonus: number, -- for pointing right; a secret until the round is over
 	got: number?, -- what the end of the round brought them
 }
@@ -56,6 +61,7 @@ export type Match = {
 	hover: number?, -- the card the other one is reaching for
 	mixes: number, -- times someone shuffled, so that every screen can show it
 }
+export type Out = { who: number, place: number, won: number }
 export type Pull = {
 	to: number,
 	from: number,
@@ -63,6 +69,7 @@ export type Pull = {
 	card: number,
 	pair: { number }?, -- the two cards, when it made one
 	won: number,
+	outs: { Out }, -- who is paid for getting out
 	over: boolean, -- only the Joker is left
 }
 
@@ -77,7 +84,8 @@ end
 function Joker.new(count: number): Match
 	local players: { Player } = {}
 	for i = 1, count do
-		players[i] = { score = 0, live = false, hand = {}, had = false, call = nil, bonus = 0, got = nil }
+		players[i] =
+			{ score = 0, live = false, hand = {}, had = false, call = nil, out = nil, bonus = 0, got = nil }
 	end
 	return {
 		players = players,
@@ -121,6 +129,15 @@ function Joker.live(match: Match): { number }
 	return list
 end
 
+-- What getting out as number `place` pays. The fewer play, the fewer places are paid and the
+-- less they pay, or whoever is out first would win too often: 100 with three players, 200 and
+-- 100 with four or five, 300, 200 and 100 with more. Double in the last round.
+function Joker.outPays(match: Match, place: number): number
+	local count = #Joker.live(match)
+	local places = if count < 4 then 1 elseif count < 6 then 2 else 3
+	return math.max(places - place + 1, 0) * Joker.OUT * (if Joker.isLast(match) then 2 else 1)
+end
+
 function Joker.left(match: Match): number
 	local count = 0
 	for _, p in match.players do
@@ -156,7 +173,7 @@ function Joker.deal(match: Match, rng: Rng)
 	match.number += 1
 	for i, p in match.players do
 		p.live = match.tied == nil or table.find(match.tied, i) ~= nil
-		p.hand, p.had, p.call, p.bonus, p.got = {}, false, nil, 0, nil
+		p.hand, p.had, p.call, p.out, p.bonus, p.got = {}, false, nil, nil, 0, nil
 	end
 	local live = Joker.live(match)
 	local at = 1 + math.floor(rng:NextNumber() * #live)
@@ -232,6 +249,28 @@ function Joker.reach(match: Match, index: number, slot: number): boolean
 	return true
 end
 
+-- Pays the players of this turn who have no cards left. Whoever pulled goes first.
+local function payOuts(match: Match, turn: { number }): { Out }
+	local place = 1
+	for _, p in match.players do
+		place += if p.out then 1 else 0
+	end
+	local outs: { Out } = {}
+	for _, i in turn do
+		local p = match.players[i]
+		if #p.hand == 0 then
+			p.out = place
+			local won = Joker.outPays(match, place)
+			if won > 0 then
+				p.score += won
+				table.insert(outs, { who = i, place = place, won = won })
+			end
+			place += 1
+		end
+	end
+	return outs
+end
+
 -- The player whose turn it is takes a card, and the turn passes on.
 function Joker.pull(match: Match, slot: number, rng: Rng): Pull
 	local to, from = match.turn, match.from
@@ -256,12 +295,22 @@ function Joker.pull(match: Match, slot: number, rng: Rng): Pull
 		table.insert(own.hand, 1 + math.floor(rng:NextNumber() * (#own.hand + 1)), card)
 	end
 	match.lift, match.hover = nil, nil
+	local outs = payOuts(match, { to, from })
 	local over = Joker.left(match) == 1
 	if not over then
 		match.turn = if #other.hand > 0 then from else nextWithCards(match, from)
 		match.from = nextWithCards(match, match.turn)
 	end
-	return { to = to, from = from, slot = slot, card = card, pair = pair, won = won, over = over }
+	return {
+		to = to,
+		from = from,
+		slot = slot,
+		card = card,
+		pair = pair,
+		won = won,
+		outs = outs,
+		over = over,
+	}
 end
 
 -- Pointing is only worth something while plenty of cards are left.

@@ -44,11 +44,13 @@ end
 local function pull(m: TableMatch.Match, slot: number)
 	local move = Joker.pull(m.play, slot, rng)
 	pulled = { to = move.to, from = move.from, card = move.card }
-	m.flip = { to = move.to, from = move.from, slot = slot, pair = move.pair, won = move.won }
+	m.flip =
+		{ to = move.to, from = move.from, slot = slot, pair = move.pair, won = move.won, outs = move.outs }
 	host.enter(m, "show")
 	host.after(
 		m,
-		if move.pair then Joker.PAIR_TIME else Joker.SHOW_TIME,
+		(if move.pair then Joker.PAIR_TIME else Joker.SHOW_TIME)
+			+ (if #move.outs > 0 then Joker.OUT_TIME else 0),
 		if move.over then onLastCard else nextPull
 	)
 end
@@ -171,6 +173,7 @@ host = TableMatch.new({
 		end
 		state.rounds = play.rounds
 		state.last = Joker.isLast(play)
+		state.firstOut = Joker.outPays(play, 1)
 		state.mountain = play.mountain
 		state.full = play.full
 		state.open = Joker.isOpen(play)

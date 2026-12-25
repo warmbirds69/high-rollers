@@ -8,6 +8,7 @@ local Limits = require(script.Parent.Parent.Config.Limits)
 local Activities = require(script.Parent.Parent.Config.Activities)
 local Environments = require(script.Parent.Parent.Config.Environments)
 local Games = require(script.Parent.Parent.Config.Games)
+local FinalCard = require(script.Parent.Parent.Games.FinalCard)
 local HandsOff = require(script.Parent.Parent.Games.HandsOff)
 local HostActions = require(script.Parent.Parent.Room.HostActions)
 local BoardRules = require(script.Parent.Parent.Social.BoardRules)
@@ -256,6 +257,23 @@ local Definitions: { [string]: Definition } = {
 			Validate.number({ min = 1, max = 9, integer = true }),
 		},
 		rate = { capacity = 10, refillPerSecond = 5 },
+	},
+
+	-- The Final Card, which ends any table game that stays tied. State: the match, with the
+	-- numbers on the cards only once everyone has one. Grab: which pick this is for, and which
+	-- card.
+	Final_State = {
+		kind = "Event",
+		from = "Server",
+	},
+	Final_Grab = {
+		kind = "Event",
+		from = "Client",
+		args = {
+			Validate.number({ min = 1, max = 9999, integer = true }),
+			Validate.number({ min = 1, max = FinalCard.TOP, integer = true }),
+		},
+		rate = { capacity = 8, refillPerSecond = 3 }, -- someone else may be faster
 	},
 
 	-- Everyone: a purchase line for the chat ("aydenfart wears the Gold Nameplate").
