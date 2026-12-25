@@ -170,7 +170,11 @@ function BrowserPanels.new(host): Browser
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = 4,
-		Children = { Style.list(Enum.FillDirection.Vertical, Theme.Space.M) },
+		Children = {
+			Style.list(Enum.FillDirection.Vertical, Theme.Space.M),
+			-- Room for two cards at least, so the panel doesn't jump while you filter.
+			Create("UISizeConstraint", { MinSize = Vector2.new(0, ServerCard.HEIGHT * 2 + Theme.Space.M) }),
+		},
 	})
 	list.Parent = panel.Body
 	local keep = { [list:FindFirstChildOfClass("UIListLayout")] = true }
