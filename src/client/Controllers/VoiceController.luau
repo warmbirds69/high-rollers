@@ -290,6 +290,12 @@ function VoiceController.isMuted(userId: number): boolean
 	return inputMuted(entry.input)
 end
 
+-- Muted by the host or a mod: shown in red.
+function VoiceController.isMutedByStaff(userId: number): boolean
+	local player = Players:GetPlayerByUserId(userId)
+	return player ~= nil and player:GetAttribute("HR_VoiceMuted") == true
+end
+
 -- "Mute for me": through the room mix, or the character's voice emitter.
 function VoiceController.canMuteLocally(userId: number): boolean
 	local entry = entries[userId]

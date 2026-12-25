@@ -788,7 +788,7 @@ function ChatPanel.new(): ChatPanel
 				and result.Status == Enum.TextChatMessageStatus.InvalidTextChannelPermissions
 				and localPlayer:GetAttribute("HR_ChatMuted") == true
 			then
-				systemLine("The host muted you in chat.", Theme.Color.DangerSoft)
+				systemLine("You're muted in chat.", Theme.Color.DangerSoft)
 			elseif result and STATUS_TEXT[result.Status] then
 				systemLine(STATUS_TEXT[result.Status], Theme.Color.DangerSoft)
 			end
@@ -837,6 +837,13 @@ function ChatPanel.new(): ChatPanel
 	NetClient.on("Shop_Announce", function(text: string)
 		if type(text) == "string" then
 			systemLine(text, Theme.Color.GoldSoft)
+		end
+	end)
+
+	-- Mutes, kicks and bans by the host or a mod.
+	NetClient.on("Moderation_Announce", function(text: string, bad: boolean)
+		if type(text) == "string" then
+			systemLine(text, if bad then Theme.Color.DangerSoft else nil)
 		end
 	end)
 

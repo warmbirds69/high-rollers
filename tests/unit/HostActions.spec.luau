@@ -14,12 +14,21 @@ return function()
 
 		H.test("mods do the same, but not mods, removals or anything to the host", function()
 			for _, action in HostActions.ALL do
-				local hostOnly = action == "modAdd" or action == "modRemove" or action == "remove"
+				local hostOnly = action == "modAdd"
+					or action == "modRemove"
+					or action == "kick"
+					or action == "ban"
 				local ok, reason = HostActions.check(action, 2, true, 1, 3, true)
 				H.equal(ok, not hostOnly, action)
 				H.equal(reason, if hostOnly then "NotHost" else nil, action)
 			end
 			H.equal(select(2, HostActions.check("toAudience", 2, true, 1, 1, true)), "Host", "on the host")
+		end)
+
+		H.test("mutes, kicks and bans are said in chat", function()
+			H.equal(HostActions.chatLine("chatMute", "Ann", "Bob"), "Ann muted Bob in chat", "mute")
+			H.equal(HostActions.chatLine("ban", "Ann", "Bob"), "Ann banned Bob from the room", "ban")
+			H.equal(HostActions.chatLine("moveSeat", "Ann", "Bob"), nil, "seat changes stay quiet")
 		end)
 
 		H.test("everyone else can do nothing", function()

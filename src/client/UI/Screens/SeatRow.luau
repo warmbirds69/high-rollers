@@ -100,7 +100,10 @@ function SeatRow.new(options: Options)
 		local avatar = shown[userId]
 		if avatar then
 			avatar:setVoiceLevel(VoiceController.level(userId))
-			avatar:setMuted(VoiceController.isMuted(userId) or VoiceController.isLocallyMuted(userId))
+			avatar:setMuted(
+				VoiceController.isMuted(userId) or VoiceController.isLocallyMuted(userId),
+				VoiceController.isMutedByStaff(userId)
+			)
 		end
 	end
 	VoiceController.LevelChanged:Connect(function(userId, level)
