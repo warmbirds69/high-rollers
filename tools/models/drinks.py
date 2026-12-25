@@ -10,7 +10,8 @@ the drinks into src/shared/Models/Drinks.rbxm.
 
 Every drink stands on y = 0 with its middle at the origin, in studs, and its label faces -Z.
 Liquids aren't modelled: the game draws them, so they can drain (client DrinkModels).
-Everything here is soda or grape juice, and is labelled that way (Roblox rules).
+The lids, straws, cans and boxes are plain parts, added by tools/models/drinks.luau.
+Everything here is soda or grape juice, is labelled that way and must look that way (Roblox rules).
 """
 
 import math
@@ -22,12 +23,11 @@ import bmesh  # noqa: E402
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-SEG = 80
 GOLD, CREAM, NIGHT = (222, 178, 86), (250, 240, 214), (30, 18, 46)
 models = {}  # name -> (verts, faces, uvs per vertex or None)
 
 
-def lathe(outline, seg=SEG, wobble=None, closed=True):
+def lathe(outline, seg=80, wobble=None, closed=True):
     """Turns an outline of (radius, y) round the Y axis. wobble(angle, r, y) returns a new (r, y)."""
     verts, faces, n = [], [], len(outline)
     for i in range(seg):
@@ -44,49 +44,6 @@ def lathe(outline, seg=SEG, wobble=None, closed=True):
     return verts, faces
 
 
-def join(*shapes):
-    verts, faces = [], []
-    for v, f in shapes:
-        faces += [tuple(len(verts) + i for i in face) for face in f]
-        verts += v
-    return verts, faces
-
-
-def ring(r, y, t, seg=SEG):
-    return lathe([(r + t * math.cos(a), y + t * math.sin(a)) for a in [math.tau * i / 8 for i in range(8)]], seg)
-
-
-def bar(points, wide, deep, sides=14):
-    """A rounded bar through points in the XY plane: `wide` across Z, `deep` in the plane."""
-    verts, faces = [], []
-    for i, (x, y) in enumerate(points):
-        (ax, ay), (bx, by) = points[max(i - 1, 0)], points[min(i + 1, len(points) - 1)]
-        ln = math.hypot(bx - ax, by - ay)
-        nx, ny = -(by - ay) / ln, (bx - ax) / ln
-        for k in range(sides):
-            a = math.tau * k / sides
-            verts.append((x + nx * math.cos(a) * deep, y + ny * math.cos(a) * deep, math.sin(a) * wide))
-    for i in range(len(points) - 1):
-        for k in range(sides):
-            m = (k + 1) % sides
-            faces.append((i * sides + k, i * sides + m, (i + 1) * sides + m, (i + 1) * sides + k))
-    faces += [tuple(range(sides)), tuple(range((len(points) - 1) * sides, len(points) * sides))]
-    return verts, faces
-
-
-def spline(points, steps=8):
-    out, p = [], [points[0]] + points + [points[-1]]
-    for i in range(1, len(p) - 2):
-        for s in range(steps):
-            t = s / steps
-            out.append(tuple(
-                0.5 * (2 * p[i][d] + (p[i + 1][d] - p[i - 1][d]) * t
-                       + (2 * p[i - 1][d] - 5 * p[i][d] + 4 * p[i + 1][d] - p[i + 2][d]) * t * t
-                       + (3 * p[i][d] - p[i - 1][d] - 3 * p[i + 1][d] + p[i + 2][d]) * t ** 3)
-                for d in (0, 1)))
-    return out + [points[-1]]
-
-
 def patch(radius, y0, y1, half, uv):
     """A curved label of the given half angle facing -Z, showing the uv box (left, top, right, bottom)."""
     verts, faces, uvs, n = [], [], [], 28
@@ -101,76 +58,18 @@ def patch(radius, y0, y1, half, uv):
     return verts, faces, uvs
 
 
-# ------------------------------------------------------------------ the soda mug
-def facets(a, r, y):
-    # Ten hollow panels up the side, fading out at the foot and below the smooth rim.
-    if r > 0.5 and 0.2 < y < 1.42:
-        fade = min(1, (y - 0.2) / 0.14, (1.42 - y) / 0.14)
-        r -= 0.05 * fade * (0.5 + 0.5 * math.cos(a * 10)) ** 0.7
-    return r, y
-
-
-side = [(0.6, 0.2 + 1.22 * i / 14) for i in range(15)]
-models["MugGlass"] = join(
-    lathe(
-        [(0.001, 0.03), (0.42, 0.03), (0.47, 0.0), (0.6, 0.0), (0.66, 0.05), (0.66, 0.13), (0.61, 0.19)]
-        + side
-        + [(0.59, 1.5), (0.585, 1.66), (0.565, 1.69), (0.54, 1.66), (0.51, 1.5), (0.5, 0.26), (0.4, 0.2), (0.001, 0.2)],
-        120, facets, False,
-    ),
-    bar(spline([(0.55, 1.4), (0.74, 1.47), (0.96, 1.38), (1.05, 1.1), (1.02, 0.72), (0.88, 0.45), (0.7, 0.34), (0.55, 0.36)]), 0.115, 0.08),
-)
-models["MugGold"] = join(ring(0.585, 1.6, 0.017), ring(0.665, 0.09, 0.022))
-
-
-def froth(a, r, y):
-    # Lumpy, with three drips running down over the rim.
-    lump = 0.02 * math.sin(a * 4 + 1 + r * 5) + 0.014 * math.sin(a * 7 + y * 9) + 0.01 * math.sin(a * 3 - r * 14)
-    if r > 0.57 and y < 1.72:
-        drip = sum(d * math.cos(math.pi / 2 * min(1, abs((a - at + math.pi) % math.tau - math.pi) / w)) ** 1.3
-                   for at, w, d in ((0.7, 0.3, 0.3), (2.45, 0.24, 0.2), (4.2, 0.32, 0.38), (5.5, 0.2, 0.14)))
-        return r, y - drip * (1.72 - y) / 0.12
-    return r * (1 + lump * 0.8 * min(1, r / 0.4)), y + 1.3 * lump * min(1, r / 0.4) ** 2
-
-
-models["MugFoam"] = lathe(
-    [(0.49, 1.5), (0.5, 1.7)]
-    + spline([(0.6, 1.69), (0.605, 1.62), (0.62, 1.59), (0.64, 1.63), (0.655, 1.72), (0.645, 1.79), (0.6, 1.86),
-              (0.5, 1.91), (0.34, 1.95), (0.17, 1.965), (0.001, 1.97)], 4),
-    110, froth, False,
-)
+# ------------------------------------------------------------------ the soda label (cup and can)
 models["MugLabel"] = patch(0.612, 0.52, 1.22, 0.62, (0, 0, 0.5, 1))
 
-# ------------------------------------------------------------------ the sparkling grape juice bottle
-models["BottleGlass"] = lathe(
-    [(0.001, 0.2), (0.12, 0.16), (0.3, 0.02), (0.37, 0.0), (0.44, 0.04), (0.46, 0.12), (0.46, 1.12)]
-    + spline([(0.46, 1.12), (0.445, 1.3), (0.38, 1.5), (0.275, 1.72), (0.2, 1.95), (0.165, 2.2), (0.15, 2.5)], 5)[1:]
-    + [(0.15, 2.62), (0.175, 2.63), (0.18, 2.7), (0.15, 2.74), (0.115, 2.72), (0.115, 2.5)],
-    88, None, False,
-)
-
-
-def crinkle(a, r, y):
-    # Foil: fine vertical creases and a pointed hem.
-    hem = 0.055 * math.cos(a * 6) if y < 1.83 else 0
-    return r + 0.0045 * math.sin(a * 22 + y * 5) + 0.003 * math.sin(a * 37), y + hem
-
-
-models["BottleFoil"] = lathe(
-    [(0.24, 1.8), (0.252, 1.8), (0.232, 1.9), (0.198, 2.05), (0.182, 2.2), (0.17, 2.42), (0.168, 2.5), (0.185, 2.52),
-     (0.19, 2.56), (0.17, 2.59), (0.155, 2.58)],
-    132, crinkle, False,
-)
-models["BottleGold"] = join(ring(0.462, 0.1, 0.014), ring(0.462, 1.14, 0.014))
+# ------------------------------------------------------------------ the grape juice label (juice box)
 models["BottleLabel"] = patch(0.469, 0.26, 1.06, 1.05, (0.5, 0, 1, 1))
 
-# ------------------------------------------------------------------ the little sparkling soda glass
+# ------------------------------------------------------------------ the see-through cup (stretched to twice this size)
 models["FizzGlass"] = lathe(
     [(0.001, 0.0), (0.2, 0.0), (0.225, 0.02), (0.232, 0.1), (0.24, 0.2), (0.285, 0.78), (0.275, 0.8), (0.25, 0.775),
      (0.215, 0.7), (0.215, 0.24), (0.19, 0.19), (0.001, 0.18)],
     48, lambda a, r, y: (r - (0.014 * (0.5 + 0.5 * math.cos(a * 8)) if r > 0.21 and 0.02 < y < 0.22 else 0), y), False,
 )
-models["FizzGold"] = ring(0.277, 0.785, 0.013, 48)
 
 
 # ------------------------------------------------------------------ the printed labels
@@ -199,7 +98,7 @@ def crown(d, cx, cy, w, fill):
 def labels():
     im = Image.new("RGB", (1024, 512), NIGHT)
     d = ImageDraw.Draw(im)
-    # Mug: black and gold.
+    # Soda: black and gold.
     d.rectangle((0, 0, 511, 511), NIGHT)
     d.rectangle((14, 14, 497, 497), outline=GOLD, width=8)
     d.rectangle((32, 32, 479, 479), outline=GOLD, width=2)
@@ -207,7 +106,7 @@ def labels():
     middle(d, 256, 258, "SODA", 150, CREAM, 6)
     middle(d, 256, 372, "ICE COLD", 46, GOLD, 10)
     middle(d, 256, 432, "HIGH ROLLERS", 34, GOLD, 5)
-    # Bottle: cream with a bunch of grapes.
+    # Juice: cream with a bunch of grapes.
     d.rectangle((512, 0, 1023, 511), CREAM)
     d.rectangle((512, 0, 1023, 26), GOLD)
     d.rectangle((512, 485, 1023, 511), GOLD)
@@ -249,7 +148,7 @@ def main():
             face.smooth = True
         bm.to_mesh(mesh)
         bm.free()
-        mesh.set_sharp_from_angle(angle=math.radians(40 if name != "MugFoam" else 80))
+        mesh.set_sharp_from_angle(angle=math.radians(40))
         assert len(mesh.polygons) < 20000, f"{name} is too heavy for Roblox"
         bpy.context.scene.collection.objects.link(bpy.data.objects.new(name, mesh))
         points = [(v.co.x, v.co.z, -v.co.y) for v in mesh.vertices]

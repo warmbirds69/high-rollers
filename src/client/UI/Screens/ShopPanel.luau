@@ -6,7 +6,7 @@
 --   Robux shop    Config/Passes, game passes: VIP (Roblox's own prompt)
 -- What you have to spend is in the title bar (a match hides the room bar's chip count).
 -- Each item shows its tier, price and state:
---   Buy (asks to confirm: yours for good) · Wear / Worn · Round (drinks: one for everyone at
+--   Buy (asks to confirm: yours for good) · Wear / Worn · Treat table (drinks: one for everyone at
 --   the table)
 -- Every purchase is a server request (Shop_Buy, Cosmetics_Buy); the server checks it.
 
@@ -138,11 +138,11 @@ local function drinkPicture(item): GuiObject?
 		LightColor = Color3.fromRGB(255, 244, 224),
 		LightDirection = Vector3.new(1, -1, 1.5),
 	})
-	local tall = drink.spec.height + (if drink.foam then 0.3 else 0)
+	local tall = drink.spec.height
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 20
-	local middle = Vector3.new(if item.id == "drink_soda" then 0.2 else 0, tall / 2, 0)
-	local far = math.max(tall, if item.id == "drink_soda" then 1.9 else 0) * 3.2
+	local middle = Vector3.new(0, tall / 2, 0)
+	local far = tall * 3.2
 	camera.CFrame = CFrame.lookAt(middle + Vector3.new(0, 0.12, -1).Unit * far, middle)
 	camera.Parent = view
 	view.CurrentCamera = camera
@@ -334,7 +334,7 @@ local function chipRow(item, order: number, owned: boolean, worn: boolean): Fram
 	if item.roundPrice then
 		-- One each for everyone at the table.
 		actionButton(
-			`Round · {ChipRules.format(item.roundPrice)}`,
+			`Treat table · {ChipRules.format(item.roundPrice)}`,
 			if have >= item.roundPrice then "primary" else "secondary",
 			3,
 			function()
@@ -349,7 +349,7 @@ local function chipRow(item, order: number, owned: boolean, worn: boolean): Fram
 	if item.kind == "sips" and owned and type(sipsLeft) == "number" then
 		local label = Style.text(
 			"Meta",
-			if sipsLeft == 1 then "1 chug left" else `{sipsLeft} chugs left`,
+			if sipsLeft == 1 then "1 slurp left" else `{sipsLeft} slurps left`,
 			{ LayoutOrder = 4, TextColor3 = Theme.Color.GoldSoft }
 		)
 		label.Parent = tags

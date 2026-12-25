@@ -5,11 +5,10 @@
 --     The drink goes up to the mouth, the head tips back, drops fly and the level drops.
 --   * Shop_Effect "toast" (Q while holding one, free): the drink goes up high.
 --   * Shop_RoundPoured (someone bought a round): a drink flies to everyone at the table, AI
---     players too, and they all slam it down together, drink it and put it down empty.
+--     players too, and they all thump it down together, drink it and put it down empty.
 --     A drink you were already holding waits until the round is over.
---   * After a drink, no emoji: the fizz tickles for a moment (a small wiggle, a few bubbles and,
---     on your own screen, a slight wave), with a burp once the glass is empty. Keep it a quick,
---     cheerful wiggle: Roblox doesn't allow showing anyone drunk.
+--   * After a drink, no emoji: a few bubbles, and a burp with a quick nod once it's empty. Never a
+--     sway, a wobble or a wavy screen: that reads as drunk, which Roblox only allows in 18+ games.
 --
 -- The drink follows a path worked out each frame and the right arm reaches for it with an
 -- IKControl, the waist and head turning by set angles. Nothing here may read where the head or
@@ -43,8 +42,8 @@ local GULPS = { 0.55, 1.05, 1.55 } -- in a chug
 local ROUND = SessionShop.ROUND_TIMES
 local HEAD_TIP = math.rad(32) -- head right back
 local LEAN, TURN = math.rad(28), math.rad(22) -- over the table, right shoulder first
--- After a drink the fizz tickles: a small wiggle side to side, soon over (ayds: BARELY).
-local FIZZ_TIME, FIZZ_SWAY, FIZZ_WAVES = 1.4, math.rad(3), 2
+local BURP_TIME, BURP_NOD = 0.6, math.rad(7) -- a burp: one small nod forward
+local STRAW_TIP = 0.12 -- how far the head tips back (0..1) to sip through a straw
 
 ---------------------------------------------------------------- small helpers
 
@@ -197,8 +196,8 @@ type Holder = {
 	headAt: Vector3, -- the head at rest, in the root's space
 	tip: number, -- how far the head is tipped back, 0..1
 	lean: number, -- how far they lean over the table, 0..1
-	fizz: number?, -- os.clock() when the wiggle after a drink starts
-	burp: boolean, -- and whether it starts with a burp
+	fizz: number?, -- os.clock() when the bubbles after a drink start
+	burp: boolean, -- and whether there is a burp with them
 }
 
 local holders: { [Model]: Holder } = {}
@@ -283,13 +282,14 @@ local function fizzUp(holder: Holder, burp: boolean, wait: number)
 	holder.done.fizz = false
 end
 
--- The wiggle right now, in radians. Starts the burp, bubbles and screen wave on its first frame.
-local function fizzSway(holder: Holder): (number, number)
+-- The burp's nod right now, in radians, and how strongly the waist follows it. Starts the bubbles
+-- and the burp on its first frame.
+local function burpNod(holder: Holder): (number, number)
 	local started = holder.fizz
 	local t = if started then os.clock() - started else -1
 	if t < 0 then
 		return 0, 0
-	elseif t >= FIZZ_TIME then
+	elseif t >= BURP_TIME then
 		holder.fizz = nil
 		return 0, 0
 	end
@@ -298,13 +298,12 @@ local function fizzSway(holder: Holder): (number, number)
 		if holder.burp then
 			Sfx.play("drinkBurp", { at = holder.head })
 		end
-		if holder.player == Players.LocalPlayer and not SettingsController.current().reducedMotion then
-			RoomCamera.wave(FIZZ_TIME)
-		end
 	end
-	local p = t / FIZZ_TIME
-	local strength = math.sin(math.pi * p) ^ 2
-	return math.sin(p * math.pi * 2 * FIZZ_WAVES) * FIZZ_SWAY * strength, math.min(1, strength * 3)
+	if not holder.burp then
+		return 0, 0
+	end
+	local strength = math.sin(math.pi * t / BURP_TIME) ^ 2
+	return BURP_NOD * strength, math.min(1, strength * 3)
 end
 
 ---------------------------------------------------------------- where the drink goes
@@ -333,8 +332,17 @@ local function atMouth(holder: Holder, drink, tilt: number, tip: number): CFrame
 	return holder.root.CFrame * CFrame.new(lips) * CFrame.Angles(math.rad(tilt), 0, 0) * CFrame.new(-edge)
 end
 
--- Tilt while drinking: further back as it empties, with a bob for each swallow.
-local function drinkingTilt(p: number): number
+-- How far the head goes back for this drink, 0..1.
+local function headBack(drink): number
+	return if drink.spec.straw then STRAW_TIP else 1
+end
+
+-- Tilt while drinking: further back as it empties, with a bob for each swallow. A drink with a
+-- straw only leans a little.
+local function drinkingTilt(drink, p: number): number
+	if drink.spec.straw then
+		return 8 + 6 * p + 2 * math.sin(p * math.pi * 6)
+	end
 	return 48 + 52 * p + 4 * math.sin(p * math.pi * 6)
 end
 
@@ -369,7 +377,8 @@ local function chugPose(holder: Holder, drink, t: number): (CFrame, number, numb
 			drink.rate = math.max(0.02, (drink.fill - drink.target) / 1.3)
 		end
 	end
-	return rest(holder, drink):Lerp(atMouth(holder, drink, drinkingTilt(p) * up, up), up), 1, up
+	local tip = up * headBack(drink)
+	return rest(holder, drink):Lerp(atMouth(holder, drink, drinkingTilt(drink, p) * up, tip), up), 1, tip
 end
 
 local function toastPose(holder: Holder, drink, t: number): (CFrame, number, number)
@@ -426,7 +435,8 @@ local function roundPose(holder: Holder, drink, t: number): (CFrame, number, num
 				swallow(holder, drink, n)
 			end
 		end
-		return spot:Lerp(atMouth(holder, drink, drinkingTilt(p) * up, up), up), 1, up
+		local tip = up * headBack(drink)
+		return spot:Lerp(atMouth(holder, drink, drinkingTilt(drink, p) * up, tip), up), 1, tip
 	end
 	local down = over(t, T.empty, T.down)
 	if t >= T.down and once(holder, "down") then
@@ -434,8 +444,9 @@ local function roundPose(holder: Holder, drink, t: number): (CFrame, number, num
 		-- Around the table one after another, not all in one go.
 		fizzUp(holder, true, 0.35 + math.random() * 0.5)
 	end
-	local from = atMouth(holder, drink, drinkingTilt(1) * (1 - down), 1 - down)
-	return from:Lerp(spot, down), 1 - over(t, T.down, T.down + 0.35), 1 - down
+	local tip = (1 - down) * headBack(drink)
+	local from = atMouth(holder, drink, drinkingTilt(drink, 1) * (1 - down), tip)
+	return from:Lerp(spot, down), 1 - over(t, T.down, T.down + 0.35), tip
 end
 
 ---------------------------------------------------------------- every frame
@@ -487,9 +498,9 @@ local function step(holder: Holder, dt: number)
 		rig.arm.Weight = holder.reach
 		rig.arm.Enabled = holder.reach > 0.01
 		local lean = if action == "round" then roundLean(t) else 0
-		local sway, swayWeight = fizzSway(holder)
-		rig.leanTarget.CFrame = CFrame.Angles(0, lean * TURN, 0) * CFrame.Angles(-lean * LEAN, 0, sway)
-		rig.lean.Weight = math.max(math.min(1, lean * 4), swayWeight)
+		local nod, nodWeight = burpNod(holder)
+		rig.leanTarget.CFrame = CFrame.Angles(0, lean * TURN, 0) * CFrame.Angles(-lean * LEAN - nod, 0, 0)
+		rig.lean.Weight = math.max(math.min(1, lean * 4), nodWeight)
 		rig.lean.Enabled = rig.lean.Weight > 0
 		rig.lookTarget.CFrame = CFrame.Angles(tip * HEAD_TIP, 0, 0)
 		rig.look.Weight = math.min(1, tip * 4)
@@ -615,7 +626,7 @@ local function pourRound(buyerName: string, itemId: string, startAt: number)
 	if not (item and DrinkModels.has(itemId)) then
 		return
 	end
-	Toast.show(`{buyerName} bought a round: {item.name}!`, "success", 4)
+	Toast.show(`{buyerName} treated the table: {item.name}!`, "success", 4)
 	local late = Workspace:GetServerTimeNow() - startAt
 	if late < 0 then
 		task.wait(-late)

@@ -289,11 +289,7 @@ function Kit.new(name: string)
 				end
 			end
 			if not host then
-				room.drink(
-					Kit.around(angle - 12.5, 8.95, TABLE_TOP + 0.05),
-					t.drinks[i % #t.drinks + 1],
-					i % 2 == 0
-				)
+				room.drink(Kit.around(angle - 12.5, 8.95, TABLE_TOP + 0.05), t.drinks[i % #t.drinks + 1])
 			end
 		end
 	end
@@ -360,21 +356,18 @@ function Kit.new(name: string)
 	end
 
 	------------------------------------------------------------ small things
-	function room.drink(at, color, tall: boolean?)
-		if tall then
-			mesh(
-				"Tumbler",
-				CFrame.new(at),
-				Color3.fromRGB(230, 232, 240),
-				GLASS,
-				Decor,
-				{ transparency = 0.55 }
-			)
-			drum("Drink", 0.17, 0.26, at + Vector3.new(0, 0.35, 0), color, PLASTIC, Decor)
-		else
-			mesh("Coupe", CFrame.new(at), Color3.fromRGB(230, 232, 240), GLASS, Decor, { transparency = 0.5 })
-			drum("Drink", 0.235, 0.04, at + Vector3.new(0, 0.69, 0), color, PLASTIC, Decor)
-		end
+	-- A soda cup with a lid and a straw. Never a bar glass: see tools/models/drinks.luau.
+	function room.drink(at, color)
+		mesh(
+			"Tumbler",
+			CFrame.new(at),
+			color,
+			PLASTIC,
+			Decor,
+			{ stretch = Vector3.new(1, 1.3, 1), name = "Drink" }
+		)
+		drum("Drink", 0.26, 0.06, at + Vector3.new(0, 0.7, 0), Color3.fromRGB(240, 238, 244), PLASTIC, Decor)
+		drum("Drink", 0.035, 0.3, at + Vector3.new(0.07, 1, 0), Color3.fromRGB(226, 58, 62), PLASTIC, Decor)
 	end
 
 	-- The house emblem standing at `cframe`, facing its -Z. 2 studs wide at scale 1.
@@ -438,7 +431,7 @@ function Kit.new(name: string)
 		spawn.Duration = 0
 		spawn.Neutral = true
 		spawn.Parent = root
-		local hide = { Coupe = true, Tumbler = true, Drink = true }
+		local hide = { Drink = true }
 		for _, item in detail do
 			hide[item] = true
 		end

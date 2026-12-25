@@ -19,7 +19,7 @@
 | Royal border (gold to purple) | Host 15 rooms |
 | Gilded frame | Visit 3 times |
 | Velvet frame | 10 hours |
-| Champagne frame | Join 25 rooms |
+| Ivory Gold frame | Join 25 rooms |
 | High Roller frame (gold to purple) | Host 10 rooms |
 | Founding Member title | First visit before 1 March 2027 |
 | The Host title | Host 5 rooms |

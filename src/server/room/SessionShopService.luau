@@ -6,7 +6,7 @@
 --     profile (CosmeticsService), and worn in every server.
 --   * Drinks hold `sips` chugs (Shop_Sip); finished, they can be bought again. One drink
 --     at a time: a new drink replaces the one in your hand.
---   * A round (Shop_Round) is one drink for everyone at the table, drunk on the spot: every
+--   * A round (Shop_Round) is one drink for everyone at the table, had on the spot: every
 --     client plays it from Shop_RoundPoured. Chugs and toasts wait until it's over.
 --   * Unique items (Royal Throne): one on show per room; the wearer's name is published on
 --     ReplicatedStorage.HR_Room as attribute "Taken_<itemId>".
@@ -178,7 +178,7 @@ local function seatedCount(): number
 	return count
 end
 
--- Whether a round is being drunk right now.
+-- Whether everyone is having a round right now.
 local function roundOn(now: number): boolean
 	return lastRound ~= nil and now - lastRound < SessionShop.ROUND_TIMES.over + 0.5
 end
@@ -200,7 +200,7 @@ local function buyRound(player: Player, request: { itemId: string }): Result
 	lastRound = now
 	-- Started a moment ahead, so every screen slams at the same time.
 	NetServer.fireAll("Shop_RoundPoured", player.DisplayName, item.id, Workspace:GetServerTimeNow() + 0.4)
-	NetServer.fireAll("Shop_Announce", `{player.DisplayName} bought the table a round of {item.name}`)
+	NetServer.fireAll("Shop_Announce", `{player.DisplayName} treated the table: {item.name} for everyone`)
 	Log.info("Shop", `{player.Name} bought a round of {item.id} for {price}`)
 	return { ok = true }
 end

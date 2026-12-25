@@ -108,10 +108,10 @@ If the clink/chime makes no sound or prints a sound warning in Output, tell me a
 - [ ] Toast still raises the drink high with a clink.
 
 ## Chugging (update, replaces the drink notes above)
-- [ ] Drinks are now a number of chugs: Draft Soda Pitcher 8, Sparkling Grape Juice 16 (the pricier one has more). The shop row shows "n chugs left".
+- [ ] Drinks are now a number of chugs: Draft Soda Pitcher 8, Sparkling Grape Juice 16 (the pricier one has more). The shop row shows "n slurps left".
 - [ ] Holding a drink: your arm holds it up in front of your chest.
 - [ ] Click any empty spot: you chug it. The drink goes up to your mouth, your head tips back and bobs three times with splashes, then 😋 (or 💨 after soda).
-- [ ] The level in the glass drops after each chug. On the last chug you get 🥴, the drink disappears and chat says you finished it. You can buy another.
+- [ ] The level in the glass drops after each chug. On the last chug the drink disappears and chat says you finished it. You can buy another.
 - [ ] Toast: the drink goes up high with a clink.
 - [ ] These animations are built in code on each screen. They need an R15 avatar (R6 just holds the drink). Please also check them once in the live game.
 
@@ -124,15 +124,18 @@ If the clink/chime makes no sound or prints a sound warning in Output, tell me a
 - [ ] Move the mouse over anyone's chip pile: the whole pile gets a gold outline and a tag shows "Your chips" or "<name>'s chips" with the exact total.
 - [ ] Moving off the pile hides it; the number updates if their chips change while you hover.
 
-## New drinks and buying a round
+## Drinks and treating the table
 
-1. Open the Chip shop, **Drinks** tab. There are three: Fizz Pop (a little glass), Frosty Soda Mug
-   and Sparkling Grape Juice, each with a picture of the real model.
-2. Buy one. It sits in your right hand. Click an empty part of the screen to chug, press Q to toast.
-3. Sit at the table and press **Round** on any drink. One lands in front of everyone at the table
-   (AI players too), everybody slams it down at the same moment, drinks it and puts it down empty.
-4. If you were holding your own drink, it comes back afterwards with the same chugs left.
-5. When you finish a drink you burp, and after every drink your character gives a small wiggle and your
-   screen waves very slightly for about a second. No emoji pops up, and emotes can't be played while
-   you are drinking ("Finish your drink first."). Reduced motion in Settings turns the screen wave off.
-6. Rounds need someone at the table, and there is a 12 second pause between them.
+Nothing here may look like alcohol (Roblox allows that only in 18+ games): cups with straws, juice
+boxes and cans, in the shop and in the rooms. No bar glasses, bottles, mugs with a head or swaying.
+
+1. Open the Chip shop, **Drinks** tab. There are three: Fizz Pop (a little can of orange soda),
+   Giant Soda Cup and Giant Juice Box, each with a picture of the real model.
+2. Buy one. It sits in your right hand. Click an empty part of the screen to drink, press Q to
+   raise it. The cup and the box stay nearly upright and you sip through the straw; the can tips up.
+3. Sit at the table and press **Treat table** on any drink. One lands in front of everyone at the
+   table (AI players too), everybody thumps it down at the same moment, drinks it and puts it down.
+4. If you were holding your own drink, it comes back afterwards with the same slurps left.
+5. When you finish a drink you burp, with one small nod. Your character never sways and the screen
+   never waves. Emotes can't be played while you are drinking ("Finish your drink first.").
+6. It needs someone at the table, and there is a 12 second pause in between.

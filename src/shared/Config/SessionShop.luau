@@ -10,8 +10,9 @@
 -- Everything is cosmetic; nothing is random.
 -- unique: only one on show per room server (Legendary); while someone there wears it, nobody
 -- else in that room can buy or wear it.
--- Drinks are soda and grape juice, in name, look and text: Roblox allows alcohol, and acting
--- drunk, only in 18+ experiences. So no beer, champagne or "shots" in here.
+-- Drinks are soda and grape juice, in name, look and text: Roblox allows alcohol, anything that
+-- looks like it, and acting drunk, only in 18+ experiences. So cups with straws, juice boxes and
+-- cans; no mugs with a head, foil-topped bottles or shot glasses, and no pub words in the text.
 -- roundPrice: what a round of that drink costs. Everyone at the table gets one and drinks it
 -- on the spot; drinks they already hold are untouched.
 -- Colours are hex strings so this file loads in unit tests.
@@ -91,19 +92,19 @@ local items: { Item } = {
 		id = "drink_fizz",
 		category = "drink",
 		name = "Fizz Pop",
-		description = "A little glass of clear sparkling soda. Down it in one.",
+		description = "A mini can of orange soda. One big gulp and it's gone.",
 		tier = "Common",
 		price = 15,
 		kind = "sips",
 		sips = 1,
 		roundPrice = 50,
-		colors = { "#DEEEFA", GOLD },
+		colors = { "#FF7A1A", GOLD },
 	},
 	{
 		id = "drink_soda",
 		category = "drink",
-		name = "Frosty Soda Mug",
-		description = "A huge glass mug of ice-cold soda with a foamy head. 8 big chugs.",
+		name = "Giant Soda Cup",
+		description = "A huge cup of ice-cold cola with a lid and a stripy straw. 8 big slurps.",
 		tier = "Rare",
 		price = 50,
 		kind = "sips",
@@ -114,8 +115,8 @@ local items: { Item } = {
 	{
 		id = "drink_grape",
 		category = "drink",
-		name = "Sparkling Grape Juice",
-		description = "A huge gold-topped bottle of sparkling grape juice. 16 big chugs.",
+		name = "Giant Juice Box",
+		description = "A giant box of sparkling grape juice with a stripy straw. 16 big slurps.",
 		tier = "Exclusive",
 		price = 100,
 		kind = "sips",
@@ -550,7 +551,7 @@ SessionShop.REFUSAL_TEXT = table.freeze({
 	Cooldown = "Give it a few seconds.",
 	Taken = "Someone in this room already has that. Only one per room.",
 	NoTable = "Nobody is sitting at the table yet.",
-	RoundSoon = "A round was just poured. Give it a few seconds.",
+	RoundSoon = "Drinks were just served. Give it a few seconds.",
 } :: { [string]: string })
 
 return table.freeze(SessionShop)

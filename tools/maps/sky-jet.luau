@@ -41,7 +41,7 @@ local t = {
 	soft = hex("#cbb48f"),
 	hostHide = NAVY,
 	hostSoft = hex("#22315c"),
-	drinks = { hex("#e2963f"), hex("#8c1f33"), hex("#f0d9a0") },
+	drinks = { hex("#ff8a3c"), hex("#3f8fe2"), hex("#5cc48a") },
 }
 room.table(t)
 room.chairs(t)

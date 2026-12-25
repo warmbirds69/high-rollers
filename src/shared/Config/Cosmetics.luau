@@ -137,7 +137,7 @@ local items: { Item } = {
 	{
 		id = "frame_champagne",
 		kind = "frame",
-		name = "Champagne",
+		name = "Ivory Gold",
 		colors = { GOLD_SOFT, IVORY },
 		unlock = { stat = "roomsVisited", min = 25 },
 	},
