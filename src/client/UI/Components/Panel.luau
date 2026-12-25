@@ -263,7 +263,14 @@ function Panel.new(props: Props): Panel
 		return if Viewport.isPhone() then (PHONE_TOP - PHONE_BOTTOM) / 2 else 0
 	end
 	bodyLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
-	root:GetPropertyChangedSignal("Parent"):Connect(fit)
+	root:GetPropertyChangedSignal("Parent"):Connect(function()
+		-- The ScreenGui settles later than the camera when the screen changes (a turned phone).
+		local gui = root.Parent
+		if gui and gui:IsA("LayerCollector") then
+			gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		end
+		fit()
+	end)
 	Viewport.Size.Changed:Connect(fit)
 	Viewport.Breakpoint.Changed:Connect(function()
 		if opened then
