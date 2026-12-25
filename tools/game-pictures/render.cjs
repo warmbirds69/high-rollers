@@ -1,5 +1,5 @@
-// Renders the game picker's pictures: assets/icons/game-hands-off.png,
-// game-called-bluff.png and game-dealers-run.png. Needs three@0.128 and playwright:
+// Renders the game picker's pictures: assets/icons/game-dealers-run.png,
+// game-meltdown.png, game-hands-off.png and game-called-bluff.png. Needs three@0.128 and playwright:
 //     THREE_DIR=path/to/three node tools/game-pictures/render.cjs [picture ...]   (from the repo root)
 // Upload each as an Image and put its id in src/shared/Config/Assets.luau.
 
@@ -143,6 +143,47 @@ async function draw({ picture, icons, width, height }) {
     const m = add(new T.BoxGeometry(2.5, 0.03, 3.5), [edge, edge, top, edge, edge, edge], x, y, z);
     m.rotation.set(tilt || 0, turn, 0, "YXZ");
   };
+  if (picture === "meltdown") {
+    // The reactor: some slices melted, the pile in the middle, the spark on its rail.
+    const disc = (r, h, mat) => add(new T.CylinderGeometry(r, r, h, 96), mat, 0, h / 2, 0);
+    disc(6.6, 0.2, material(0xe2b054, 0.3, 0.8));
+    disc(6.4, 0.26, material(0x15121a, 0.4));
+    disc(5.65, 0.3, material(0xe2b054, 0.3, 0.8));
+    disc(5.5, 0.32, material(0x15121a, 0.4));
+    const COUNT = 16;
+    const each = (Math.PI * 2) / COUNT;
+    for (let i = 0; i < COUNT; i++) {
+      const hot = [0, 2, 3, 7, 11, 13, 14].includes(i);
+      const slice = new T.Shape();
+      slice.absarc(0, 0, 5.4, 0.012, each - 0.012, false);
+      slice.absarc(0, 0, 2.3, each - 0.03, 0.03, true);
+      const m = add(
+        new T.ExtrudeGeometry(slice, { depth: 0.1, bevelEnabled: false, curveSegments: 12 }),
+        hot ? material(0xd02c02, 0.8, 0, 0.75) : material(i % 2 ? 0x5a2f96 : 0x3a1f66, 0.45), 0, 0.3, 0);
+      m.rotation.set(-Math.PI / 2, 0, i * each);
+    }
+    disc(2.42, 0.42, material(0xe2b054, 0.3, 0.8));
+    disc(2.3, 0.45, material(0x15121a, 0.4));
+    for (let t = 0; t < 7; t++) {
+      const a = (t * Math.PI) / 3;
+      const [x, z] = t ? [Math.cos(a) * 1.5, Math.sin(a) * 1.5] : [0, 0];
+      const n = 9 - ((t * 2) % 5) + (t ? 0 : 3);
+      for (let i = 0; i < n; i++) chip(x + Math.sin(i * 5 + t) * 0.03, 0.45 + i * 0.215, z, t % 2 ? 0x6a34c4 : 0x18141d, i + t);
+    }
+    for (let i = 0; i < 40; i++) {
+      const a = -1.02 + i * 0.022;
+      const m = material(0x4fc4ff, 0.4, 0, 1.1);
+      m.transparent = true;
+      m.opacity = i ? 0.35 * (1 - i / 40) : 1;
+      m.depthWrite = !i;
+      const s = add(new T.SphereGeometry(0.33 * (1 - i / 70), 24, 24), m, Math.cos(a) * 6, 0.6, -Math.sin(a) * 6);
+      s.castShadow = false;
+    }
+    camera.position.set(0, 12.2, 13.4);
+    camera.lookAt(0, 0.2, 0.75);
+    renderer.render(scene, camera);
+    return renderer.domElement.toDataURL("image/png");
+  }
   if (picture === "hands-off") {
     // Three piles; one card alone at the biggest, two that both went for the next.
     [[-4.3, 5], [0, 12], [4.3, 7]].forEach(([x, high], p) => {
@@ -192,7 +233,7 @@ async function draw({ picture, icons, width, height }) {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
   await page.addScriptTag({ path: path.join(three, "build", "three.min.js") });
   const wanted = process.argv.slice(2);
-  for (const picture of ["hands-off", "called-bluff", "dealers-run"].filter((p) => !wanted.length || wanted.includes(p))) {
+  for (const picture of ["hands-off", "meltdown", "called-bluff", "dealers-run"].filter((p) => !wanted.length || wanted.includes(p))) {
     const url = await page.evaluate(draw, {
       picture, width: WIDTH, height: HEIGHT,
       icons: read("assets/icons/hud-icons.png", "base64"),

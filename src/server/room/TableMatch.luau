@@ -1,0 +1,300 @@
+--!strict
+-- Runs a match of a table game where everyone picks in secret and all the picks are shown at
+-- once (Dealer's Run, Hands Off, Meltdown). The game brings its rules and its phases; this
+-- keeps the clock, waits for the picks, sends the state to everyone and ends the match.
+--
+-- A pick is never sent to anyone until the game shows it; until then players only see who has
+-- picked. Every pick has a number (`turn`), so one that arrives late counts for nothing.
+--
+-- Who plays, bots, leaving and the House Prize: TablePlayers.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local NetServer = require(ReplicatedStorage.Shared.Net.Server)
+local Log = require(ReplicatedStorage.Shared.Util.Log)
+local TableGame = require(script.Parent.TableGame)
+local TablePlayers = require(script.Parent.TablePlayers)
+
+local TableMatch = {}
+
+local BOT_THINKS = { 1.6, 6 } -- seconds an AI player takes to pick
+local BOT_THINKS_ALONE = { 0.6, 2 } -- the same when no person has a pick to make
+local START_LEAD = 0.2 -- a phase starts this long after it is sent, so nobody misses its start
+local LAG_ALLOWANCE = 0.4 -- a pick may arrive this late
+local OVER_TIME = 8
+
+export type Match = {
+	phase: string,
+	at: number, -- server time this phase began
+	players: { TablePlayers.Entry },
+	turn: number, -- counts every pick of the match
+	play: any, -- the match as the game's rules keep it; play.players[i] has score, live and pick
+	flip: { [string]: any }?, -- what this phase brings, for the game's screens
+	show: { [string]: any }?,
+	winner: number?,
+	solo: boolean,
+	left: TablePlayers.Left,
+}
+export type Spec = {
+	name: string, -- its id in Config/Games
+	remote: string, -- its remotes are <remote>_State and <remote>_Pick
+	prize: number, -- House Prize in Table Chips
+	think: number, -- seconds to pick
+	locked: number, -- between the last pick and the reveal
+	new: (count: number) -> any, -- the rules' match
+	first: (Match) -> (), -- starts the first round, and every one after it
+	winner: (play: any) -> number?, -- after a round; nil = play another
+	choose: (play: any, index: number, pick: any) -> boolean,
+	bot: (play: any, index: number, nerve: number, rng: any) -> any, -- an AI player's pick
+	view: (Match, state: { [string]: any }) -> (), -- adds the game's own part of the state
+}
+export type Result = { ok: boolean, message: string? }
+
+local function now(): number
+	return workspace:GetServerTimeNow()
+end
+
+function TableMatch.new(spec: Spec)
+	local match: Match? = nil
+	local rng = Random.new()
+	local self = {}
+
+	local function view(m: Match): { [string]: any }
+		local players = {}
+		for i, p in m.players do
+			local own = m.play.players[i]
+			players[i] = {
+				id = p.id,
+				name = p.name,
+				bot = p.bot,
+				seat = p.seat,
+				score = own.score,
+				live = own.live,
+				got = own.got,
+				caught = own.caught,
+				locked = own.pick ~= nil,
+			}
+		end
+		local state = {
+			active = true,
+			phase = m.phase,
+			at = m.at,
+			turn = m.turn,
+			number = m.play.number,
+			tied = m.play.tied,
+			players = players,
+			flip = m.flip,
+			show = m.show,
+			winner = m.winner,
+			prize = spec.prize,
+		}
+		spec.view(m, state)
+		return state
+	end
+
+	local function broadcast()
+		local m = match
+		NetServer.fireAll(`{spec.remote}_State`, if m then view(m) else { active = false })
+	end
+
+	local function stop()
+		match = nil
+		TablePlayers.showBots({})
+		broadcast()
+		TableGame.release(spec.name)
+	end
+
+	-- Starts a phase and sends it, with what it brings.
+	function self.enter(m: Match, phase: string)
+		m.phase = phase
+		m.at = now() + START_LEAD
+		broadcast()
+	end
+
+	-- Runs `nextStep` once this phase has lasted `seconds`, unless the match has ended.
+	function self.after(m: Match, seconds: number, nextStep: (Match) -> ())
+		task.delay(m.at + seconds - now(), function()
+			if match == m then
+				nextStep(m)
+			end
+		end)
+	end
+
+	-- A round is over: the next one, or the end of the match.
+	function self.endRound(m: Match)
+		local winner = spec.winner(m.play)
+		if winner then
+			m.winner = winner
+			self.enter(m, "over")
+			TablePlayers.reward(m.players, spec.name, winner, spec.prize, m.solo)
+			Log.info(spec.remote, `match over, winner {m.players[winner].name}`)
+			self.after(m, OVER_TIME, stop)
+		elseif TablePlayers.anyHuman(m.players) then
+			spec.first(m)
+		else
+			stop()
+		end
+	end
+
+	-- Everyone has picked, or the people who haven't are away.
+	local function allIn(m: Match, waited: number): boolean
+		for i, p in m.players do
+			local own = m.play.players[i]
+			if own.live and own.pick == nil and TablePlayers.waitFor(p, waited) then
+				return false
+			end
+		end
+		return true
+	end
+
+	local function planBot(m: Match, index: number)
+		local range = BOT_THINKS_ALONE
+		for i, p in m.players do
+			if not p.bot and m.play.players[i].live then
+				range = BOT_THINKS
+			end
+		end
+		local turn = m.turn
+		local entry = m.players[index]
+		task.delay(rng:NextNumber(range[1], range[2]), function()
+			if match ~= m or m.phase ~= "pick" or m.turn ~= turn or not entry.bot then
+				return
+			end
+			if spec.choose(m.play, index, spec.bot(m.play, index, entry.nerve, rng)) then
+				broadcast()
+			end
+		end)
+	end
+
+	-- Everyone still in picks; then `show`. Whoever didn't pick in time has no pick there.
+	function self.pick(m: Match, show: (Match) -> ())
+		m.turn += 1
+		m.flip, m.show = nil, nil
+		self.enter(m, "pick")
+		for i, p in m.players do
+			if p.bot and m.play.players[i].live then
+				planBot(m, i)
+			end
+		end
+		local turn = m.turn
+		task.spawn(function()
+			while match == m and m.turn == turn do
+				local waited = now() - m.at
+				if waited >= spec.think + LAG_ALLOWANCE then
+					break
+				elseif allIn(m, waited) then
+					task.wait(spec.locked)
+					break
+				end
+				task.wait(0.1)
+			end
+			if match == m and m.turn == turn then
+				for i, p in m.players do
+					local own = m.play.players[i]
+					if own.live then
+						p.missed = if own.pick == nil then p.missed + 1 else 0
+					end
+				end
+				show(m)
+			end
+		end)
+	end
+
+	-- Starts a match with everyone at the table and up to `bots` AI players.
+	function self.begin(player: Player, bots: number): Result
+		local list, humans, problem = TablePlayers.lineUp(spec.name, bots)
+		if not list then
+			return { ok = false, message = problem }
+		end
+		if not TableGame.claim(spec.name) then
+			return { ok = false, message = "A game is already running at the table." }
+		end
+		local m: Match = {
+			phase = "",
+			at = now(),
+			players = list,
+			turn = 0,
+			play = spec.new(#list),
+			solo = humans == 1,
+			left = {},
+		}
+		match = m
+		Log.info(spec.remote, `{player.Name} started a match: {#list} players, {humans} people`)
+		TablePlayers.showBots(list)
+		spec.first(m)
+		return { ok = true }
+	end
+
+	local function onPick(player: Player, turn: number, pick: any)
+		local m = match
+		if not m or m.phase ~= "pick" or m.turn ~= turn then
+			return
+		end
+		for i, p in m.players do
+			if p.id == player.UserId and spec.choose(m.play, i, pick) then
+				p.picks += 1
+				broadcast()
+			end
+		end
+	end
+
+	-- Keeps the players matched to the people in the seats: leaving hands your score to an AI
+	-- player, sitting down in an AI player's seat takes over its score.
+	local function onSeats()
+		local m = match
+		if not m then
+			return
+		end
+		local changed, taken = TablePlayers.follow(m.players, m.left)
+		for _, i in taken do
+			if m.phase == "pick" and m.play.players[i].live then
+				planBot(m, i)
+			end
+		end
+		if not changed then
+			return
+		end
+		if TablePlayers.anyHuman(m.players) then
+			TablePlayers.showBots(m.players)
+			broadcast()
+		else
+			Log.info(spec.remote, "only AI players left: match stopped")
+			stop()
+		end
+	end
+
+	-- Leave game: an AI player plays on for this person and they stay in their seat. With only
+	-- AI players left the match ends.
+	function self.leave(player: Player): Result
+		local m = match
+		if not (m and TablePlayers.isIn(m.players, player)) then
+			return { ok = false, message = "You're not playing in this game." }
+		end
+		if m.phase == "over" then
+			return { ok = false, message = "The game is already finishing." }
+		end
+		m.left[player.UserId] = true
+		Log.info(spec.remote, `{player.Name} left the game`)
+		onSeats()
+		if match == m then
+			TableGame.announceLeave(player)
+		end
+		return { ok = true }
+	end
+
+	function self.init()
+		NetServer.on(`{spec.remote}_Pick`, onPick)
+	end
+
+	function self.start()
+		TablePlayers.watch(onSeats, function(player)
+			if match then
+				NetServer.fire(`{spec.remote}_State`, player, view(match :: Match))
+			end
+		end)
+	end
+
+	return self
+end
+
+return TableMatch
