@@ -9,6 +9,7 @@ local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Motion = require(script.Parent.Parent.Core.Motion)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
+local NewBadge = require(script.Parent.NewBadge)
 local Interact = require(script.Parent.Parent.Core.Interact)
 
 export type TabSpec = { id: string, label: string }
@@ -18,6 +19,7 @@ export type Tabs = {
 	Changed: Signal.Signal<string>,
 	select: (self: Tabs, id: string) -> (),
 	getSelected: (self: Tabs) -> string,
+	setNew: (self: Tabs, id: string, on: boolean) -> (), -- a red NEW tag on that tab
 }
 
 local Tabs = {}
@@ -108,6 +110,21 @@ function Tabs.new(specs: { TabSpec }, selected: string?, layoutOrder: number?): 
 
 	function self:getSelected(): string
 		return current
+	end
+
+	function self:setNew(id: string, on: boolean)
+		local button = root:FindFirstChild(`Tab_{id}`)
+		local badge = button and button:FindFirstChild("New")
+		if badge and not on then
+			badge:Destroy()
+		elseif button and on and not badge then
+			NewBadge.new(11, {
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -4, 0, 2),
+				ZIndex = 3,
+				Parent = button,
+			})
+		end
 	end
 
 	-- Wire clicks now that select exists.
