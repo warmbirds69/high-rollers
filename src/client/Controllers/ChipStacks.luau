@@ -757,6 +757,14 @@ local function watchHover()
 	end)
 end
 
+-- The map changed: stand every pile where its owner's place is now.
+function ChipStacks.refit()
+	for _, stack in stacks do
+		clearStack(stack)
+		render(stack, false)
+	end
+end
+
 function ChipStacks.start(roomMap: Instance, roomContext)
 	map = roomMap
 	context = roomContext

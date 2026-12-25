@@ -34,6 +34,7 @@ UIController.topBar = nil :: TopBar.TopBar?
 UIController.rail = nil :: LeftRail.LeftRail?
 UIController.browser = nil :: BrowserPanels.Browser?
 UIController.createRoom = nil :: Panel.Panel?
+UIController.playersPanel = nil :: Panel.Panel?
 
 -- Roblox's own chat window and player list sit where our chat column and settings go.
 -- Our chat uses TextChatService underneath, so filtering and bubble chat are unchanged.
@@ -161,6 +162,7 @@ function UIController.start()
 
 	-- Players panel (players count in the top bar): seated, audience, seat picker.
 	local playersPanel = PlayersPanel.new()
+	UIController.playersPanel = playersPanel
 	topBar.PlayersActivated:Connect(function()
 		PanelHost.toggle(playersPanel)
 	end)

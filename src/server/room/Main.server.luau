@@ -27,6 +27,7 @@ local services: { [string]: Bootstrap.Service } = {
 	CalledBluffService = require(Room.CalledBluffService),
 	HandsOffService = require(Room.HandsOffService),
 	DealersRunService = require(Room.DealersRunService),
+	MapSwitch = require(Room.MapSwitch) :: Bootstrap.Service,
 	GameService = require(Room.GameService) :: Bootstrap.Service,
 	DealerService = require(Room.DealerService),
 }
@@ -51,6 +52,7 @@ Bootstrap.run("Room", services, {
 	"CalledBluffService",
 	"HandsOffService",
 	"DealersRunService",
+	"MapSwitch",
 	"GameService",
 	"DealerService",
 })

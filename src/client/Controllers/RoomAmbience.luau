@@ -26,14 +26,14 @@ local MOMENTS = {
 local MOMENT_VOLUME = 0.1 * Sound.level("ambience")
 local MOMENT_GAP = NumberRange.new(7, 18)
 
-type Glow = { part: BasePart, color: Color3, phase: number }
+type Glow = { color: Color3, phase: number }
 
 local function dim(color: Color3, scale: number): Color3
 	return Color3.new(color.R * scale, color.G * scale, color.B * scale)
 end
 
 local function movement(map: Instance)
-	local groups: { [string]: { Glow } } = {}
+	local groups: { [string]: { [BasePart]: Glow } } = {}
 	local fires: { [Light]: number } = {}
 	local keys: { [Light]: number } = {}
 	local rings: { [BasePart]: CFrame } = {}
@@ -51,22 +51,39 @@ local function movement(map: Instance)
 			set[source] = source.Brightness
 		else
 			groups[kind] = groups[kind] or {}
-			table.insert(groups[kind], {
-				part = item,
+			groups[kind][item] = {
 				color = item.Color,
 				phase = item.Position.X * 0.7 + item.Position.Z * 0.4,
-			})
+			}
 		end
 	end
 	for _, item in map:GetDescendants() do
 		add(item)
 	end
-	map.DescendantAdded:Connect(add)
+	-- When the map changes, its parts leave and others come.
+	map.DescendantAdded:Connect(function(item)
+		if item:GetAttribute("HR_Ambient") then
+			task.wait(0.5) -- its light may arrive after it
+			if item:IsDescendantOf(map) then
+				add(item)
+			end
+		end
+	end)
+	map.DescendantRemoving:Connect(function(item)
+		if item:IsA("Light") then
+			fires[item], keys[item] = nil, nil
+		elseif item:IsA("BasePart") then
+			rings[item] = nil
+			for _, list in groups do
+				list[item] = nil
+			end
+		end
+	end)
 
 	local function each(kind: string, scale: (Glow) -> number)
-		local list: { Glow } = groups[kind] or {}
-		for _, glow in list do
-			glow.part.Color = dim(glow.color, scale(glow))
+		local list: { [BasePart]: Glow } = groups[kind] or {}
+		for item, glow in list do
+			item.Color = dim(glow.color, scale(glow))
 		end
 	end
 

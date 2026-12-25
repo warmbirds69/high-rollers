@@ -27,17 +27,15 @@ local active = false
 local function change(item: Instance, property: string, value: any)
 	local object = item :: any
 	local was = object[property]
-	if was == value then
-		return
+	local record = changes[item]
+	if was == value or (record and record[property] and record[property].now == was) then
+		return -- already changed
 	end
 	object[property] = value
-	local record = changes[item]
-	if not record then
-		record = {}
-		changes[item] = record
-	end
+	local known: { [string]: Change } = record or {}
+	changes[item] = known
 	-- Read it back: colours and numbers are stored rounded.
-	record[property] = { was = was, now = object[property] }
+	known[property] = { was = was, now = object[property] }
 end
 
 local function restore(item: Instance)
@@ -100,15 +98,19 @@ local function brighter(color: Color3): Color3
 	)
 end
 
+local function simplifyEffect(effect: Instance)
+	-- Not BlurEffect: that one is the loading screen's fade.
+	if effect:IsA("BloomEffect") or effect:IsA("DepthOfFieldEffect") or effect:IsA("SunRaysEffect") then
+		change(effect, "Enabled", false)
+	end
+end
+
 local function simplifyLighting()
 	change(Lighting, "GlobalShadows", false)
 	change(Lighting, "EnvironmentSpecularScale", 0)
 	change(Lighting, "Ambient", brighter(Lighting.Ambient))
 	for _, effect in Lighting:GetChildren() do
-		-- Not BlurEffect: that one is the loading screen's fade.
-		if effect:IsA("BloomEffect") or effect:IsA("DepthOfFieldEffect") or effect:IsA("SunRaysEffect") then
-			change(effect, "Enabled", false)
-		end
+		simplifyEffect(effect)
 	end
 end
 
@@ -119,6 +121,21 @@ local function turnOn()
 	end
 	table.insert(connections, Workspace.DescendantAdded:Connect(simplify))
 	table.insert(connections, Workspace.DescendantRemoving:Connect(restore))
+	-- Another map brings its own light (server MapSwitch).
+	table.insert(
+		connections,
+		Lighting.Changed:Connect(function(property)
+			if
+				property == "GlobalShadows"
+				or property == "EnvironmentSpecularScale"
+				or property == "Ambient"
+			then
+				simplifyLighting()
+			end
+		end)
+	)
+	table.insert(connections, Lighting.ChildAdded:Connect(simplifyEffect))
+	table.insert(connections, Lighting.ChildRemoved:Connect(restore))
 end
 
 local function turnOff()

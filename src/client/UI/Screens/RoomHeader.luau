@@ -10,6 +10,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local Environments = require(ReplicatedStorage.Shared.Config.Environments)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
@@ -31,7 +32,6 @@ local VoiceController = require(script.Parent.Parent.Parent.Controllers.VoiceCon
 
 export type Options = {
 	folder: Instance, -- ReplicatedStorage.HR_Room
-	fallbackName: string, -- shown when the room has no name (Studio)
 	tableSeats: { BasePart },
 	audienceSpots: { BasePart },
 	hostSeat: number,
@@ -279,9 +279,15 @@ function RoomHeader.new(options: Options)
 		return n
 	end
 
+	-- Shown when the room has no name (Studio).
+	local function mapName(): string
+		local env = Environments.byId[attr(folder, "EnvironmentId", Environments.default)]
+		return if env then env.displayName else ""
+	end
+
 	local function refresh()
 		local name = attr(folder, "RoomName", "")
-		title.Text = if name ~= "" then name else options.fallbackName
+		title.Text = if name ~= "" then name else mapName()
 
 		local parts = {}
 		local hostId = attr(folder, "HostUserId", 0)
@@ -376,7 +382,7 @@ function RoomHeader.new(options: Options)
 	player:GetAttributeChangedSignal("HR_InMatch"):Connect(refresh)
 	ScreenState.HideRoomHeader.Changed:Connect(refresh)
 	Viewport.Breakpoint.Changed:Connect(refresh)
-	for _, name in { "RoomName", "JoinCode", "Private", "HostUserId" } do
+	for _, name in { "RoomName", "JoinCode", "Private", "HostUserId", "EnvironmentId" } do
 		folder:GetAttributeChangedSignal(name):Connect(refresh)
 	end
 	Players.PlayerAdded:Connect(refresh)
