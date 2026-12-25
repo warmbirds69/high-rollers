@@ -69,13 +69,15 @@ Sound.ROOMS = {
 
 -- `start` skips that many seconds of silence at the head of a recording. When adding a
 -- sound, check it with an AudioAnalyzer: several of the library's takes start late, or are
--- many times louder than their neighbours.
+-- many times louder than their neighbours. `gap` is the least time between two of it (a
+-- pile of chips landing is a few ticks, not one per chip).
 export type Def = {
 	group: string,
 	ids: { number },
 	volume: number,
 	speed: NumberRange?,
 	start: number?,
+	gap: number?,
 }
 
 Sound.SOUNDS = {
@@ -120,6 +122,7 @@ Sound.SOUNDS = {
 		ids = { 9114125864 }, -- Dominoes Smack 6: the softest one, as this plays the most
 		volume = 0.3,
 		speed = NumberRange.new(0.95, 1.15),
+		gap = 0.13,
 	},
 	-- A whole table of drinks slammed down at once.
 	drinkThud = {
@@ -161,7 +164,7 @@ Sound.SOUNDS = {
 	heartbeat = {
 		group = "games",
 		ids = { 9113819689 }, -- Cloth Flap 12, slowed to a low thump
-		volume = 0.45,
+		volume = 0.22,
 		speed = NumberRange.new(0.55, 0.55),
 	},
 	-- A low plucked string, for something won (Sfx.win plays two).

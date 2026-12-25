@@ -34,7 +34,7 @@ function Sfx.play(name: string, options: Options?)
 		return
 	end
 	local now = os.clock()
-	if now - (last[name] or 0) < MIN_GAP then
+	if now - (last[name] or 0) < (def.gap or MIN_GAP) then
 		return
 	end
 	last[name] = now
