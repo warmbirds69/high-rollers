@@ -566,7 +566,7 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 3, refillPerSecond = 0.2 },
 	},
 
-	-- Take the picture off this player's cards (userId) until the room closes: host and mods.
+	-- Take the picture off this player's cards (userId) until the room closes: the host only.
 	Deck_RemovePicture = {
 		kind = "Function",
 		from = "Client",

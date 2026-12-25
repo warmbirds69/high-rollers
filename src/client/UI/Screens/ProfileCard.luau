@@ -585,7 +585,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 				mod(if on("HR_Mod") then "Remove mod" else "Make mod")
 			end
 			modItem.Visible = amHost or not HostActions.isHostOnly("modAdd")
-			if CardDecks.pictureOf(userId) then
+			if amHost and CardDecks.pictureOf(userId) then
 				add("eye", "Remove card picture", 13, nil, function()
 					ask("Deck_RemovePicture", userId, ProfileCard.close)
 				end)

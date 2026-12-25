@@ -288,16 +288,41 @@ function PlayingCard.number(holder: GuiObject, value: number, look: Look?)
 	PlayingCard.sheen(holder)
 end
 
--- A card with one word on it (STAY, LEAVE).
+-- A card with one word on it (STAY, LEAVE). In a player's own deck it keeps the look of that
+-- deck's back, picture included, with the word on a band under it.
 function PlayingCard.word(holder: GuiObject, text: string, fill: Color3, look: Look?)
-	base(holder, fill, look)
-	label({
-		Text = text,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.86, 0.34),
-	}, look).Parent =
-		holder
+	if not look then
+		base(holder, fill)
+		label({
+			Text = text,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.86, 0.34),
+		}).Parent =
+			holder
+		return
+	end
+	PlayingCard.back(holder, look)
+	Create("Frame", {
+		Name = "Word",
+		BackgroundColor3 = fill,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 0.95),
+		Size = UDim2.fromScale(0.92, 0.32),
+		ZIndex = 4,
+		Children = {
+			Create("UICorner", { CornerRadius = UDim.new(0.16, 0) }),
+			scaledStroke("Trim", look.edge, 0.08, Enum.BorderStrokePosition.Outer),
+			label({
+				Text = text,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromScale(0.94, 0.94),
+				ZIndex = 5,
+			}),
+		},
+		Parent = holder,
+	})
 end
 
 -- A card that stands for a player: their picture with their name under it. An AI player
