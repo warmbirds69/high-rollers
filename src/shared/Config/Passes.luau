@@ -28,9 +28,10 @@ local list: { Pass } = {
 		art = "crown",
 	},
 	{
-		-- Its id is 2133217495. Stays 0 until the 16+ age rating is in: docs/ROBUX-SHOP.md.
+		-- Needs the game's 16+ age rating (docs/ROBUX-SHOP.md); set it back to 0 to switch
+		-- pictures off everywhere.
 		id = "pictures",
-		passId = 0,
+		passId = 2133217495,
 		attribute = "HR_Pictures",
 		name = "Pictures",
 		description = "Post pictures from Roblox in the room chat and in comments on profiles, one a minute.",

@@ -26,4 +26,3 @@ In Studio use **Test > Clients and Servers** with 2 players (room place).
 
 ## Only in the published game
 - Buying the pass, and Roblox's own check of who may share and see pictures.
-- Until the pass has an id in `Config/Passes.luau`, none of this shows in the live game.
