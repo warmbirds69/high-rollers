@@ -8,6 +8,7 @@
 local MemoryStoreService = game:GetService("MemoryStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ServerList = require(ReplicatedStorage.Shared.Room.ServerList)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 
 local RoomIndex = {}
@@ -27,6 +28,13 @@ export type Entry = {
 	players: number,
 	maxPlayers: number,
 	updatedAt: number,
+	-- Added 2026-12-25: missing while a room still runs an older version.
+	hostDisplayName: string?,
+	createdAt: number?,
+	game: string?, -- Config/Games id of the running game, "" when the table is free
+	language: string?, -- the host's, see Room/ServerList
+	guests: { number }?, -- user ids of a few players besides the host
+	countries: { ServerList.Country }?, -- totals only, never who is from where
 }
 
 local maps: { [string]: MemoryStoreSortedMap } = {}

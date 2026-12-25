@@ -38,7 +38,7 @@ function LoungeController.start()
 		create = function()
 			PanelHost.show(create)
 		end,
-		browse = browser.browse,
+		browse = browser.open,
 		code = function()
 			PanelHost.show(join)
 		end,

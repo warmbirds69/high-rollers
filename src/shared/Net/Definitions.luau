@@ -5,7 +5,6 @@
 
 local Validate = require(script.Parent.Parent.Util.Validate)
 local Limits = require(script.Parent.Parent.Config.Limits)
-local Activities = require(script.Parent.Parent.Config.Activities)
 local Environments = require(script.Parent.Parent.Config.Environments)
 local Games = require(script.Parent.Parent.Config.Games)
 local FinalCard = require(script.Parent.Parent.Games.FinalCard)
@@ -16,11 +15,6 @@ local BoardRules = require(script.Parent.Parent.Social.BoardRules)
 -- A player's UserId. Studio test players (Clients and Servers) have negative ids
 -- (-1, -2, ...), so negatives must pass; the server checks the player is here.
 local USER_ID = Validate.number({ min = -1e9, max = 1e15, integer = true })
-
-local ActivityIds: { any } = {}
-for id in Activities.byId do
-	table.insert(ActivityIds, id)
-end
 
 local BadgeIds: { any } = {}
 for _, badge in BoardRules.BADGES do
@@ -373,25 +367,16 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 5, refillPerSecond = 0.5 },
 	},
 
-	-- Lounge browser: live room and player counts per game.
-	-- Returns { ok, games = { { activityId, rooms, players } }, message? }.
-	Room_Games = {
-		kind = "Function",
-		from = "Client",
-		args = {},
-		rate = { capacity = 4, refillPerSecond = 0.5 },
-	},
-
-	-- Lounge browser: public rooms of one game, busiest first.
-	-- Returns { ok, rooms = { RoomIndex.Entry }, message? }.
+	-- Server list: every public room, busiest first.
+	-- Returns { ok, rooms = { RoomIndex.Entry }, currentRoomId, message? }.
 	Room_List = {
 		kind = "Function",
 		from = "Client",
-		args = { Validate.oneOf(ActivityIds) },
+		args = {},
 		rate = { capacity = 6, refillPerSecond = 0.5 },
 	},
 
-	-- Lounge browser: join a listed (public) room by its id. Same result as Room_Create.
+	-- Server list: join a listed (public) room by its id. Same result as Room_Create.
 	Room_Join = {
 		kind = "Function",
 		from = "Client",

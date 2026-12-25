@@ -1,6 +1,6 @@
 --!strict
 -- Serves the room browser in both places (Lounge and rooms), so the Servers button
--- works everywhere: live counts per game, public rooms per game, and joining one.
+-- works everywhere: every public room, and joining one.
 -- Lists are cached for a few seconds and shared by everyone on this server, so a full
 -- server refreshing its browsers costs MemoryStore one read per game, not one per player.
 
@@ -41,25 +41,7 @@ local function listRooms(activityId: string): { RoomIndex.Entry }?
 	return if cached then cached.entries else nil
 end
 
-export type GameSummary = { activityId: string, rooms: number, players: number }
-
-local function summarizeGames(): { GameSummary }?
-	local summaries: { GameSummary } = {}
-	for activityId in Activities.byId do
-		local entries = listRooms(activityId)
-		if not entries then
-			return nil
-		end
-		local players = 0
-		for _, entry in entries do
-			players += entry.players
-		end
-		table.insert(summaries, { activityId = activityId, rooms = #entries, players = players })
-	end
-	return summaries
-end
-
--- Every public room of every game, busiest first (the Lounge LED wall). nil on error.
+-- Every public room of every game, busiest first (at most `limit`). nil on error.
 function RoomBrowserService.liveRooms(limit: number): { RoomIndex.Entry }?
 	local all: { RoomIndex.Entry } = {}
 	for activityId in Activities.byId do
@@ -106,17 +88,10 @@ end
 
 function RoomBrowserService.init()
 	Teleporter.init()
-	NetServer.handle("Room_Games", function(_player: Player)
-		local summaries = summarizeGames()
-		if not summaries then
-			return { ok = false, message = "Couldn't load games right now." }
-		end
-		return { ok = true, games = summaries }
-	end)
-	NetServer.handle("Room_List", function(_player: Player, activityId: string)
-		local entries = listRooms(activityId)
+	NetServer.handle("Room_List", function(_player: Player)
+		local entries = RoomBrowserService.liveRooms(RoomIndex.MAX_LISTED)
 		if not entries then
-			return { ok = false, message = "Couldn't load rooms right now." }
+			return { ok = false, message = "Couldn't load servers right now." }
 		end
 		return { ok = true, rooms = entries, currentRoomId = game.PrivateServerId }
 	end)
