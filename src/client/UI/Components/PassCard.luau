@@ -111,7 +111,7 @@ local function chairStage(stage: Frame)
 	local floor = frame.Position - Vector3.new(0, size.Y / 2, 0)
 	for side = -1, 1, 2 do
 		for i = 0, if side < 0 then 5 else 3 do
-			goldChip(CFrame.new(floor + Vector3.new(side * (size.X / 2 - 0.2), 0.1 + i * 0.19, -1.7)), model)
+			goldChip(CFrame.new(floor + Vector3.new(side * (size.X / 2 - 0.7), 0.1 + i * 0.19, -1.7)), model)
 		end
 	end
 	local view: ViewportFrame = Create("ViewportFrame", {
@@ -177,8 +177,8 @@ end
 
 -- Pictures of our own rooms, posted by you.
 local function pictureStage(stage: Frame)
-	photo(Assets.RoomYacht, UDim2.new(0.5, 8, 0.5, -44), 7, 2).Parent = stage
-	photo(Assets.RoomGoldRoom, UDim2.new(0.5, -8, 0.5, 26), -6, 3).Parent = stage
+	photo(Assets.RoomYacht, UDim2.new(0.5, 16, 0.5, -54), 7, 2).Parent = stage
+	photo(Assets.RoomGoldRoom, UDim2.new(0.5, 0, 0.5, 16), -6, 3).Parent = stage
 	local face = Avatar.new({ userId = Players.LocalPlayer.UserId, size = 44, ring = "gold" }).Instance
 	face.AnchorPoint = CENTRE
 	face.Position = UDim2.new(0.5, 46, 0.5, 76)
@@ -290,7 +290,7 @@ function PassCard.new(props: Props): Frame
 				Size = UDim2.fromOffset(PICTURE, PICTURE),
 				Image = `rbxassetid://{pass.image}`,
 				Children = {
-					Style.corner(Theme.Radius.Control),
+					Style.corner(Theme.Radius.Pill), -- round, as Roblox shows it
 					Chunky.outline(2),
 					Chunky.rim(look.light),
 				},
