@@ -21,6 +21,7 @@ local Environments = require(ReplicatedStorage.Shared.Config.Environments)
 local Activities = require(ReplicatedStorage.Shared.Config.Activities)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
+local MapLoader = require(script.Parent.MapLoader)
 local RoomRecords = require(script.Parent.Parent.Common.RoomRecords)
 local RoomIndex = require(script.Parent.Parent.Common.RoomIndex)
 local Teleporter = require(script.Parent.Parent.Common.Teleporter)
@@ -88,6 +89,7 @@ function RoomStateService.init()
 		folder:SetAttribute("Private", false)
 		folder:SetAttribute("HostUserId", 0)
 	end
+	MapLoader.load(environment) -- before SeatService reads the map
 	folder:SetAttribute("EnvironmentId", environment.id)
 	folder:SetAttribute("ActivityId", activityId)
 	folder.Parent = ReplicatedStorage

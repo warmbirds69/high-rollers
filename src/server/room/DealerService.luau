@@ -17,9 +17,24 @@ local RoomStateService = require(script.Parent.RoomStateService)
 
 local DealerService = {}
 
--- ayds 2026-12-24: Pinstripe Suit 1.0, Neoclassic Male body, Brown Comma Hair Swoop.
-local OUTFIT = { 12847660432, 107282930892007 }
-local BODY_BUNDLE = 238419272971162
+-- Who deals in each room (Config/Environments id).
+type Look = {
+	outfit: { number }, -- catalog ids to wear
+	body: number?, -- bundle: head and body parts
+	skin: Color3,
+	height: number,
+	width: number,
+}
+local LOOKS: { [string]: Look } = {
+	-- ayds 2026-12-24: Pinstripe Suit 1.0, Neoclassic Male body, Brown Comma Hair Swoop.
+	GoldRoom = {
+		outfit = { 12847660432, 107282930892007 },
+		body = 238419272971162,
+		skin = Color3.fromRGB(190, 136, 100), -- reads as natural under the dealer's spotlight
+		height = 1.08, -- a touch taller than a player, to stand out behind the table
+		width = 1.04,
+	},
+}
 
 -- Asset type id -> how it goes on a HumanoidDescription.
 local FIELD: { [number]: string } = {
@@ -193,7 +208,10 @@ end
 
 DealerService.describe = describe
 
-local function build(map: Model)
+-- Goes up with every rebuild, so a slow build for the last room never lands in this one.
+local generation = 0
+
+local function build(map: Model, look: Look, id: number)
 	local markers = map:FindFirstChild("Markers")
 	local spot = markers and markers:FindFirstChild("DealerSpot")
 	if not (spot and spot:IsA("BasePart")) then
@@ -210,18 +228,17 @@ local function build(map: Model)
 	end
 	local centre = if n > 0 then sum / n else Vector3.zero
 
-	local desc = describe(OUTFIT, BODY_BUNDLE)
+	local desc = describe(look.outfit, look.body)
 	-- A new description's body colours are black (his head showed up black): skin tone.
-	local skin = Color3.fromRGB(190, 136, 100) -- reads as natural under his spotlight
+	local skin = look.skin
 	desc.HeadColor = skin
 	desc.LeftArmColor = skin
 	desc.RightArmColor = skin
 	desc.LeftLegColor = skin
 	desc.RightLegColor = skin
 	desc.TorsoColor = skin
-	-- A touch taller than a player, so he stands out behind the table.
-	desc.HeightScale = math.max(desc.HeightScale, 1.08)
-	desc.WidthScale = math.max(desc.WidthScale, 1.04)
+	desc.HeightScale = math.max(desc.HeightScale, look.height)
+	desc.WidthScale = math.max(desc.WidthScale, look.width)
 	local built = DealerService.npc(desc, "Dealer")
 	if built then
 		local head = built:FindFirstChild("Head")
@@ -242,6 +259,10 @@ local function build(map: Model)
 		return
 	end
 	local dealer = built :: Model
+	if id ~= generation or not map.Parent then
+		dealer:Destroy()
+		return
+	end
 	local humanoid = dealer:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = dealer:FindFirstChild("HumanoidRootPart") :: BasePart
 	root.Anchored = true
@@ -261,12 +282,22 @@ end
 
 function DealerService.init() end
 
-function DealerService.start()
+-- Puts the current room's dealer at the table, in place of any dealer already there.
+function DealerService.rebuild()
+	generation += 1
+	local old = Workspace:FindFirstChild("Dealer")
+	if old then
+		old:Destroy()
+	end
 	local env = RoomStateService.environment()
 	local map = Workspace:FindFirstChild(env.mapName)
 	if map and map:IsA("Model") then
-		task.spawn(build, map)
+		task.spawn(build, map, LOOKS[env.id] or LOOKS.GoldRoom, generation)
 	end
+end
+
+function DealerService.start()
+	DealerService.rebuild()
 end
 
 return DealerService
