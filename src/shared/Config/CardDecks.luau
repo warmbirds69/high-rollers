@@ -25,8 +25,10 @@ CardDecks.ATTRIBUTE = SessionShop.ATTRIBUTE.cards
 local looks: { [string]: Look } = {
 	-- The VIP pass's: polished gold with black letters, red hearts and diamonds.
 	cards_vipgold = {
-		fill = Color3.fromHex("#ffd873"),
-		shade = Color3.new(0.9, 0.76, 0.5),
+		-- Darker than it looks: the lamps over the table brighten it, and the red glow on a
+		-- losing card has to show.
+		fill = Color3.fromHex("#d99f36"),
+		shade = Color3.new(0.9, 0.8, 0.62),
 		edge = Color3.fromHex("#1a1108"),
 		rim = Color3.fromHex("#fff0b8"),
 		letters = ColorSequence.new(Color3.fromHex("#2b1c0c"), Color3.fromHex("#120b05")),

@@ -7,7 +7,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CardDecks = require(ReplicatedStorage.Shared.Config.CardDecks)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
-local Theme = require(ReplicatedStorage.Shared.Theme)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Button = require(script.Parent.Parent.Components.Button)
@@ -82,21 +81,12 @@ local function getPanel(): Panel.Panel
 	preview = Create("Frame", {
 		Name = "Preview",
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, CARD_W * 1.4 + 12),
-		LayoutOrder = 1,
-		Parent = p.Body,
-	})
-	Style.text("Meta", "You can change it once a minute. The host and mods can take it off.", {
-		LayoutOrder = 3,
-		Size = UDim2.fromScale(1, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		TextWrapped = true,
-		Parent = p.Body,
+		Size = UDim2.new(0, CARD_W + 12, 1, 0),
 	})
 	use = Button.new({
 		text = "Put it on my cards",
 		variant = "primary",
-		width = UDim.new(0.5, -4),
+		width = UDim.new(1, 0),
 		layoutOrder = 2,
 	})
 	use.Activated:Connect(function()
@@ -106,16 +96,45 @@ local function getPanel(): Panel.Panel
 		end
 	end)
 	plain =
-		Button.new({ text = "Plain gold", variant = "secondary", width = UDim.new(0.5, -4), layoutOrder = 1 })
+		Button.new({ text = "Plain gold", variant = "secondary", width = UDim.new(1, 0), layoutOrder = 3 })
 	plain.Activated:Connect(function()
 		save(0)
 	end)
+	-- The card with the buttons beside it, so they stay in sight on a small screen.
 	Create("Frame", {
-		Name = "Buttons",
+		Name = "Top",
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, Theme.Size.ControlHeight),
-		LayoutOrder = 4,
-		Children = { Style.list(Enum.FillDirection.Horizontal, 8), plain.Instance, use.Instance },
+		Size = UDim2.new(1, 0, 0, CARD_W * 1.4 + 12),
+		LayoutOrder = 1,
+		Children = {
+			preview,
+			Create("Frame", {
+				Name = "Buttons",
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(CARD_W + 28, 0),
+				Size = UDim2.new(1, -(CARD_W + 28), 1, 0),
+				Children = {
+					Style.list(
+						Enum.FillDirection.Vertical,
+						8,
+						Enum.HorizontalAlignment.Left,
+						Enum.VerticalAlignment.Center
+					),
+					Style.text(
+						"Meta",
+						"You can change it once a minute. The host and mods can take it off.",
+						{
+							LayoutOrder = 1,
+							Size = UDim2.fromScale(1, 0),
+							AutomaticSize = Enum.AutomaticSize.Y,
+							TextWrapped = true,
+						}
+					),
+					use.Instance,
+					plain.Instance,
+				},
+			}),
+		},
 		Parent = p.Body,
 	})
 	CardDecks.Changed:Connect(function()
