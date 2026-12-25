@@ -4,6 +4,7 @@
 --   Chip shop     Config/SessionShop, paid with Table Chips: seats, drinks, flair
 --   Credits shop  Config/Cosmetics, paid with Credits: speaking borders, frames, titles
 --   Robux shop    Config/Passes, game passes: VIP (Roblox's own prompt)
+-- What you have to spend is in the title bar (a match hides the room bar's chip count).
 -- Each item shows its tier, price and state:
 --   Buy (asks to confirm: yours for good) · Wear / Worn · Round (drinks: one for everyone at
 --   the table)
@@ -556,18 +557,15 @@ render = function()
 	end
 	if shop == "robux" then
 		p:setTitle("Shop", "Bought once with Robux, yours in every room. Looks only.")
+		p:setAmount(nil)
 		renderRobux(holder)
 	elseif shop == "credits" then
-		p:setTitle(
-			"Shop",
-			`You have {ChipRules.format(balance("HR_Credits"))} Credits, from the Daily Vault and finished games.`
-		)
+		p:setTitle("Shop", "Credits come from the Daily Vault and finished games.")
+		p:setAmount("credits", ChipRules.format(balance("HR_Credits")))
 		renderCredits(holder)
 	else
-		p:setTitle(
-			"Shop",
-			`You have {ChipRules.format(balance("HR_Chips"))} chips. They're saved and follow you to every room.`
-		)
+		p:setTitle("Shop", "Your chips are saved and follow you to every room.")
+		p:setAmount("chip", ChipRules.format(balance("HR_Chips")))
 		renderChips(holder)
 	end
 end
