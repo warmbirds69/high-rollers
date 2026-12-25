@@ -32,4 +32,8 @@ Assets.CardsRooftop = 123707758321376
 -- The same for the VIP deck (Config/CardDecks).
 Assets.CardsVip = 90727315116217
 
+-- assets/icons/emote-*.png: the Emote Wheel (tools/icon-atlas/build-wheel.cjs).
+Assets.EmoteWheel = 137449000779473
+Assets.EmoteArt = 137709475471446
+
 return table.freeze(Assets)
