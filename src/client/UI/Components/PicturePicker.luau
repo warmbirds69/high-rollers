@@ -114,7 +114,8 @@ function PicturePicker.new(start: number?, layoutOrder: number?): PicturePicker
 		Children = {
 			Style.padding(3), -- room for the gold rim, which the frame would cut off
 			Create("UIGridLayout", {
-				CellSize = UDim2.new(1 / COLUMNS, -math.ceil(GAP * (COLUMNS - 1) / COLUMNS), 0, 0),
+				-- The height only has to be larger than the width: the ratio below makes it square.
+				CellSize = UDim2.new(1 / COLUMNS, -math.ceil(GAP * (COLUMNS - 1) / COLUMNS), 0, 400),
 				CellPadding = UDim2.fromOffset(GAP, GAP),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 				Children = { Create("UIAspectRatioConstraint", { AspectRatio = 1 }) },
