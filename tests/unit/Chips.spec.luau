@@ -165,7 +165,7 @@ return function()
 		H.test("VIP has five things to wear and the wheel eight emotes", function()
 			H.equal(#SessionShop.ofPass("vip"), 5, "VIP")
 			local wheel = SessionShop.wheel()
-			H.equal(#wheel, 8, "wheel")
+			H.equal(#wheel, 8, "wheel") -- its picture is drawn for eight
 			for _, item in wheel do
 				H.equal(type(item.symbol), "string", `{item.id} symbol`)
 			end

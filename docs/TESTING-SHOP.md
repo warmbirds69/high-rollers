@@ -31,7 +31,7 @@ and anything you buy in Studio are never saved to your real profile.
 - [ ] Buy a seat: Buy, then Confirm. It appears on your chair and the button says Worn.
 - [ ] Credits shop: buy a border, a frame and a title. Your picture, profile card and title change.
 - [ ] The Emotes button is on the left as soon as you join, without buying anything. G or that button
-      opens a round wheel cut into 8 slices. The slice you point at lights up. Pick one: everyone
+      opens a round wheel cut into 8 slices. The slice you point at lights up and the middle names it. Pick one: everyone
       sees it and the wheel closes. Clicking the middle or outside the wheel closes it too.
 - [ ] The Club panel has a "Spend Credits in the shop" button that opens the Credits shop.
 

@@ -42,6 +42,7 @@ function ReactionRail.start(rail)
 		end)
 	end
 
+	task.spawn(EmoteWheel.preload)
 	local function toggleWheel()
 		EmoteWheel.toggle(play)
 	end

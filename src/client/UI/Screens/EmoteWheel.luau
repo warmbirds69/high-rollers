@@ -1,14 +1,18 @@
 --!nonstrict
 -- The Emote Wheel, free for everyone: one round wheel cut into slices, an emote in each,
--- opened with G or the Emotes button on the left rail. Pointing at a slice lights it up and
--- turns the pointer on the hub; clicking or tapping it plays the emote for the whole room and
--- closes the wheel. The hub, or anywhere outside, closes it. Nothing here is random.
+-- opened with G or the Emotes button on the left rail. Pointing at a slice lights it up, turns
+-- the pointer on the hub and names the emote there; clicking or tapping it plays the emote for
+-- the whole room and closes the wheel. The hub, or anywhere outside, closes it. Nothing here is
+-- random. The wheel, its slices and the emotes are pictures from tools/icon-atlas/build-wheel.cjs,
+-- drawn for eight emotes.
 
+local ContentProvider = game:GetService("ContentProvider")
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local Assets = require(ReplicatedStorage.Shared.Config.Assets)
 local SessionShop = require(ReplicatedStorage.Shared.Config.SessionShop)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
@@ -21,12 +25,30 @@ local EmoteWheel = {}
 
 local SIZE = 460
 local SCREEN_SHARE = 0.66 -- of the screen's height, at most: the room stays in view around it
-local HUB = 0.15 -- the sizes below are shares of the wheel's width
-local KNOB = 0.085
-local ICON_AT = 0.355 -- how far from the middle the emotes sit
-local ICON = 0.2
-local SPOKE_FROM, SPOKE_TO = HUB / 2, 0.475
-local GROW = 1.25 -- the emote you point at
+local HUB = 0.27 -- the sizes below are shares of the wheel's width
+local ICON_AT = 0.305 -- how far from the middle the emotes sit
+local ICON = 0.184
+local POINTER_AT, POINTER = 0.125, 0.1
+local GROW = 1.2 -- the emote you point at
+local OPEN_FROM = 0.85 -- the wheel grows from this when it opens
+
+local WHEEL = `rbxassetid://{Assets.EmoteWheel}`
+local ART = `rbxassetid://{Assets.EmoteArt}`
+-- Where things are in the art picture. The lit slice's box has the wheel's middle at its
+-- bottom centre and is half as wide as the wheel.
+local LIT = Rect.new(0, 512, 512, 1024)
+local POINTER_RECT = Rect.new(512, 512, 640, 640)
+local CELL = 256
+local CELLS = {
+	reaction_confetti = Vector2.new(0, 0),
+	reaction_applause = Vector2.new(1, 0),
+	reaction_hearts = Vector2.new(2, 0),
+	reaction_sick = Vector2.new(3, 0),
+	reaction_laugh = Vector2.new(0, 1),
+	reaction_shock = Vector2.new(1, 1),
+	reaction_fire = Vector2.new(2, 1),
+	reaction_crown = Vector2.new(3, 1),
+}
 
 local CENTRE = Vector2.new(0.5, 0.5)
 
@@ -34,6 +56,7 @@ local root: Frame? = nil
 local catcher: TextButton? = nil
 local select: (number?) -> () = function() end
 local firstSlice: GuiObject? = nil
+local pop: UIScale? = nil
 
 -- Angles are degrees clockwise from straight up.
 local function spot(angle: number, distance: number): UDim2
@@ -41,15 +64,25 @@ local function spot(angle: number, distance: number): UDim2
 	return UDim2.fromScale(0.5 + math.sin(a) * distance, 0.5 - math.cos(a) * distance)
 end
 
--- Hides one half of what it sits in.
-local function halfMask(): UIGradient
-	return Create("UIGradient", {
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.499, 1),
-			NumberSequenceKeypoint.new(0.501, 0),
-			NumberSequenceKeypoint.new(1, 0),
-		}),
+local function art(rect: Rect, props: Create.Props): ImageLabel
+	local image: ImageLabel = Create("ImageLabel", {
+		AnchorPoint = CENTRE,
+		BackgroundTransparency = 1,
+		Image = ART,
+		ImageRectOffset = rect.Min,
+		ImageRectSize = Vector2.new(rect.Width, rect.Height),
+	})
+	for key, value in props do
+		(image :: any)[key] = value
+	end
+	return image
+end
+
+-- Fetches the pictures, so the wheel is never empty the first time it opens. Yields.
+function EmoteWheel.preload()
+	ContentProvider:PreloadAsync({
+		Create("ImageLabel", { Image = WHEEL }),
+		Create("ImageLabel", { Image = ART }),
 	})
 end
 
@@ -98,58 +131,27 @@ local function build(play: (item: any) -> ())
 		Visible = false,
 		Parent = layer,
 	})
-	local disc: TextButton = Create("TextButton", {
+	-- The opening pop has its own scale: Layers.applyScale owns the wheel's.
+	local popScale: UIScale = Create("UIScale", {})
+	local disc: ImageButton = Create("ImageButton", {
 		Name = "Disc",
-		Text = "",
 		AutoButtonColor = false,
 		Selectable = false,
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.12,
+		AnchorPoint = CENTRE,
+		BackgroundTransparency = 1,
+		Image = WHEEL,
+		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(1, 1),
 		Parent = wheel,
-		Children = {
-			Style.corner(Theme.Radius.Pill),
-			Create("UIGradient", {
-				Color = ColorSequence.new(Theme.Color.PurpleDeep, Theme.Color.Base),
-				Rotation = 90,
-			}),
-		},
+		Children = { popScale },
 	})
-
-	-- The lit slice: a full disc with two halves masked off, which leaves the slice between them.
-	local maskA, maskB = halfMask(), halfMask()
-	local lit: CanvasGroup = Create("CanvasGroup", {
+	local lit = art(LIT, {
 		Name = "Lit",
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
+		Size = UDim2.fromScale(0.5, 0.5),
 		Visible = false,
 		ZIndex = 2,
-		Parent = wheel,
-		Children = {
-			maskA,
-			Create("Frame", {
-				BackgroundColor3 = Theme.Color.PurpleBright,
-				Size = UDim2.fromScale(1, 1),
-				Children = { Style.corner(Theme.Radius.Pill), maskB },
-			}),
-		},
+		Parent = disc,
 	})
-
-	for i in items do
-		local angle = (i - 0.5) * step
-		Create("Frame", {
-			Name = "Spoke",
-			AnchorPoint = CENTRE,
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BorderSizePixel = 0,
-			Position = spot(angle, (SPOKE_FROM + SPOKE_TO) / 2),
-			Rotation = angle,
-			Size = UDim2.new(0, 4, SPOKE_TO - SPOKE_FROM, 0),
-			ZIndex = 3,
-			Parent = wheel,
-			Children = { Style.corner(Theme.Radius.Pill) },
-		})
-	end
 
 	local scales: { UIScale } = {}
 	local selected: number? = nil
@@ -169,15 +171,15 @@ local function build(play: (item: any) -> ())
 			Position = spot((i - 1) * step, ICON_AT),
 			Size = UDim2.fromScale(ICON, ICON),
 			ZIndex = 4,
-			Parent = wheel,
-			Children = {
-				scale,
-				Style.text("Heading", item.symbol or "?", {
-					AnchorPoint = CENTRE,
-					Position = UDim2.fromScale(0.5, 0.5),
-					TextSize = 54,
-				}),
-			},
+			Parent = disc,
+			Children = { scale },
+		})
+		local cell = CELLS[item.id] * CELL
+		art(Rect.new(cell, cell + Vector2.one * CELL), {
+			Name = "Emote",
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(1, 1),
+			Parent = button,
 		})
 		Interact.attach(button, {
 			focus = function(on: boolean)
@@ -194,29 +196,32 @@ local function build(play: (item: any) -> ())
 		end
 	end
 
-	Create("Frame", {
-		Name = "Hub",
-		AnchorPoint = CENTRE,
-		BackgroundColor3 = Theme.Color.Outline,
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(HUB, HUB),
-		ZIndex = 5,
-		Parent = wheel,
-		Children = {
-			Style.corner(Theme.Radius.Pill),
-			Create("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 4 }),
-		},
-	})
-	local knob: Frame = Create("Frame", {
+	local pointer = art(POINTER_RECT, {
 		Name = "Pointer",
-		AnchorPoint = CENTRE,
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(KNOB, KNOB),
-		ZIndex = 6,
-		Parent = wheel,
-		Children = { Style.corner(Theme.Radius.Pill), Chunky.outline() },
+		Size = UDim2.fromScale(POINTER, POINTER),
+		Visible = false,
+		ZIndex = 5,
+		Parent = disc,
 	})
+	-- In the hub: a cross while nothing is lit, and then the emote's name.
+	local cross = Style.art("close", 44, {
+		Name = "Close",
+		AnchorPoint = CENTRE,
+		Position = UDim2.fromScale(0.5, 0.5),
+		ZIndex = 5,
+		Parent = disc,
+	})
+	local name = Style.text("Heading", "", {
+		Name = "EmoteName",
+		AnchorPoint = CENTRE,
+		Position = UDim2.fromScale(0.5, 0.5),
+		TextColor3 = Theme.Color.GoldSoft,
+		TextSize = 19,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 6,
+		Parent = disc,
+	})
+	Chunky.ink(name)
 
 	select = function(index: number?)
 		if index == selected then
@@ -227,13 +232,15 @@ local function build(play: (item: any) -> ())
 		end
 		selected = index
 		lit.Visible = index ~= nil
-		knob.Position = UDim2.fromScale(0.5, 0.5)
+		pointer.Visible = index ~= nil
+		cross.Visible = index == nil
+		name.Text = if index then (string.gsub(items[index].name, " ", "\n")) else ""
 		if index then
 			local angle = (index - 1) * step
-			-- A gradient at rotation 0 keeps the right-hand half.
-			maskA.Rotation = angle - step / 2
-			maskB.Rotation = angle + step / 2 - 180
-			knob.Position = spot(angle, HUB / 2)
+			lit.Position = spot(angle, 0.25)
+			lit.Rotation = angle
+			pointer.Position = spot(angle, POINTER_AT)
+			pointer.Rotation = angle
 			Motion.play(scales[index], "Hover", { Scale = GROW })
 		end
 	end
@@ -277,6 +284,7 @@ local function build(play: (item: any) -> ())
 	end)
 	catcher = behind
 	root = wheel
+	pop = popScale
 end
 
 function EmoteWheel.toggle(play: (item: any) -> ())
@@ -285,9 +293,11 @@ function EmoteWheel.toggle(play: (item: any) -> ())
 	end
 	if EmoteWheel.isOpen() then
 		EmoteWheel.close()
-	elseif root and catcher then
+	elseif root and catcher and pop then
 		root.Visible = true
 		catcher.Visible = true
+		pop.Scale = OPEN_FROM
+		Motion.play(pop, "Panel", { Scale = 1 })
 		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 			GuiService.SelectedObject = firstSlice
 		end
