@@ -708,6 +708,15 @@ function ChipStacks.addHover(folder: Instance, resolve: (BasePart) -> (Instance?
 	table.insert(extras, { folder = folder, resolve = resolve })
 end
 
+-- Points at a table chip pile, at another pile, or at nothing, which puts the tag away.
+local function pointAt(stack: Stack?, other: BasePart?)
+	if not stack and showExtra(other) then
+		hovered = nil
+	else
+		showHover(stack)
+	end
+end
+
 local function watchHover()
 	UserInputService.InputChanged:Connect(function(input, processed)
 		if input.UserInputType ~= Enum.UserInputType.MouseMovement then
@@ -720,31 +729,26 @@ local function watchHover()
 			stack, other = stackAt(UserInputService:GetMouseLocation())
 		end
 		if stack ~= hovered or (stack == nil and hovered == nil) then
-			if stack or not showExtra(other) then
-				showHover(stack)
-			end
+			pointAt(stack, other)
 		end
 	end)
-	-- Click or tap a pile to see it too (touch screens have no hover).
+	-- Click or tap a pile to see it too (touch screens have no hover), and tap anywhere
+	-- else, buttons included, to put the tag away.
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if
-			processed
-			or (
-				input.UserInputType ~= Enum.UserInputType.MouseButton1
-				and input.UserInputType ~= Enum.UserInputType.Touch
-			)
+			input.UserInputType ~= Enum.UserInputType.MouseButton1
+			and input.UserInputType ~= Enum.UserInputType.Touch
 		then
+			return
+		end
+		if processed then
+			pointAt(nil, nil)
 			return
 		end
 		local at = if input.UserInputType == Enum.UserInputType.Touch
 			then Vector2.new(input.Position.X, input.Position.Y) + game:GetService("GuiService"):GetGuiInset()
 			else UserInputService:GetMouseLocation()
-		local stack, other = stackAt(at)
-		if stack then
-			showHover(stack)
-		elseif showExtra(other) then
-			hovered = nil
-		end
+		pointAt(stackAt(at))
 	end)
 	-- Keep the tag's number and position fresh while hovering.
 	task.spawn(function()
