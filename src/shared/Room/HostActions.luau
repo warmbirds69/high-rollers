@@ -83,12 +83,6 @@ function HostActions.check(
 	return true, nil
 end
 
--- Who may pick the table's game: the host and the mods. With neither in the room anyone
--- can, so the table never gets stuck.
-function HostActions.canPickGame(isHost: boolean, isMod: boolean, someoneInCharge: boolean): boolean
-	return isHost or isMod or not someoneInCharge
-end
-
 export type Candidate = {
 	userId: number,
 	joined: number, -- order they came into the room (lower = here longer)

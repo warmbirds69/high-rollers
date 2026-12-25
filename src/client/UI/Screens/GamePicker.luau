@@ -9,7 +9,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Games = require(ReplicatedStorage.Shared.Config.Games)
-local HostActions = require(ReplicatedStorage.Shared.Room.HostActions)
 local Seating = require(ReplicatedStorage.Shared.Room.Seating)
 local TableFill = require(ReplicatedStorage.Shared.Room.TableFill)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
@@ -23,6 +22,7 @@ local Panel = require(script.Parent.Parent.Components.Panel)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local Toggle = require(script.Parent.Parent.Components.Toggle)
 local PanelHost = require(script.Parent.PanelHost)
+local RoomContext = require(script.Parent.Parent.Parent.Controllers.RoomContext)
 
 local GamePicker = {}
 
@@ -287,20 +287,8 @@ function GamePicker.start(folder: Instance, seats: number)
 	end
 
 	local function refresh()
-		local hostId = folder:GetAttribute("HostUserId")
-		local someoneInCharge = false
-		for _, other in Players:GetPlayers() do
-			if other.UserId == hostId or other:GetAttribute("HR_Mod") == true then
-				someoneInCharge = true
-			end
-		end
 		local running = (folder:GetAttribute("Game") or "") ~= ""
-		local allowed = HostActions.canPickGame(
-			player.UserId == hostId,
-			player:GetAttribute("HR_Mod") == true,
-			someoneInCharge
-		)
-		instance.Visible = allowed and not running
+		instance.Visible = RoomContext.isStaff(player) and not running
 		if panel and PanelHost.current() == panel and not instance.Visible then
 			PanelHost.hide() -- someone else just started one
 		end

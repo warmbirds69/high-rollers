@@ -86,17 +86,22 @@ function Toast.show(text: string, kind: Kind?, duration: number?)
 	local icon: GuiObject
 	if spec.badge then
 		-- News about you in the room: a filled disc, easy to read at a glance.
+		-- The glyph is drawn twice: its thin lines look faint on a coloured disc.
+		local function glyph(): ImageLabel
+			return Style.icon(spec.icon, 26, Color3.new(1, 1, 1), {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+			})
+		end
 		icon = Create("Frame", {
 			Name = "Badge",
 			BackgroundColor3 = spec.color,
-			Size = UDim2.fromOffset(28, 28),
+			Size = UDim2.fromOffset(34, 34),
 			LayoutOrder = 1,
 			Children = {
 				Style.corner(Theme.Radius.Pill),
-				Style.icon(spec.icon, 20, Color3.new(1, 1, 1), {
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.fromScale(0.5, 0.5),
-				}),
+				glyph(),
+				glyph(),
 			},
 		})
 	else

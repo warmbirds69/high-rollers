@@ -13,7 +13,7 @@ Use **Test > Clients and Servers** with 3 players. The first one in is the host.
 | Quick seat, Unseat, Change seat for themselves | yes | yes | no |
 | Seat, unseat or move someone else | yes | yes, not the host | no |
 | Mute voice, mute chat | yes | yes, not the host | no |
-| Pick the table's game | yes | yes | no |
+| Start a table game | yes | yes | no |
 | Make or remove a mod, remove from the room | yes | no | no |
 | Raise a hand | no need | no need | yes, in the audience |
 
