@@ -188,8 +188,8 @@ local byId: { [string]: RoomTheme } = {
 		wheel = {
 			rim = rgb("#c48a6a"),
 			base = rgb("#150b3e"),
-			cool = { rgb("#4a2196"), rgb("#0f7f9c") },
-			hot = rgb("#ff2f96"),
+			cool = { rgb("#1d1552"), rgb("#33267f") },
+			hot = rgb("#ffc21f"),
 			spark = rgb("#c8fbff"),
 			trail = rgb("#24cfe6"),
 		},
