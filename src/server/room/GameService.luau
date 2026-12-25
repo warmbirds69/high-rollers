@@ -9,7 +9,7 @@ local Games = require(ReplicatedStorage.Shared.Config.Games)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local RoomStateService = require(script.Parent.RoomStateService)
 local CalledBluffService = require(script.Parent.CalledBluffService)
-local StopTheBallService = require(script.Parent.StopTheBallService)
+local HandsOffService = require(script.Parent.HandsOffService)
 local DealersRunService = require(script.Parent.DealersRunService)
 local TableGame = require(script.Parent.TableGame)
 
@@ -19,13 +19,13 @@ type Result = { ok: boolean, message: string? }
 
 local STARTERS: { [string]: (Player, number) -> Result } = {
 	CalledBluff = CalledBluffService.begin,
-	StopTheBall = StopTheBallService.begin,
+	HandsOff = HandsOffService.begin,
 	DealersRun = DealersRunService.begin,
 }
 
 local LEAVERS: { [string]: (Player) -> Result } = {
 	CalledBluff = CalledBluffService.leave,
-	StopTheBall = StopTheBallService.leave,
+	HandsOff = HandsOffService.leave,
 	DealersRun = DealersRunService.leave,
 }
 

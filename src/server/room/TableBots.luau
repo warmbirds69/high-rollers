@@ -147,7 +147,7 @@ end
 
 -- hold = true (Called Bluff): their seats are held right away, even before the look is
 -- built, so nobody joining, changing seat or being moved by the host lands in an AI
--- player's chair; people take one over only by joining the game. Without hold (Stop the Ball),
+-- player's chair; people take one over only by joining the game. Without hold (other games),
 -- sitting down in an AI player's seat takes it over, and the game removes that AI player.
 function TableBots.sync(list: { { seat: number, name: string } }, hold: boolean?)
 	wanted = list

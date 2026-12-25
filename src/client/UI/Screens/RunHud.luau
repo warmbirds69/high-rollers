@@ -10,38 +10,23 @@
 -- The table (DealersRunTable) says when something has been revealed. Until then this shows
 -- the scores and totals from before it, so the HUD never gives a card or a pick away.
 
-local ContextActionService = game:GetService("ContextActionService")
-local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local DealersRun = require(ReplicatedStorage.Shared.Games.DealersRun)
-local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
-local ScreenState = require(script.Parent.Parent.Core.ScreenState)
-local Viewport = require(script.Parent.Parent.Core.Viewport)
-local LeaveGame = require(script.Parent.Parent.Components.LeaveGame)
-local PlayerRow = require(script.Parent.Parent.Components.PlayerRow)
-local Toast = require(script.Parent.Parent.Components.Toast)
+local MatchHud = require(script.Parent.Parent.Components.MatchHud)
 
 local RunHud = {}
 
-local STRIP_TOP = 4 -- while you play the room header hides and the strip takes its place
-local STRIP_H = 44
-local STRIP_W = 500
 local DANGER_H = 24
-local BUTTON_W, BUTTON_H = 190, 64
+local BUTTON_W = 190
 local NOBODY = 0 -- the guess that nobody leaves
-local STAY_KEY, LEAVE_KEY = "HR_RunStay", "HR_RunLeave"
 
 local ui: any = nil
 local onPick: (boolean) -> () = function() end
-local rows: { [number]: any } = {} -- by player index; NOBODY for the last one
-local popToken = 0
-local stripBottom = 0
 local canPick = false
 
 local shown: { any } = {} -- the players as they may be shown now
@@ -55,17 +40,10 @@ local function nameOf(index: number, me: number?): string
 	return if index == me then "You" else current.players[index].name
 end
 
--- "Ruby", "Ruby and Ace", "Ruby, Ace and You"; more than three are just counted.
 local function names(list: { number }, me: number?): string
-	if #list > 3 then
-		return `{#list} players`
-	end
-	local out = {}
-	for _, index in list do
-		table.insert(out, nameOf(index, me))
-	end
-	local last = table.remove(out)
-	return if #out > 0 then `{table.concat(out, ", ")} and {last}` else last or ""
+	return MatchHud.names(list, function(index)
+		return nameOf(index, me)
+	end)
 end
 
 local function an(card: number): string
@@ -82,179 +60,41 @@ end
 
 ---------------------------------------------------------------- build
 
-local function pickButton(name: string, text: string, fill: Color3, rim: Color3, leave: boolean)
-	local note = Style.text("Meta", "", { LayoutOrder = 2, TextColor3 = Color3.new(1, 1, 1) })
-	local label = Style.text("Button", text, { LayoutOrder = 1, TextSize = 22 })
-	Chunky.ink(label)
-	Chunky.ink(note, 2)
-	local button = Create("TextButton", {
-		Name = name,
-		Text = "",
-		AutoButtonColor = true,
-		LayoutOrder = if leave then 2 else 1,
-		Size = UDim2.fromOffset(BUTTON_W, BUTTON_H),
-		BackgroundColor3 = fill,
-		Children = {
-			Style.corner(Theme.Radius.Card),
-			Create("Frame", {
-				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 1, -6),
-				Children = {
-					Style.list(
-						Enum.FillDirection.Vertical,
-						0,
-						Enum.HorizontalAlignment.Center,
-						Enum.VerticalAlignment.Center
-					),
-					label,
-					note,
-				},
-			}),
-		},
-	})
-	Chunky.dress(button, rim)
-	-- Counts when the button goes down, so a pick in the last moment still makes it.
-	button.MouseButton1Down:Connect(function()
-		RunHud.pick(leave)
-	end)
-	return { button = button, note = note }
-end
-
 local function build()
-	local main = Layers.get().Main
-
-	local runLabel =
-		Style.text("Button", "", { LayoutOrder = 1, TextSize = 15, TextColor3 = Theme.Color.GoldSoft })
-	local say = Style.text("Button", "", { LayoutOrder = 2, TextSize = 15 })
-	Chunky.ink(runLabel)
-	Chunky.ink(say)
-	local fill = Create("Frame", {
-		BackgroundColor3 = Theme.Color.Gold,
-		BorderSizePixel = 0,
-		Size = UDim2.fromScale(0, 1),
-	})
-	local strip = Create("Frame", {
-		Name = "RunStrip",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromOffset(STRIP_W, STRIP_H),
-		BackgroundColor3 = Theme.Color.Panel,
-		BackgroundTransparency = 0.08,
-		Visible = false,
-		Children = {
-			Style.corner(Theme.Radius.Card),
-			Chunky.outline(),
-			Chunky.rim(),
-			Create("Frame", {
-				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 1, -4),
-				Children = {
-					Style.list(
-						Enum.FillDirection.Horizontal,
-						12,
-						Enum.HorizontalAlignment.Center,
-						Enum.VerticalAlignment.Center
-					),
-					runLabel,
-					say,
-				},
-			}),
-			Create("Frame", {
-				Name = "Clock",
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1, -5),
-				Size = UDim2.new(1, -24, 0, 3),
-				BackgroundColor3 = Theme.Color.Line,
-				BorderSizePixel = 0,
-				Children = { fill },
-			}),
-		},
-		Parent = main,
-	})
-	Layers.applyScale(strip)
-
+	local hud = MatchHud.new("Run", DANGER_H)
 	local danger = Style.text("Button", "", {
 		Name = "RunDanger",
 		AnchorPoint = Vector2.new(0.5, 0),
 		TextSize = 14,
 		TextColor3 = Theme.Color.GoldSoft,
 		Visible = false,
-		Parent = main,
+		Parent = hud.main,
 	})
 	Chunky.ink(danger)
 	Layers.applyScale(danger)
-
-	-- Calls out big moments, just under the strip.
-	local pop = Create("TextLabel", {
-		Name = "RunPop",
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromOffset(500, 60),
-		Text = "",
-		TextSize = 46,
-		FontFace = Theme.Font.Title,
-		Visible = false,
-		ZIndex = 60,
-		Parent = main,
-	})
-	Chunky.ink(pop, 4)
-	Layers.applyScale(pop)
-
-	local board = Create("Frame", {
-		Name = "RunBoard",
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Size = UDim2.fromOffset(PlayerRow.WIDTH, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		Visible = false,
-		Children = { Style.list(Enum.FillDirection.Vertical, PlayerRow.GAP) },
-		Parent = main,
-	})
-	local leaveGame = LeaveGame.new(1000001) -- under the last player
-	leaveGame.Instance.Parent = board
-	Layers.applyScale(board, nil, function(screen)
-		return Vector2.new(math.huge, screen.Y - 48)
-	end)
-	-- Beside the left rail, which sits nearer the edge on a phone.
-	local function placeBoard()
-		local phone = Viewport.isPhone()
-		board.Position = UDim2.new(
-			0,
-			if phone then 64 - Layers.Edge:get().X else 78,
-			0.5,
-			if phone then 20 else 0 -- clear of the strip
-		)
-	end
-	Layers.Edge.Changed:Connect(placeBoard)
-	Viewport.Breakpoint.Changed:Connect(placeBoard)
-	placeBoard()
-
-	local stay = pickButton("Stay", "Stay", Theme.Color.Purple, Theme.Color.PurpleSoft, false)
-	local leave = pickButton("Leave", "Leave", Theme.Color.GoldBright, Theme.Color.GoldSoft, true)
-	local picks = Create("Frame", {
-		Name = "RunPicks",
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -Theme.Space.XL),
-		Size = UDim2.fromOffset(BUTTON_W * 2 + 14, BUTTON_H),
-		Visible = false,
-		Children = { Style.list(Enum.FillDirection.Horizontal, 14), stay.button, leave.button },
-		Parent = main,
-	})
-	Layers.applyScale(picks)
-
 	ui = {
-		main = main,
-		strip = strip,
-		run = runLabel,
-		say = say,
-		fill = fill,
+		hud = hud,
 		danger = danger,
-		pop = pop,
-		board = board,
-		leaveGame = leaveGame,
-		picks = picks,
-		stay = stay,
-		leave = leave,
+		stay = hud.addPick({
+			text = "Stay",
+			width = BUTTON_W,
+			fill = Theme.Color.Purple,
+			rim = Theme.Color.PurpleSoft,
+			key = Enum.KeyCode.S,
+			press = function()
+				RunHud.pick(false)
+			end,
+		}),
+		leave = hud.addPick({
+			text = "Leave",
+			width = BUTTON_W,
+			fill = Theme.Color.GoldBright,
+			rim = Theme.Color.GoldSoft,
+			key = Enum.KeyCode.L,
+			press = function()
+				RunHud.pick(true)
+			end,
+		}),
 	}
 end
 
@@ -264,57 +104,18 @@ end
 
 -- The part of the screen the HUD leaves free, as fractions of its height from the top.
 function RunHud.clearArea(height: number): (number, number)
-	local below = (BUTTON_H + Theme.Space.XL + 8) * Layers.Scale:get()
-	local inset = GuiService:GetGuiInset().Y -- the strip is placed below Roblox's top bar
-	return (stripBottom + inset + 6) / height, 1 - below / height
+	return MatchHud.clearArea(ui and ui.hud, height)
 end
 
 ---------------------------------------------------------------- parts
 
--- A word that slams in under the strip and fades.
-local function pop(text: string, color: Color3)
-	popToken += 1
-	local token = popToken
-	local label = ui.pop
-	local ink = label:FindFirstChild("Ink")
-	label.Text = text
-	label.TextColor3 = color
-	label.TextTransparency = 0
-	ink.Transparency = 0
-	label.TextSize = 74
-	label.Visible = true
-	TweenService:Create(label, TweenInfo.new(0.22, Enum.EasingStyle.Back), { TextSize = 46 }):Play()
-	task.delay(1.1, function()
-		if popToken == token then
-			TweenService:Create(label, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
-			TweenService:Create(ink, TweenInfo.new(0.25), { Transparency = 1 }):Play()
-		end
-	end)
-end
-
 local function say(text: string, color: Color3?)
-	ui.say.Text = text
-	ui.say.TextColor3 = color or Theme.Color.Text
+	ui.hud.say(text, color)
 end
 
 local function setCanPick(on: boolean)
-	if canPick == on then
-		return
-	end
 	canPick = on
-	ui.picks.Visible = on
-	for _, bind in { { STAY_KEY, Enum.KeyCode.S, false }, { LEAVE_KEY, Enum.KeyCode.L, true } } do
-		if on then
-			ContextActionService:BindActionAtPriority(bind[1], function(_, inputState)
-				if inputState == Enum.UserInputState.Begin then
-					RunHud.pick(bind[3])
-				end
-				return Enum.ContextActionResult.Sink
-			end, false, 3000, bind[2])
-		else
-			ContextActionService:UnbindAction(bind[1])
-		end
-	end
+	ui.hud.setPicks(on)
 end
 
 function RunHud.pick(leave: boolean)
@@ -326,35 +127,12 @@ function RunHud.pick(leave: boolean)
 	RunHud.refresh()
 end
 
-local function row(index: number)
-	local have = rows[index]
-	if have then
-		return have
-	end
-	local new = PlayerRow.new(ui.board)
-	new.button.Activated:Connect(function()
-		setGuess(index)
-	end)
-	rows[index] = new
-	return rows[index]
-end
-
 -- `guessing`: this player may still tap a name.
 local function paintBoard(me: number?, guessing: boolean)
 	local s = current
-	local order = {}
-	for i in s.players do
-		table.insert(order, i)
-	end
-	table.sort(order, function(a, b)
-		if shown[a].score ~= shown[b].score then
-			return shown[a].score > shown[b].score
-		end
-		return a < b
-	end)
 	local mine = if guess and guess.turn == s.turn then guess.index else nil
-	for place, i in order do
-		local p, r = shown[i], row(i)
+	for place, i in MatchHud.order(shown) do
+		local p, r = shown[i], ui.hud.row(i, setGuess)
 		local own = i == me
 		r.button.LayoutOrder = place
 		r.who.Text = nameOf(i, me)
@@ -388,7 +166,7 @@ local function paintBoard(me: number?, guessing: boolean)
 			mark = if mine == i and not own then Theme.Color.GoldSoft else nil,
 		})
 	end
-	local nobody = row(NOBODY)
+	local nobody = ui.hud.row(NOBODY, setGuess)
 	nobody.button.LayoutOrder = 1000000
 	nobody.button.Visible = guessing or mine == NOBODY
 	nobody.who.Text = "Nobody"
@@ -403,22 +181,9 @@ end
 ---------------------------------------------------------------- what to say
 
 local function standings(me: number?): string
-	local best, second = nil, nil
-	for i, p in shown do
-		if not best or p.score > shown[best].score then
-			best, second = i, best
-		elseif not second or p.score > shown[second].score then
-			second = i
-		end
-	end
-	if not (best and second) or shown[best].score == 0 then
-		return `Most points after {DealersRun.ROUNDS} runs wins`
-	end
-	local gap = shown[best].score - shown[second].score
-	if gap == 0 then
-		return "Tied for the lead"
-	end
-	return `{nameOf(best, me)} {if best == me then "lead" else "leads"} by {gap}`
+	return MatchHud.lead(shown, function(index)
+		return nameOf(index, me)
+	end, me) or `Most points after {DealersRun.ROUNDS} runs wins`
 end
 
 local function sayShuffle(s, me: number?)
@@ -513,15 +278,15 @@ end
 -- The big word when something is revealed.
 local function popFor(s, me: number?)
 	if s.phase == "shuffle" then
-		pop(
+		ui.hud.pop(
 			if s.tied then "TIEBREAKER" elseif s.last then "LAST RUN" else `RUN {s.number}`,
 			Theme.Color.GoldSoft
 		)
 	elseif s.phase == "flip" then
 		if s.flip.hit then
-			pop(`A SECOND {s.flip.card}!`, Theme.Color.DangerSoft)
+			ui.hud.pop(`A SECOND {s.flip.card}!`, Theme.Color.DangerSoft)
 		else
-			pop(`+{s.flip.worth}`, Theme.Color.GoldSoft)
+			ui.hud.pop(`+{s.flip.worth}`, Theme.Color.GoldSoft)
 		end
 	elseif s.phase == "show" then
 		local left = s.show.left
@@ -529,15 +294,15 @@ local function popFor(s, me: number?)
 			local right = if guess.index == NOBODY then #left == 0 else table.find(left, guess.index) ~= nil
 			tries += 1
 			hits += if right then 1 else 0
-			pop(
+			ui.hud.pop(
 				if right then `CALLED IT! {hits} OF {tries}` else `{hits} OF {tries} CALLED`,
 				if right then Theme.Color.GoldSoft else Theme.Color.Text
 			)
 		elseif me and table.find(left, me) then
-			pop(`+{s.show.each}`, Theme.Color.GoldSoft)
+			ui.hud.pop(`+{s.show.each}`, Theme.Color.GoldSoft)
 		end
 	elseif s.phase == "over" then
-		pop(
+		ui.hud.pop(
 			if s.winner == me then "YOU WIN!" else `{string.upper(nameOf(s.winner, me))} WINS!`,
 			Theme.Color.GoldSoft
 		)
@@ -557,7 +322,7 @@ function RunHud.refresh()
 			and not s.players[me].locked
 			and not (picked ~= nil and picked.turn == s.turn)
 	)
-	ui.run.Text = if s.phase == "over"
+	ui.hud.round.Text = if s.phase == "over"
 		then "DEALER'S RUN"
 		elseif s.tied then "TIEBREAKER"
 		elseif s.last then "LAST RUN"
@@ -594,26 +359,15 @@ function RunHud.refresh()
 	end
 	local liveMe = playing and s.players[me].live
 	paintBoard(me, s.phase == "pick" and not liveMe and not (guess ~= nil and guess.turn == s.turn))
-	ui.leaveGame.Instance.Visible = playing and s.phase ~= "over"
 end
 
 local function hide()
-	setCanPick(false)
-	for _, part in { ui.strip, ui.board, ui.pop, ui.danger } do
-		part.Visible = false
-	end
-	for _, r in rows do
-		r.button:Destroy()
-	end
-	rows, shown = {}, {}
+	canPick = false
+	ui.hud.hide()
+	ui.danger.Visible = false
+	shown = {}
 	picked, guess = nil, nil
 	hits, tries = 0, 0
-	local seatRow = ui.main:FindFirstChild("SeatRow")
-	if seatRow then
-		seatRow.Visible = true
-	end
-	ScreenState.HideRoomHeader:set(false)
-	Toast.setTop(nil)
 end
 
 -- A new match state. `isRevealed`: whether what this phase brings may be seen yet; nil when
@@ -641,22 +395,9 @@ function RunHud.render(state, me: number?, isRevealed: boolean?)
 			shown[i] = { score = p.score, live = p.live, got = p.got, caught = p.caught }
 		end
 	end
-	local scale = Layers.Scale:get()
-	-- In the game: no room header, so there is more room for the table. Watching: it stays.
 	local playing = me ~= nil
-	ScreenState.HideRoomHeader:set(playing)
-	local top = if playing then STRIP_TOP else ScreenState.belowRoomBar()
-	stripBottom = (top + STRIP_H) * scale
-	ui.strip.Position = UDim2.new(0.5, 0, 0, top * scale)
-	ui.danger.Position = UDim2.new(0.5, 0, 0, (top + STRIP_H + 6) * scale)
-	ui.pop.Position = UDim2.new(0.5, 0, 0, (top + STRIP_H + DANGER_H + 8) * scale)
-	ui.strip.Visible = true
-	ui.board.Visible = true
-	Toast.setTop(top + STRIP_H + DANGER_H + 76)
-	local seatRow = ui.main:FindFirstChild("SeatRow")
-	if seatRow then
-		seatRow.Visible = false -- the players on the left take its place
-	end
+	local bottom = ui.hud.show(playing, playing and state.phase ~= "over")
+	ui.danger.Position = UDim2.new(0.5, 0, 0, (bottom + 6) * Layers.Scale:get())
 	RunHud.refresh()
 	if isRevealed then
 		popFor(state, me)
@@ -666,8 +407,7 @@ end
 -- Every frame. `t`: seconds since this phase began.
 function RunHud.step(t: number)
 	if ui and current then
-		local left = if current.phase == "pick" then 1 - t / DealersRun.THINK_TIME else 0
-		ui.fill.Size = UDim2.fromScale(math.clamp(left, 0, 1), 1)
+		ui.hud.clock(if current.phase == "pick" then 1 - t / DealersRun.THINK_TIME else 0)
 	end
 end
 

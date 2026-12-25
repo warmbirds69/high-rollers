@@ -1,4 +1,4 @@
-"""Builds the Stop the Ball wheel's meshes, from code, with Blender's Python module.
+"""Builds the ball wheel's meshes, from code, with Blender's Python module.
 
     pip install bpy==5.3.1
     python tools/models/ball-wheel.py       (from the repo root)
