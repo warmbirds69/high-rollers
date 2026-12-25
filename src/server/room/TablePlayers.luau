@@ -1,6 +1,6 @@
 --!strict
 -- Who plays in a match at the table, for games where every seat plays the whole match
--- (Dealer's Run, Hands Off): people first, then AI players in as many of the free seats as
+-- (all of them so far): people first, then AI players in as many of the free seats as
 -- whoever picked the game asked for. Sitting down at an AI player's seat takes over its score,
 -- and an AI player takes over when someone leaves theirs or presses Leave game. Also hands out
 -- the House Prize, which is put up by the house; nobody pays in.
@@ -103,13 +103,14 @@ function TablePlayers.anyHuman(list: { Entry }): boolean
 	return false
 end
 
-function TablePlayers.isIn(list: { Entry }, player: Player): boolean
-	for _, p in list do
+-- Which of the players this person is; nil in the audience.
+function TablePlayers.indexOf(list: { Entry }, player: Player): number?
+	for i, p in list do
 		if p.id == player.UserId then
-			return true
+			return i
 		end
 	end
-	return false
+	return nil
 end
 
 -- Matches the players to the people in the seats. Returns whether anything changed, and which

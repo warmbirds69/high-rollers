@@ -411,6 +411,16 @@ function TableKit.new(name: string, clearArea: (number) -> (number, number))
 		end
 	end
 
+	-- Takes chips off a player until they have as many as `score` is worth.
+	function kit.takeBack(index: number, score: number): { BasePart }
+		local seat = seats[index]
+		local out = {}
+		while seat and #seat.chips > bankCount(score) do
+			table.insert(out, table.remove(seat.chips) :: BasePart)
+		end
+		return out
+	end
+
 	-- Text that floats over a point on the table and stays, such as a pile's total.
 	function kit.sign(at: Vector3, height: number): TextLabel
 		local base = Instance.new("Part")

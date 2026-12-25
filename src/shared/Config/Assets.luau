@@ -16,7 +16,7 @@ Assets.HudIcons = 103158222133298
 Assets.GameDealersRun = 118270030809223
 Assets.GameMeltdown = 76993808247466
 Assets.GameHandsOff = 121741751794370
-Assets.GameCalledBluff = 91405872862315
+Assets.GameJoker = 108281312752394
 
 -- assets/rooms/*.jpg: the picture of each room on Create a room (Config/Environments).
 Assets.RoomGoldRoom = 71635975887331

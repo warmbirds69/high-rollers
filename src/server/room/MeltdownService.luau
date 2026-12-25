@@ -80,15 +80,17 @@ host = TableMatch.new({
 	name = "Meltdown",
 	remote = "Melt",
 	prize = Meltdown.PRIZE,
-	think = Meltdown.THINK_TIME,
-	locked = Meltdown.LOCKED_TIME,
+	secret = {
+		think = Meltdown.THINK_TIME,
+		locked = Meltdown.LOCKED_TIME,
+		choose = Meltdown.choose,
+		bot = function(match, index, nerve, random)
+			return random:NextNumber() < Meltdown.leaveChance(match, index, nerve)
+		end,
+	},
 	new = Meltdown.new,
 	first = startRound,
 	winner = Meltdown.winner,
-	choose = Meltdown.choose,
-	bot = function(match, index, nerve, random)
-		return random:NextNumber() < Meltdown.leaveChance(match, index, nerve)
-	end,
 	view = function(m, state)
 		local match: Meltdown.Match = m.play
 		state.last = Meltdown.isLast(match)

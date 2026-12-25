@@ -154,11 +154,6 @@ local function move(player: Player, kind: Seating.Kind, index: number?, quick: b
 		NetServer.fire("Seat_Refused", player, "StaffOnly")
 		return
 	end
-	-- Players in a table game stay put until it ends or they leave it.
-	if player:GetAttribute("HR_InMatch") == true then
-		NetServer.fire("Seat_Refused", player, "InMatch")
-		return
-	end
 	local isHost = RoomStateService.isHost(player)
 	if quick then
 		index = Seating.quick(state, player.UserId, isHost)
@@ -208,9 +203,6 @@ local REFUSED_TEXT = {
 -- audience.
 -- The host seat stays the host's.
 function SeatService.hostMove(player: Player, kind: Seating.Kind, index: number?): (boolean, string?)
-	if player:GetAttribute("HR_InMatch") == true then
-		return false, "They're in a table game right now."
-	end
 	if kind == "table" and not index then
 		index = Seating.quick(state, player.UserId, false)
 		if not index then
@@ -294,41 +286,6 @@ local function onPlayerAdded(player: Player)
 	if player.Character then
 		task.spawn(onCharacter, player, player.Character)
 	end
-end
-
--- Table games: put a player straight into table seat `index` (taking over an AI
--- player there) or into the audience (index nil). Ignores the in-match lock, which the
--- game manages itself. Returns false if the seat isn't free.
-function SeatService.place(player: Player, kind: Seating.Kind, index: number?): boolean
-	local current = Seating.spotOf(state, player.UserId)
-	if current and current.kind == kind and current.index == index then
-		return true
-	end
-	local oldSpot = if current then { kind = current.kind, index = current.index } else nil
-	local spot = Seating.request(state, player.UserId, kind, index, true, true)
-	if not spot then
-		return false
-	end
-	setOwner(oldSpot, 0)
-	setOwner(spot, player.UserId)
-	publish(player)
-	task.spawn(sitPlayer, player)
-	return true
-end
-
--- Table games: the seats their AI players sit in. Nobody else is seated there.
-function SeatService.holdSeats(seats: { number })
-	Seating.setHeld(state, seats)
-end
-
--- Who sits at table seat `index`, counting AI players: a real player's userId, -1 for
--- an AI player, 0 when it's free.
-function SeatService.tableTaken(index: number): number
-	local userId = Seating.occupant(state, "table", index)
-	if userId then
-		return userId
-	end
-	return if Seating.isHeld(state, index) then -1 else 0
 end
 
 function SeatService.hostSeat(): number

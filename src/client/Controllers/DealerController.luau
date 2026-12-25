@@ -457,7 +457,7 @@ local SQUARE: Pose = {
 	Neck = v(-16),
 }
 
--- The shuffle (CalledBluff.SHUFFLE_TIME long): reach for the deck, lift it, three
+-- The shuffle: reach for the deck, lift it, three
 -- riffles (hands apart, then together), square it on the table, back to rest.
 -- DealerController.SHUFFLE_KEYS tells the table when each part happens.
 DealerController.SHUFFLE_KEYS = {
@@ -480,40 +480,6 @@ local SHUFFLE: { { number | Pose } } = {
 }
 DealerController.register("shuffle", function(t)
 	return track(SHUFFLE, t)
-end)
-
--- Pushing the House Prize in (CalledBluff.PUSH_TIME): reach both hands to the pile,
--- lean in with his shoulders and body and drive it forward, let it go (it glides on to
--- the middle), watch it land, back to rest. PUSH_KEYS tells the table when.
-DealerController.PUSH_KEYS = { contact = 0.35, release = 0.85, landed = 2.0, done = 2.2 }
-local PUSH_REACH: Pose = {
-	RightShoulder = v(44, 0, -10),
-	RightElbow = v(6),
-	LeftShoulder = v(44, 0, 10),
-	LeftElbow = v(6),
-	Waist = v(-16),
-	Neck = v(-10),
-}
-local PUSH_DRIVE: Pose = {
-	RightShoulder = v(62, 0, -12),
-	RightElbow = v(-26),
-	LeftShoulder = v(62, 0, 12),
-	LeftElbow = v(-26),
-	Waist = v(-28),
-	Neck = v(6),
-	RightHip = v(14),
-	LeftHip = v(14),
-}
-local PUSH_WATCH: Pose = { Waist = v(-8), Neck = v(-4), RightShoulder = v(10), LeftShoulder = v(10) }
-local PUSH: { { number | Pose } } = {
-	{ 0.35, PUSH_REACH },
-	{ 0.85, PUSH_DRIVE },
-	{ 1.15, PUSH_WATCH },
-	{ 2.0, PUSH_WATCH },
-	{ 2.2, {} },
-}
-DealerController.register("push", function(t)
-	return track(PUSH, t)
 end)
 
 -- Slamming a game down on the table (SLAM_KEYS tells the table when): he ducks for it,

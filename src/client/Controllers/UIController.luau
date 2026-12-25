@@ -11,7 +11,6 @@ local UserInputService = game:GetService("UserInputService")
 
 local Viewport = require(script.Parent.Parent.UI.Core.Viewport)
 local Layers = require(script.Parent.Parent.UI.Core.Layers)
-local ScreenState = require(script.Parent.Parent.UI.Core.ScreenState)
 local Icons = require(script.Parent.Parent.UI.Core.Icons)
 local Toast = require(script.Parent.Parent.UI.Components.Toast)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
@@ -103,8 +102,6 @@ function UIController.start()
 	-- Chat column (right). Always open when you join, on phones too (ayds); the chat button
 	-- hides it and counts what you missed.
 	-- The menu screen (the Lounge) has no chat, players or servers buttons, so it stays closed there.
-	-- A phone has no room for it beside a table game's controls, so there it steps aside when
-	-- the game waits for your move, and comes back after the game.
 	local chat = ChatPanel.new()
 	local inLounge = Places.kindOf(game.PlaceId) == "Lounge"
 	chat:setVisible(not inLounge)
@@ -121,21 +118,7 @@ function UIController.start()
 			topBar:setChatUnread(unread)
 		end
 	end)
-	local steppedAside = false -- closed by the game, not the player: opens again after it
-	ScreenState.MyTurn.Changed:Connect(function(myTurn)
-		if myTurn and Viewport.isPhone() and not chat:isTyping() and chat:isVisible() then
-			chat:setVisible(false)
-			steppedAside = true
-		end
-	end)
-	Players.LocalPlayer:GetAttributeChangedSignal("HR_InMatch"):Connect(function()
-		if steppedAside and Players.LocalPlayer:GetAttribute("HR_InMatch") ~= true then
-			steppedAside = false
-			chat:setVisible(true)
-		end
-	end)
 	topBar.ChatActivated:Connect(function()
-		steppedAside = false
 		chat:setVisible(not chat:isVisible())
 	end)
 

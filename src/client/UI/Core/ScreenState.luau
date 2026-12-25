@@ -17,8 +17,6 @@ return table.freeze({
 	end,
 	-- Pixels the open chat column takes on the right (0 while it is closed).
 	ChatWidth = Value.new(0),
-	-- True while the move panel of a table game waits for you.
-	MyTurn = Value.new(false),
 	-- True while your own match strip takes the room bar's place (Dealer's Run, Hands Off).
 	HideRoomHeader = Value.new(false),
 })

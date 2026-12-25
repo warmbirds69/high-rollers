@@ -1,7 +1,7 @@
 --!strict
 -- Every sound level and sound id in one place (ayds 2026-12-24: everything a little
 -- quieter). A sound plays at MASTER x its group's level x its own volume, so one number
--- here turns a whole group up or down. Games (Called Bluff, Hands Off, ...) take their
+-- here turns a whole group up or down. Games (Hands Off, Meltdown, ...) take their
 -- levels from here too.
 --
 -- Ids are Roblox's licensed Pro Sound Effects library on the Creator Store (checked

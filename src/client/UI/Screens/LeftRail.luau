@@ -27,7 +27,7 @@ export type LeftRail = {
 
 local LeftRail = {}
 
--- The scoreboards (BluffBoard, MatchHud) start 78px in, or 64 on a phone.
+-- The scoreboard (MatchHud) starts 78px in, or 64 on a phone.
 local TILE = 56
 local FEATURE_TILE = 66
 

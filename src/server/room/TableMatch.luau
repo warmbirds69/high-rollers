@@ -1,13 +1,17 @@
 --!strict
--- Runs a match of a table game where everyone picks in secret and all the picks are shown at
--- once (Dealer's Run, Hands Off, Meltdown). The game brings its rules and its phases; this
--- keeps the clock, waits for the picks, sends the state to everyone and ends the match.
+-- Runs a match of a table game. The game brings its rules and its phases; this keeps the
+-- clock, sends the state to everyone and ends the match.
+--
+-- In most of them everyone picks in secret and all the picks are shown at once (Dealer's Run,
+-- Hands Off, Meltdown): `spec.secret`. A game with turns (Don't Get the Joker) brings its own
+-- moves instead (`spec.act`), and can add what only one player may see (`spec.private`).
 --
 -- A pick is never sent to anyone until the game shows it; until then players only see who has
 -- picked. Every pick has a number (`turn`), so one that arrives late counts for nothing.
 --
 -- Who plays, bots, leaving and the House Prize: TablePlayers.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
@@ -37,16 +41,22 @@ export type Match = {
 }
 export type Spec = {
 	name: string, -- its id in Config/Games
-	remote: string, -- its remotes are <remote>_State and <remote>_Pick
+	remote: string, -- its remotes are <remote>_State and _Pick or _Act
 	prize: number, -- House Prize in Table Chips
-	think: number, -- seconds to pick
-	locked: number, -- between the last pick and the reveal
 	new: (count: number) -> any, -- the rules' match
 	first: (Match) -> (), -- starts the first round, and every one after it
 	winner: (play: any) -> number?, -- after a round; nil = play another
+	view: (Match, state: { [string]: any }) -> (), -- adds the game's own part of the state
+	secret: Secret?,
+	-- A player's move, sent as <remote>_Act; returns whether it counts.
+	act: ((Match, index: number, turn: number, kind: string, value: number) -> boolean)?,
+	private: ((Match, index: number) -> any)?, -- sent to that player alone, as state.mine
+}
+export type Secret = { -- picks come in as <remote>_Pick
+	think: number, -- seconds to pick
+	locked: number, -- between the last pick and the reveal
 	choose: (play: any, index: number, pick: any) -> boolean,
 	bot: (play: any, index: number, nerve: number, rng: any) -> any, -- an AI player's pick
-	view: (Match, state: { [string]: any }) -> (), -- adds the game's own part of the state
 }
 export type Result = { ok: boolean, message: string? }
 
@@ -92,9 +102,35 @@ function TableMatch.new(spec: Spec)
 		return state
 	end
 
+	-- The state as this person may see it.
+	local function viewFor(m: Match, player: Player, state: { [string]: any }): { [string]: any }
+		local index = if spec.private then TablePlayers.indexOf(m.players, player) else nil
+		if not index then
+			return state
+		end
+		local own = table.clone(state)
+		own.mine = (spec.private :: any)(m, index)
+		return own
+	end
+
 	local function broadcast()
 		local m = match
-		NetServer.fireAll(`{spec.remote}_State`, if m then view(m) else { active = false })
+		if not (m and spec.private) then
+			NetServer.fireAll(`{spec.remote}_State`, if m then view(m) else { active = false })
+			return
+		end
+		local state = view(m)
+		for _, player in Players:GetPlayers() do
+			NetServer.fire(`{spec.remote}_State`, player, viewFor(m, player, state))
+		end
+	end
+
+	-- Sends the state again when something changed within a phase.
+	self.broadcast = broadcast
+
+	-- Whether this match is still being played.
+	function self.isOn(m: Match): boolean
+		return match == m
 	end
 
 	local function stop()
@@ -160,7 +196,8 @@ function TableMatch.new(spec: Spec)
 			if match ~= m or m.phase ~= "pick" or m.turn ~= turn or not entry.bot then
 				return
 			end
-			if spec.choose(m.play, index, spec.bot(m.play, index, entry.nerve, rng)) then
+			local secret = spec.secret :: Secret
+			if secret.choose(m.play, index, secret.bot(m.play, index, entry.nerve, rng)) then
 				broadcast()
 			end
 		end)
@@ -168,6 +205,7 @@ function TableMatch.new(spec: Spec)
 
 	-- Everyone still in picks; then `show`. Whoever didn't pick in time has no pick there.
 	function self.pick(m: Match, show: (Match) -> ())
+		local secret = spec.secret :: Secret
 		m.turn += 1
 		m.flip, m.show = nil, nil
 		self.enter(m, "pick")
@@ -180,10 +218,10 @@ function TableMatch.new(spec: Spec)
 		task.spawn(function()
 			while match == m and m.turn == turn do
 				local waited = now() - m.at
-				if waited >= spec.think + LAG_ALLOWANCE then
+				if waited >= secret.think + LAG_ALLOWANCE then
 					break
 				elseif allIn(m, waited) then
-					task.wait(spec.locked)
+					task.wait(secret.locked)
 					break
 				end
 				task.wait(0.1)
@@ -230,9 +268,19 @@ function TableMatch.new(spec: Spec)
 		if not m or m.phase ~= "pick" or m.turn ~= turn then
 			return
 		end
-		for i, p in m.players do
-			if p.id == player.UserId and spec.choose(m.play, i, pick) then
-				p.picks += 1
+		local i = TablePlayers.indexOf(m.players, player)
+		if i and (spec.secret :: Secret).choose(m.play, i, pick) then
+			m.players[i].picks += 1
+			broadcast()
+		end
+	end
+
+	local function onAct(player: Player, turn: number, kind: string, value: number)
+		local m = match
+		local i = if m then TablePlayers.indexOf(m.players, player) else nil
+		if m and i and (spec.act :: any)(m, i, turn, kind, value) then
+			m.players[i].picks += 1
+			if match == m then
 				broadcast()
 			end
 		end
@@ -267,7 +315,7 @@ function TableMatch.new(spec: Spec)
 	-- AI players left the match ends.
 	function self.leave(player: Player): Result
 		local m = match
-		if not (m and TablePlayers.isIn(m.players, player)) then
+		if not (m and TablePlayers.indexOf(m.players, player)) then
 			return { ok = false, message = "You're not playing in this game." }
 		end
 		if m.phase == "over" then
@@ -283,13 +331,19 @@ function TableMatch.new(spec: Spec)
 	end
 
 	function self.init()
-		NetServer.on(`{spec.remote}_Pick`, onPick)
+		if spec.secret then
+			NetServer.on(`{spec.remote}_Pick`, onPick)
+		end
+		if spec.act then
+			NetServer.on(`{spec.remote}_Act`, onAct)
+		end
 	end
 
 	function self.start()
 		TablePlayers.watch(onSeats, function(player)
-			if match then
-				NetServer.fire(`{spec.remote}_State`, player, view(match :: Match))
+			local m = match
+			if m then
+				NetServer.fire(`{spec.remote}_State`, player, viewFor(m, player, view(m)))
 			end
 		end)
 	end

@@ -77,15 +77,17 @@ host = TableMatch.new({
 	name = "DealersRun",
 	remote = "Run",
 	prize = DealersRun.PRIZE,
-	think = DealersRun.THINK_TIME,
-	locked = DealersRun.LOCKED_TIME,
+	secret = {
+		think = DealersRun.THINK_TIME,
+		locked = DealersRun.LOCKED_TIME,
+		choose = DealersRun.choose,
+		bot = function(run, index, nerve, random)
+			return random:NextNumber() < DealersRun.leaveChance(run, index, nerve)
+		end,
+	},
 	new = DealersRun.new,
 	first = startRun,
 	winner = DealersRun.winner,
-	choose = DealersRun.choose,
-	bot = function(run, index, nerve, random)
-		return random:NextNumber() < DealersRun.leaveChance(run, index, nerve)
-	end,
 	view = function(m, state)
 		local run: DealersRun.Run = m.play
 		state.last = DealersRun.isLast(run)

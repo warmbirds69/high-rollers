@@ -165,7 +165,7 @@ function MatchHud.new(name: string, underStrip: number)
 	local keysOn = false
 	local popToken = 0
 
-	local hud = { main = main, round = round }
+	local hud = { main = main, round = round, picks = picks }
 
 	function hud.say(text: string, color: Color3?)
 		say.Text = text
@@ -360,9 +360,9 @@ function MatchHud.order(players: { { score: number } }): { number }
 end
 
 -- The part of the screen a HUD leaves free, as fractions of its height from the top.
--- `hud` is nil before it has been on screen.
-function MatchHud.clearArea(hud: any?, height: number): (number, number)
-	local below = (MatchHud.BUTTON_H + Theme.Space.XL + 8) * Layers.Scale:get()
+-- `hud` is nil before it has been on screen. `controls`: how high what is at the bottom is.
+function MatchHud.clearArea(hud: any?, height: number, controls: number?): (number, number)
+	local below = ((controls or MatchHud.BUTTON_H) + Theme.Space.XL + 8) * Layers.Scale:get()
 	local inset = GuiService:GetGuiInset().Y -- the strip is placed below Roblox's top bar
 	return ((if hud then hud.stripBottom else 0) + inset + 6) / height, 1 - below / height
 end

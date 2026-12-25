@@ -3,7 +3,7 @@
 -- game: give it a line here and a starter in server room/GameService.
 
 local Assets = require(script.Parent.Assets)
-local CalledBluff = require(script.Parent.Parent.Games.CalledBluff)
+local Joker = require(script.Parent.Parent.Games.Joker)
 local DealersRun = require(script.Parent.Parent.Games.DealersRun)
 local HandsOff = require(script.Parent.Parent.Games.HandsOff)
 local Meltdown = require(script.Parent.Parent.Games.Meltdown)
@@ -51,14 +51,14 @@ local list: { Game } = {
 		bots = 8,
 	},
 	{
-		id = "CalledBluff",
-		name = "Called Bluff",
-		how = "Claim what cards are out there, or call the last player's bluff.",
-		picture = Assets.GameCalledBluff,
+		id = "Joker",
+		name = "Don't Get the Joker",
+		how = "Pull cards and win chips with pairs. Whoever is left with the Joker loses half.",
+		picture = Assets.GameJoker,
 		art = "cards",
-		min = CalledBluff.MIN_PLAYERS,
-		max = CalledBluff.MAX_PLAYERS,
-		bots = 3,
+		min = Joker.MIN_PLAYERS,
+		max = Joker.MAX_PLAYERS,
+		bots = 8,
 	},
 }
 

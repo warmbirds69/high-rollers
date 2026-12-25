@@ -25,7 +25,6 @@ local Teleporter = require(script.Parent.Parent.Common.Teleporter)
 local VoiceService = require(script.Parent.Parent.Common.VoiceService)
 local RoomStateService = require(script.Parent.RoomStateService)
 local SeatService = require(script.Parent.SeatService)
-local GameService = require(script.Parent.GameService)
 
 local ModerationService = {}
 
@@ -108,13 +107,6 @@ local function act(
 		if action == "moveSeat" then
 			moved, message = SeatService.hostMove(target, "table", request.seat)
 		else
-			if target:GetAttribute("HR_InMatch") == true then
-				-- A bot plays on for them, as when they leave the game themselves.
-				local left = GameService.leave(target)
-				if not left.ok then
-					return left
-				end
-			end
 			moved, message = SeatService.hostMove(target, "audience", nil)
 		end
 		if not moved then

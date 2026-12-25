@@ -21,8 +21,8 @@ local ManagePanel = require(script.Parent.Parent.UI.Screens.ManagePanel)
 local PanelHost = require(script.Parent.Parent.UI.Screens.PanelHost)
 local GamePicker = require(script.Parent.Parent.UI.Screens.GamePicker)
 local ShopPanel = require(script.Parent.Parent.UI.Screens.ShopPanel)
-local CalledBluffTable = require(script.Parent.CalledBluffTable)
 local HandsOffTable = require(script.Parent.HandsOffTable)
+local JokerTable = require(script.Parent.JokerTable)
 local MeltdownTable = require(script.Parent.MeltdownTable)
 local DealersRunTable = require(script.Parent.DealersRunTable)
 local DealerController = require(script.Parent.DealerController)
@@ -184,8 +184,8 @@ function RoomController.start()
 				end,
 			})
 		end
-		CalledBluffTable.start(map, RoomContext.get()) -- the table games
-		HandsOffTable.start(map)
+		HandsOffTable.start(map) -- the table games
+		JokerTable.start(map)
 		MeltdownTable.start(map)
 		DealersRunTable.start(map)
 		MapChanger.start(folder)

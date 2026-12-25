@@ -1,11 +1,11 @@
 --!nonstrict
 -- A real-looking playing card drawn in UI (the hand, and the 3D cards' SurfaceGuis).
--- Called Bluff cards: rank + 10 * suit (suits ♠ ♥ ♦ ♣), 0 = Joker (wild).
+-- The cards of Don't Get the Joker: rank + 10 * suit (suits ♠ ♥ ♦ ♣), 0 = the Joker.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
-local CalledBluff = require(ReplicatedStorage.Shared.Games.CalledBluff)
+local Joker = require(ReplicatedStorage.Shared.Games.Joker)
 local Create = require(script.Parent.Parent.Core.Create)
 local Icons = require(script.Parent.Parent.Core.Icons)
 
@@ -161,8 +161,7 @@ end
 
 -- Fills `holder` (any size, card aspect 5:7 looks best) with the card's face.
 function PlayingCard.face(holder: GuiObject, card: number)
-	local rank = CalledBluff.rankOf(card)
-	if rank == CalledBluff.WILD then
+	if card == Joker.JOKER then
 		base(holder)
 		portrait(holder, "joker", "★")
 		gold({
@@ -175,7 +174,8 @@ function PlayingCard.face(holder: GuiObject, card: number)
 		PlayingCard.sheen(holder)
 		return
 	end
-	PlayingCard.drawFace(holder, CalledBluff.RANK_LETTERS[rank], CalledBluff.suitOf(card), COURT[rank])
+	local rank = Joker.rankOf(card)
+	PlayingCard.drawFace(holder, Joker.RANK_LETTERS[rank], Joker.suitOf(card), COURT[rank])
 	PlayingCard.sheen(holder)
 end
 
