@@ -1,7 +1,8 @@
 --!strict
 -- Room environments (the 3D rooms). Activities are separate and can run in any room
 -- that supports them (Config/Activities arrives with Milestone 10).
--- mapName is the Model under Workspace built from assets/maps/<mapName>.rbxm.
+-- mapName is the Model built from assets/maps/<mapName>.rbxm. In a room server it waits in
+-- ServerStorage.Maps until MapLoader puts it in Workspace.
 
 local Assets = require(script.Parent.Assets)
 
@@ -27,15 +28,14 @@ local Environments: { [string]: Environment } = {
 	}),
 }
 
--- The rooms people can pick (Create a room, Manage server), in this order. Only list a
--- room here once its map is in the project.
-local order: { string } = { "GoldRoom" }
-
--- The menu's backdrop, and any room server without a room record (Studio).
+-- A room without a record (Studio), or with one this version doesn't know, uses this one.
 local DEFAULT = "GoldRoom"
+
+-- The rooms people can pick, in the order they are shown.
+local ORDER = { "GoldRoom" }
 
 return table.freeze({
 	byId = table.freeze(Environments),
-	order = table.freeze(order),
 	default = DEFAULT,
+	order = table.freeze(ORDER),
 })

@@ -39,9 +39,14 @@
       }
     },
     "Workspace": {
-      "$className": "Workspace",
-      "GoldRoom": {
-        "$path": "assets/maps/GoldRoom.rbxm"
+      "$className": "Workspace"
+    },
+    "ServerStorage": {
+      "Maps": {
+        "$className": "Folder",
+        "GoldRoom": {
+          "$path": "assets/maps/GoldRoom.rbxm"
+        }
       }
     },
     "Lighting": {

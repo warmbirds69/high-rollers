@@ -65,7 +65,7 @@ function RoomMap.load(env: Environments.Environment): Map
 	local model = workspace:FindFirstChild(env.mapName)
 	assert(
 		model and model:IsA("Model"),
-		`[HR:Room] map "{env.mapName}" is not in Workspace (check room.project.json)`
+		`[HR:Room] map "{env.mapName}" is not in Workspace (MapLoader puts it there)`
 	)
 
 	-- Roblox's starter place comes with a white spawn pad and a baseplate at the origin, right under
