@@ -152,13 +152,13 @@ local function identityPage(): Frame
 		Avatar.new({ userId = userId, size = 32 }).Instance,
 		Avatar.new({ userId = userId, size = 48, ring = "purple" }).Instance,
 		Avatar.new({ userId = userId, size = 72, ring = "gold", role = "Host" }).Instance,
-		Avatar.new({ userId = userId, size = 96, role = "CoHost", muted = true }).Instance,
+		Avatar.new({ userId = userId, size = 96, role = "Mod", muted = true }).Instance,
 		Avatar.new({ userId = userId, size = 96, ring = "voice" }).Instance,
 	}).Parent =
 		p
 
 	caption("Role badges", 3).Parent = p
-	flow(4, { RoleBadge.new("Host", 28), RoleBadge.new("CoHost", 28) }).Parent = p
+	flow(4, { RoleBadge.new("Host", 28), RoleBadge.new("Mod", 28) }).Parent = p
 
 	caption("Chips", 5).Parent = p
 	flow(6, {

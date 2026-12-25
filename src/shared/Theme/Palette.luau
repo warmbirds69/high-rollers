@@ -28,6 +28,8 @@ local Palette = {
 	PurpleSoft = "#B49CF5", -- purple text on dark
 	PurpleDeep = "#2A1B4D", -- purple chip fills
 
+	Blue = "#3D8BFF", -- mods: shield badge and notice
+
 	-- Text
 	Text = "#F2F2F5",
 	TextMuted = "#9A9AA8",
@@ -36,7 +38,7 @@ local Palette = {
 	-- Status
 	Danger = "#E5484D",
 	DangerSoft = "#FF8589",
-	Success = "#3DD68C", -- voice-active ring only
+	Success = "#3DD68C", -- voice-active ring, "you've been seated"
 }
 
 return table.freeze(Palette)

@@ -1,6 +1,8 @@
 --!strict
 -- Server-authoritative seating for a room. Players never walk: the moment a character
 -- spawns it is placed in the player's spot, and moving is a request the server decides.
+-- Only the host and mods can move themselves or others; people in the audience raise a
+-- hand (Player attribute HR_HandAt, Shared/Room/RaisedHands) and wait to be seated.
 --
 -- Rules live in Shared/Room/Seating (pure, unit tested). This service applies them to
 -- the map's Seat parts and keeps everyone where the server says they are:
@@ -19,6 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local VoiceService = require(script.Parent.Parent.Common.VoiceService)
 local Seating = require(ReplicatedStorage.Shared.Room.Seating)
+local RaisedHands = require(ReplicatedStorage.Shared.Room.RaisedHands)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local RoomMap = require(script.Parent.RoomMap)
 local RoomStateService = require(script.Parent.RoomStateService)
@@ -48,6 +51,25 @@ local function publish(player: Player)
 	player:SetAttribute("HR_Spot", Seating.encode(spot))
 	-- Only the table talks: audience mics are off (they use chat).
 	VoiceService.setAudienceOnly(player, spot ~= nil and spot.kind == "audience")
+	if spot and spot.kind == "table" then
+		player:SetAttribute(RaisedHands.ATTRIBUTE, nil) -- they got their seat
+	end
+end
+
+-- The pop-up at the top: green when you're seated, red when you're not any more.
+local function announceSeat(player: Player, oldSpot: Seating.Spot?, spot: Seating.Spot)
+	if spot.kind == "audience" then
+		NetServer.fire(
+			"Moderation_Notice",
+			player,
+			"You've been unseated. You're in the audience.",
+			"unseated"
+		)
+	elseif oldSpot and oldSpot.kind == "table" then
+		NetServer.fire("Moderation_Notice", player, `You've been moved to seat {spot.index}.`, "seated")
+	else
+		NetServer.fire("Moderation_Notice", player, "You've been seated at the table.", "seated")
+	end
 end
 
 local function leaveSeat(humanoid: Humanoid)
@@ -127,15 +149,17 @@ function sitPlayer(player: Player)
 	end
 end
 
-local function move(player: Player, kind: Seating.Kind, requested: number?, quick: boolean?)
+local function move(player: Player, kind: Seating.Kind, index: number?, quick: boolean?)
+	if not RoomStateService.isStaff(player) then
+		NetServer.fire("Seat_Refused", player, "StaffOnly")
+		return
+	end
 	-- Players in a table game stay put until it ends or they leave it.
 	if player:GetAttribute("HR_InMatch") == true then
 		NetServer.fire("Seat_Refused", player, "InMatch")
 		return
 	end
-	-- Only the host picks a specific seat; everyone else gets the next free one.
 	local isHost = RoomStateService.isHost(player)
-	local index = if isHost then requested else nil
 	if quick then
 		index = Seating.quick(state, player.UserId, isHost)
 		if not index then
@@ -155,7 +179,22 @@ local function move(player: Player, kind: Seating.Kind, requested: number?, quic
 	setOwner(oldSpot, 0)
 	setOwner(spot, player.UserId)
 	publish(player)
+	announceSeat(player, oldSpot, spot)
 	sitPlayer(player)
+end
+
+local function raiseHand(player: Player, up: boolean)
+	local spot = Seating.spotOf(state, player.UserId)
+	if not up then
+		player:SetAttribute(RaisedHands.ATTRIBUTE, nil)
+	elseif
+		spot
+		and spot.kind == "audience"
+		and not RoomStateService.isStaff(player) -- they seat themselves
+		and player:GetAttribute(RaisedHands.ATTRIBUTE) == nil -- keeps their place in line
+	then
+		player:SetAttribute(RaisedHands.ATTRIBUTE, workspace:GetServerTimeNow())
+	end
 end
 
 local REFUSED_TEXT = {
@@ -165,7 +204,7 @@ local REFUSED_TEXT = {
 	Invalid = "That seat isn't available.",
 }
 
--- Host tool: move another player to a table seat (index, or nil for any open one) or the
+-- Host and mod tool: move another player to a table seat (index, or nil for any open one) or the
 -- audience.
 -- The host seat stays the host's.
 function SeatService.hostMove(player: Player, kind: Seating.Kind, index: number?): (boolean, string?)
@@ -191,6 +230,7 @@ function SeatService.hostMove(player: Player, kind: Seating.Kind, index: number?
 	setOwner(oldSpot, 0)
 	setOwner(spot, player.UserId)
 	publish(player)
+	announceSeat(player, oldSpot, spot)
 	task.spawn(sitPlayer, player)
 	return true, nil
 end
@@ -328,6 +368,7 @@ function SeatService.init()
 			move(player, request.kind, request.index, request.quick and request.kind == "table")
 		end
 	)
+	NetServer.on("Hand_Raise", raiseHand)
 	Log.info("Room", `{env.displayName}: {env.tableSeats} table seats, {env.audienceSpots} audience spots`)
 end
 

@@ -11,12 +11,16 @@ local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Motion = require(script.Parent.Parent.Core.Motion)
 local Layers = require(script.Parent.Parent.Core.Layers)
 
-export type Kind = "info" | "success" | "error"
+export type Kind = "info" | "success" | "error" | "mod" | "host" | "seated" | "unseated"
 
 local KINDS: { [Kind]: { icon: string, color: Color3 } } = {
 	info = { icon = "info", color = Theme.Color.PurpleSoft },
 	success = { icon = "circle-check", color = Theme.Color.Gold },
 	error = { icon = "triangle-alert", color = Theme.Color.Danger },
+	mod = { icon = "shield", color = Theme.Color.Blue },
+	host = { icon = "crown", color = Theme.Color.Gold },
+	seated = { icon = "armchair", color = Theme.Color.Success },
+	unseated = { icon = "armchair", color = Theme.Color.Danger },
 }
 
 local MAX_VISIBLE = 3

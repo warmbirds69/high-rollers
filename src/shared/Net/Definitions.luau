@@ -285,7 +285,7 @@ local Definitions: { [string]: Definition } = {
 
 	-- Player asks to move: to a specific table seat or audience spot, or (index omitted)
 	-- to any free one. quick = the Quick seat button: any open table seat but their own.
-	-- The server decides; players never seat themselves.
+	-- Only the host and mods may; everyone else raises a hand (Hand_Raise).
 	Seat_Request = {
 		kind = "Event",
 		from = "Client",
@@ -301,6 +301,14 @@ local Definitions: { [string]: Definition } = {
 			}),
 		},
 		rate = { capacity = 3, refillPerSecond = 1 },
+	},
+
+	-- Audience: put my hand up (true) or down (false) to ask for a seat.
+	Hand_Raise = {
+		kind = "Event",
+		from = "Client",
+		args = { Validate.boolean() },
+		rate = { capacity = 4, refillPerSecond = 0.5 },
 	},
 
 	-- Server tells the player why a move was refused ("Taken", "HostOnly", "Full", ...).
@@ -471,7 +479,7 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 10, refillPerSecond = 5 },
 	},
 
-	-- Room host tools. Returns { ok = true } or { ok = false, message }.
+	-- Host and mod tools (Room/HostActions says who may do what). Returns { ok = true } or { ok = false, message }.
 	Host_Action = {
 		kind = "Function",
 		from = "Client",
@@ -487,7 +495,8 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 6, refillPerSecond = 1 },
 	},
 
-	-- Tells a player the host changed something for them (text for a toast).
+	-- Tells a player something changed for them in the room: mod, host, seat, mute
+	-- (text, and the Toast kind that sets its icon and colour).
 	Moderation_Notice = {
 		kind = "Event",
 		from = "Server",

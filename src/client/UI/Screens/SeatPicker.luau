@@ -1,9 +1,10 @@
 --!nonstrict
 -- "Pick a seat" panel (the reference's Move player screen).
+-- Only for the host and the mods.
 --   * For yourself: any free table seat (the host seat only for the host) or the
 --     audience. Sent as Seat_Request; the server decides.
---   * For the host moving someone else: free table seats (never the host seat) or
---     the audience. Sent as Host_Action; the server checks the host again.
+--   * Moving someone else: free table seats (never the host seat) or the audience.
+--     Sent as Host_Action; the server checks who's asking again.
 -- Seats update live while the panel is open.
 
 local Players = game:GetService("Players")
@@ -140,7 +141,7 @@ local function seatCell(props: {
 	return cell
 end
 
--- Opens the picker for a player (yourself, or someone else if you're the host).
+-- Opens the picker for a player (yourself, or someone else).
 function SeatPicker.open(userId: number)
 	local context = RoomContext.get()
 	if not context then
@@ -150,9 +151,7 @@ function SeatPicker.open(userId: number)
 	clear()
 	local me = Players.LocalPlayer
 	local isSelf = userId == me.UserId
-	local amHost = RoomContext.hostUserId() == me.UserId
-	-- Choosing seats is a host tool.
-	if not amHost then
+	if not RoomContext.isStaff(me) then
 		return
 	end
 	local target = Players:GetPlayerByUserId(userId)

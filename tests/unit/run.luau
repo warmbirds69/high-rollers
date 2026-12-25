@@ -21,6 +21,7 @@ for _, suite in
 		require("./StopTheBall.spec"),
 		require("./DealersRun.spec"),
 		require("./HostActions.spec"),
+		require("./RaisedHands.spec"),
 		require("./CameraRules.spec"),
 		require("./Leaderboards.spec"),
 		require("./Cosmetics.spec"),

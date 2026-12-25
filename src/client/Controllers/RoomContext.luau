@@ -37,4 +37,14 @@ function RoomContext.hostUserId(): number
 	return if type(id) == "number" then id else 0
 end
 
+function RoomContext.isMod(player: Player): boolean
+	return player:GetAttribute("HR_Mod") == true
+end
+
+-- The host and the mods: the only people who can change seats.
+function RoomContext.isStaff(player: Player): boolean
+	local hostId = RoomContext.hostUserId()
+	return (hostId ~= 0 and player.UserId == hostId) or RoomContext.isMod(player)
+end
+
 return RoomContext

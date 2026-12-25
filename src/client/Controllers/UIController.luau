@@ -93,9 +93,9 @@ function UIController.start()
 	UIController.rail = rail
 	task.spawn(hideRobloxDuplicates)
 	watchDataStatus()
-	NetClient.on("Moderation_Notice", function(text: string)
+	NetClient.on("Moderation_Notice", function(text: string, kind: Toast.Kind)
 		if type(text) == "string" then
-			Toast.show(text, "info", 5)
+			Toast.show(text, kind, 5)
 		end
 	end)
 

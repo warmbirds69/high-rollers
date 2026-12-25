@@ -32,7 +32,8 @@ local LEAVERS: { [string]: (Player) -> Result } = {
 }
 
 -- Out of the game but still in their seat. The game goes on while a person is left in it.
-local function leave(player: Player): Result
+-- Also used when the host or a mod unseats someone who is playing.
+function GameService.leave(player: Player): Result
 	local current = TableGame.current()
 	if not current then
 		return { ok = false, message = "No game is running." }
@@ -66,7 +67,7 @@ function GameService.init()
 		assert(STARTERS[id] and LEAVERS[id], `no starter or leaver for game {id}`)
 	end
 	NetServer.handle("Game_Start", start)
-	NetServer.handle("Game_Leave", leave)
+	NetServer.handle("Game_Leave", GameService.leave)
 end
 
 return GameService
