@@ -1,7 +1,7 @@
 --!strict
 -- Activities a room can host. Rooms (environments) and activities are separate:
 -- an activity lists the rooms it can run in. The flagship games join this list from
--- Milestone 10 (Called Bluff first), each with its own server module.
+-- Milestone 10, each with its own server module.
 
 export type Activity = {
 	id: string,

@@ -42,7 +42,6 @@ local REFUSED_TEXT = {
 	HostOnly = "That seat is the host's.",
 	Full = "No free seats right now.",
 	Invalid = "That seat isn't available.",
-	InMatch = "You're in a game. Press Leave game first.",
 	StaffOnly = "Raise your hand and the host or a mod will seat you.",
 }
 
@@ -325,18 +324,15 @@ function RoomHeader.new(options: Options)
 
 		local spot = player:GetAttribute("HR_Spot")
 		local atTable = type(spot) == "string" and string.sub(spot, 1, 6) == "table:"
-		-- In a table game you stay in your seat until it ends or you leave the game.
-		local inMatch = player:GetAttribute("HR_InMatch") == true
 		local staff = RoomContext.isStaff(player)
 		local handUp = player:GetAttribute(RaisedHands.ATTRIBUTE) ~= nil
-		unseat.Instance.Visible = staff and atTable and not inMatch
-		quickSeat.Instance.Visible = staff and not atTable and not inMatch
-		changeSeat.Instance.Visible = staff and not inMatch
+		unseat.Instance.Visible = staff and atTable
+		quickSeat.Instance.Visible = staff and not atTable
+		changeSeat.Instance.Visible = staff
 		raiseHand.Instance.Visible = not staff and not atTable and not handUp
 		lowerHand.Instance.Visible = not staff and not atTable and handUp
-		leave.Instance.Visible = not inMatch
-		-- Players in a match get the slim match strip here instead (BluffHud).
-		root.Visible = not inMatch and not ScreenState.HideRoomHeader:get()
+		-- Players in a match get the slim match strip here instead (MatchHud).
+		root.Visible = not ScreenState.HideRoomHeader:get()
 	end
 
 	unseat.Activated:Connect(function()
@@ -379,7 +375,6 @@ function RoomHeader.new(options: Options)
 			seat:GetAttributeChangedSignal("HR_OccupantUserId"):Connect(refresh)
 		end
 	end
-	player:GetAttributeChangedSignal("HR_InMatch"):Connect(refresh)
 	ScreenState.HideRoomHeader.Changed:Connect(refresh)
 	Viewport.Breakpoint.Changed:Connect(refresh)
 	for _, name in { "RoomName", "JoinCode", "Private", "HostUserId", "EnvironmentId" } do

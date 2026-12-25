@@ -8,7 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Games = require(ReplicatedStorage.Shared.Config.Games)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local RoomStateService = require(script.Parent.RoomStateService)
-local CalledBluffService = require(script.Parent.CalledBluffService)
+local JokerService = require(script.Parent.JokerService)
 local HandsOffService = require(script.Parent.HandsOffService)
 local MeltdownService = require(script.Parent.MeltdownService)
 local DealersRunService = require(script.Parent.DealersRunService)
@@ -20,21 +20,20 @@ local GameService = {}
 type Result = { ok: boolean, message: string? }
 
 local STARTERS: { [string]: (Player, number) -> Result } = {
-	CalledBluff = CalledBluffService.begin,
+	Joker = JokerService.begin,
 	Meltdown = MeltdownService.begin,
 	HandsOff = HandsOffService.begin,
 	DealersRun = DealersRunService.begin,
 }
 
 local LEAVERS: { [string]: (Player) -> Result } = {
-	CalledBluff = CalledBluffService.leave,
+	Joker = JokerService.leave,
 	Meltdown = MeltdownService.leave,
 	HandsOff = HandsOffService.leave,
 	DealersRun = DealersRunService.leave,
 }
 
 -- Out of the game but still in their seat. The game goes on while a person is left in it.
--- Also used when the host or a mod unseats someone who is playing.
 function GameService.leave(player: Player): Result
 	local current = TableGame.current()
 	if not current then

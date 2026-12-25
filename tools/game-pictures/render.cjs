@@ -1,5 +1,5 @@
 // Renders the game picker's pictures: assets/icons/game-dealers-run.png,
-// game-meltdown.png, game-hands-off.png and game-called-bluff.png. Needs three@0.128 and playwright:
+// game-meltdown.png, game-hands-off.png and game-joker.png. Needs three@0.128 and playwright:
 //     THREE_DIR=path/to/three node tools/game-pictures/render.cjs [picture ...]   (from the repo root)
 // Upload each as an Image and put its id in src/shared/Config/Assets.luau.
 
@@ -215,15 +215,19 @@ async function draw({ picture, icons, width, height }) {
     renderer.render(scene, camera);
     return renderer.domElement.toDataURL("image/png");
   }
-  card("K", "heart", -3.3, 0.04, 0.4, 0.38);
-  card("K", "spade", -1.5, 0.08, -0.1, 0.13);
-  card("Q", "diamond", 0.4, 0.12, -0.1, -0.1);
-  card(null, null, 2.3, 0.16, 0.4, -0.36);
-  [[4.7, -1.4, 5], [5.9, -0.5, 3], [-5.3, -1.7, 4], [4.9, 2.9, 1], [-4.9, 3.2, 2]].forEach(([x, z, n], s) => {
-    for (let i = 0; i < n; i++) chip(x + Math.sin(i * 7) * 0.03, i * 0.215, z, s % 2 ? 0x6a34c4 : 0x18141d, i + s);
-  });
-  camera.position.set(0.5, 7.4, 7.6);
-  camera.lookAt(-0.35, 0, 0.1);
+  // The mountain, a row of backs with one pushed up, and the Joker right behind it.
+  for (let t = 0; t < 19; t++) {
+    const ring = t ? (t < 7 ? 1 : 2) : 0;
+    const a = ((t - (ring > 1 ? 7 : 1)) / (ring * 6 || 1)) * Math.PI * 2 + ring * 0.2;
+    const n = [15, 9, 4][ring] - ((t * 2) % 3);
+    for (let i = 0; i < n; i++) {
+      chip(Math.cos(a) * ring * 1.5 + Math.sin(i * 5 + t) * 0.03, i * 0.215, -3.4 + Math.sin(a) * ring * 1.5, t % 2 ? 0x6a34c4 : 0x18141d, i + t);
+    }
+  }
+  [-4.6, -2.3, 2.3, 4.6].forEach((x, i) => card(null, null, x, 0.05 + i * 0.03, 3.1 + x * x * 0.03, -x * 0.05, 0.16));
+  card("\u2605", null, 0, 0.45, 1.8, 0.04, 0.2);
+  camera.position.set(0, 8.6, 12.2);
+  camera.lookAt(0, 0.55, -0.5);
   renderer.render(scene, camera);
   return renderer.domElement.toDataURL("image/png");
 }
@@ -233,7 +237,7 @@ async function draw({ picture, icons, width, height }) {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
   await page.addScriptTag({ path: path.join(three, "build", "three.min.js") });
   const wanted = process.argv.slice(2);
-  for (const picture of ["hands-off", "meltdown", "called-bluff", "dealers-run"].filter((p) => !wanted.length || wanted.includes(p))) {
+  for (const picture of ["hands-off", "meltdown", "joker", "dealers-run"].filter((p) => !wanted.length || wanted.includes(p))) {
     const url = await page.evaluate(draw, {
       picture, width: WIDTH, height: HEIGHT,
       icons: read("assets/icons/hud-icons.png", "base64"),

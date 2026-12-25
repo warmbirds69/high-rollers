@@ -241,40 +241,21 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 4, refillPerSecond = 1 },
 	},
 
-	-- Called Bluff (room table game). Act: raise or call.
-	Bluff_Act = {
-		kind = "Function",
+	-- Don't Get the Joker. State: the match, with your own cards in `mine`. Act: which turn this
+	-- is for, what you do, and which card or player it is about (1 for a shuffle).
+	Joker_State = {
+		kind = "Event",
+		from = "Server",
+	},
+	Joker_Act = {
+		kind = "Event",
 		from = "Client",
 		args = {
-			Validate.struct({
-				kind = Validate.oneOf({ "raise", "call" }),
-				count = Validate.optional(Validate.number({ min = 1, max = 64, integer = true })),
-				rank = Validate.optional(Validate.number({ min = 1, max = 4, integer = true })),
-			}),
+			Validate.number({ min = 1, max = 9999, integer = true }),
+			Validate.oneOf({ "pull", "reach", "lift", "mix", "point" }),
+			Validate.number({ min = 1, max = 9, integer = true }),
 		},
-		rate = { capacity = 6, refillPerSecond = 2 },
-	},
-	-- Take over an AI player's spot and seat mid-match.
-	Bluff_Join = {
-		kind = "Function",
-		from = "Client",
-		args = {},
-		rate = { capacity = 3, refillPerSecond = 0.3 },
-	},
-	-- To each player: the table as they may see it (their own hand only).
-	Bluff_State = {
-		kind = "Event",
-		from = "Server",
-	},
-	-- Everyone: all hands shown after a call.
-	Bluff_Reveal = {
-		kind = "Event",
-		from = "Server",
-	},
-	-- Everyone: the House Prize goes to the last player standing { seat, amount, name, paid }.
-	Bluff_Prize = {
-		kind = "Event",
-		from = "Server",
+		rate = { capacity = 10, refillPerSecond = 5 },
 	},
 
 	-- Everyone: a purchase line for the chat ("aydenfart wears the Gold Nameplate").
