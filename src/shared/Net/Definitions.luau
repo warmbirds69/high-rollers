@@ -8,6 +8,7 @@ local Limits = require(script.Parent.Parent.Config.Limits)
 local Activities = require(script.Parent.Parent.Config.Activities)
 local Environments = require(script.Parent.Parent.Config.Environments)
 local Games = require(script.Parent.Parent.Config.Games)
+local HandsOff = require(script.Parent.Parent.Games.HandsOff)
 local HostActions = require(script.Parent.Parent.Room.HostActions)
 local BoardRules = require(script.Parent.Parent.Social.BoardRules)
 
@@ -193,31 +194,20 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 3, refillPerSecond = 0.5 },
 	},
 
-	-- Stop the Ball. State: the whole match (everyone sees the same). Press: stop my ball
-	-- (round number, tick I pressed at). Brake: a ball was stopped { round, index, tick }.
-	-- Pick: the knocked-out player chooses the next round's twist.
-	Ball_State = {
+	-- Hands Off. State: the whole match (everyone sees the same; other people's picks are only
+	-- in it once all of them are shown). Pick: the round it is for, and which pile.
+	Grab_State = {
 		kind = "Event",
 		from = "Server",
 	},
-	Ball_Press = {
+	Grab_Pick = {
 		kind = "Event",
 		from = "Client",
 		args = {
-			Validate.number({ min = 1, max = 99, integer = true }),
-			Validate.number({ min = 0, max = 100000, integer = true }),
+			Validate.number({ min = 1, max = 9999, integer = true }),
+			Validate.number({ min = 1, max = HandsOff.MAX_PILES, integer = true }),
 		},
 		rate = { capacity = 4, refillPerSecond = 1 },
-	},
-	Ball_Brake = {
-		kind = "Event",
-		from = "Server",
-	},
-	Ball_Pick = {
-		kind = "Event",
-		from = "Client",
-		args = { Validate.oneOf({ "fast", "back", "dark", "move" }) },
-		rate = { capacity = 3, refillPerSecond = 1 },
 	},
 
 	-- Dealer's Run. State: the whole match (everyone sees the same; other people's picks are

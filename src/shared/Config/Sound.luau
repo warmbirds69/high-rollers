@@ -1,7 +1,7 @@
 --!strict
 -- Every sound level and sound id in one place (ayds 2026-12-24: everything a little
 -- quieter). A sound plays at MASTER x its group's level x its own volume, so one number
--- here turns a whole group up or down. Games (Called Bluff, Stop the Ball, ...) take their
+-- here turns a whole group up or down. Games (Called Bluff, Hands Off, ...) take their
 -- levels from here too.
 --
 -- Ids are Roblox's licensed Pro Sound Effects library on the Creator Store (checked
@@ -95,7 +95,7 @@ Sound.SOUNDS = {
 		volume = 0.45,
 		speed = NumberRange.new(0.95, 1.2),
 	},
-	-- Something heavy landing in a table game (the Stop the Ball wheel, a bust in Dealer's
+	-- Something heavy landing in a table game (two hands on one pile, a bust in Dealer's
 	-- Run): a muffled thump, never a blast (ayds 2026-12-24).
 	softThump = {
 		group = "games",
