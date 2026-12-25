@@ -9,13 +9,18 @@
 -- A pick is never sent to anyone until the game shows it; until then players only see who has
 -- picked. Every pick has a number (`turn`), so one that arrives late counts for nothing.
 --
+-- Tied players get a few extra rounds. After that the Final Card decides it (FinalRound), so a
+-- match always ends. It has its own screens, for which the game's own make way.
+--
 -- Who plays, bots, leaving and the House Prize: TablePlayers.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local FinalCard = require(ReplicatedStorage.Shared.Games.FinalCard)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
+local FinalRound = require(script.Parent.FinalRound)
 local TableGame = require(script.Parent.TableGame)
 local TablePlayers = require(script.Parent.TablePlayers)
 
@@ -36,6 +41,8 @@ export type Match = {
 	flip: { [string]: any }?, -- what this phase brings, for the game's screens
 	show: { [string]: any }?,
 	winner: number?,
+	tiebreaks: number, -- how many were started
+	final: any, -- the Final Card, once it has come to that
 	solo: boolean,
 	left: TablePlayers.Left,
 }
@@ -45,7 +52,7 @@ export type Spec = {
 	prize: number, -- House Prize in Table Chips
 	new: (count: number) -> any, -- the rules' match
 	first: (Match) -> (), -- starts the first round, and every one after it
-	winner: (play: any) -> number?, -- after a round; nil = play another
+	winner: (play: any) -> number?, -- after a round; nil = play another, a tiebreak if play.tied
 	view: (Match, state: { [string]: any }) -> (), -- adds the game's own part of the state
 	secret: Secret?,
 	-- A player's move, sent as <remote>_Act; returns whether it counts.
@@ -68,6 +75,10 @@ function TableMatch.new(spec: Spec)
 	local match: Match? = nil
 	local rng = Random.new()
 	local self = {}
+
+	local function stateRemote(m: Match?): string
+		return if m and m.final then "Final_State" else `{spec.remote}_State`
+	end
 
 	local function view(m: Match): { [string]: any }
 		local players = {}
@@ -92,19 +103,24 @@ function TableMatch.new(spec: Spec)
 			turn = m.turn,
 			number = m.play.number,
 			tied = m.play.tied,
+			tiebreak = m.tiebreaks,
 			players = players,
 			flip = m.flip,
 			show = m.show,
 			winner = m.winner,
 			prize = spec.prize,
 		}
-		spec.view(m, state)
+		if m.final then
+			state.final = FinalRound.view(m)
+		else
+			spec.view(m, state)
+		end
 		return state
 	end
 
 	-- The state as this person may see it.
 	local function viewFor(m: Match, player: Player, state: { [string]: any }): { [string]: any }
-		local index = if spec.private then TablePlayers.indexOf(m.players, player) else nil
+		local index = if spec.private and not m.final then TablePlayers.indexOf(m.players, player) else nil
 		if not index then
 			return state
 		end
@@ -115,8 +131,8 @@ function TableMatch.new(spec: Spec)
 
 	local function broadcast()
 		local m = match
-		if not (m and spec.private) then
-			NetServer.fireAll(`{spec.remote}_State`, if m then view(m) else { active = false })
+		if not (m and spec.private and not m.final) then
+			NetServer.fireAll(stateRemote(m), if m then view(m) else { active = false })
 			return
 		end
 		local state = view(m)
@@ -134,9 +150,10 @@ function TableMatch.new(spec: Spec)
 	end
 
 	local function stop()
+		local remote = stateRemote(match)
 		match = nil
 		TablePlayers.showBots({})
-		broadcast()
+		NetServer.fireAll(remote, { active = false })
 		TableGame.release(spec.name)
 	end
 
@@ -156,19 +173,31 @@ function TableMatch.new(spec: Spec)
 		end)
 	end
 
-	-- A round is over: the next one, or the end of the match.
+	local function finish(m: Match, winner: number)
+		m.winner = winner
+		self.enter(m, "over")
+		TablePlayers.reward(m.players, spec.name, winner, spec.prize, m.solo)
+		Log.info(spec.remote, `match over, winner {m.players[winner].name}`)
+		self.after(m, OVER_TIME, stop)
+	end
+
+	-- A round is over: the next one, a tiebreak, the Final Card or the end of the match.
 	function self.endRound(m: Match)
 		local winner = spec.winner(m.play)
+		local tied = m.play.tied
 		if winner then
-			m.winner = winner
-			self.enter(m, "over")
-			TablePlayers.reward(m.players, spec.name, winner, spec.prize, m.solo)
-			Log.info(spec.remote, `match over, winner {m.players[winner].name}`)
-			self.after(m, OVER_TIME, stop)
-		elseif TablePlayers.anyHuman(m.players) then
-			spec.first(m)
-		else
+			finish(m, winner)
+		elseif not TablePlayers.anyHuman(m.players) then
 			stop()
+		elseif tied and FinalCard.isDue(m.tiebreaks) then
+			Log.info(spec.remote, `{#tied} still tied: Final Card`)
+			NetServer.fireAll(`{spec.remote}_State`, { active = false })
+			FinalRound.play(self :: any, m, tied, function(best)
+				finish(m, best)
+			end)
+		else
+			m.tiebreaks += if tied then 1 else 0
+			spec.first(m)
 		end
 	end
 
@@ -253,6 +282,8 @@ function TableMatch.new(spec: Spec)
 			players = list,
 			turn = 0,
 			play = spec.new(#list),
+			tiebreaks = 0,
+			final = nil,
 			solo = humans == 1,
 			left = {},
 		}
@@ -343,7 +374,7 @@ function TableMatch.new(spec: Spec)
 		TablePlayers.watch(onSeats, function(player)
 			local m = match
 			if m then
-				NetServer.fire(`{spec.remote}_State`, player, viewFor(m, player, view(m)))
+				NetServer.fire(stateRemote(m), player, viewFor(m, player, view(m)))
 			end
 		end)
 	end

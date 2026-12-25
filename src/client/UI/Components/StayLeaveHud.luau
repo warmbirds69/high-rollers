@@ -85,10 +85,7 @@ function StayLeaveHud.new(spec: Spec)
 	function self.sayStandings()
 		local s = current
 		if s.tied then
-			self.say(
-				`{self.names(s.tied)} are tied. One more {string.lower(spec.round)}!`,
-				Theme.Color.GoldSoft
-			)
+			self.say(MatchHud.sayTied(s, self.name), Theme.Color.GoldSoft)
 		elseif s.number == 1 then
 			self.say(`House Prize: {s.prize} chips`)
 		elseif s.last then
@@ -303,7 +300,7 @@ function StayLeaveHud.new(spec: Spec)
 	-- "RUN 2", for the start of a round.
 	function self.roundName(): string
 		return if current.tied
-			then "TIEBREAKER"
+			then MatchHud.tiebreak(current)
 			elseif current.last then `LAST {string.upper(spec.round)}`
 			else `{string.upper(spec.round)} {current.number}`
 	end

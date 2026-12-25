@@ -251,7 +251,7 @@ local function sayDeal(s)
 			ui.hud.say(`Somebody else has the Joker. First out: +{s.firstOut}`, Theme.Color.GoldSoft)
 		end
 	elseif s.tied then
-		ui.hud.say(`{names(s.tied)} are tied. One more round!`, Theme.Color.GoldSoft)
+		ui.hud.say(MatchHud.sayTied(s, nameOf), Theme.Color.GoldSoft)
 	elseif s.last then
 		ui.hud.say("Every pair counts double!", Theme.Color.GoldSoft)
 	elseif s.number == 1 then
@@ -354,7 +354,7 @@ function JokerHud.refresh()
 	end
 	ui.hud.round.Text = if s.phase == "over"
 		then "DON'T GET THE JOKER"
-		elseif s.tied then "TIEBREAKER"
+		elseif s.tied then MatchHud.tiebreak(s)
 		elseif s.last then "LAST ROUND"
 		else `ROUND {s.number} OF {s.rounds}`
 	if s.phase == "deal" then
@@ -426,7 +426,10 @@ function JokerHud.render(state, me: number?, newPhase: boolean)
 	JokerHud.refresh()
 	if newPhase and state.phase == "deal" then
 		ui.hud.pop(
-			if state.tied then "TIEBREAKER" elseif state.last then "LAST ROUND" else `ROUND {state.number}`,
+			if state.tied
+				then MatchHud.tiebreak(state)
+				elseif state.last then "LAST ROUND"
+				else `ROUND {state.number}`,
 			Theme.Color.GoldSoft
 		)
 	elseif newPhase and state.phase == "over" then

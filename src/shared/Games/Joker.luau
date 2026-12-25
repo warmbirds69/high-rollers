@@ -4,8 +4,9 @@
 -- Everyone holds a few cards, and one of them is the Joker. On your turn you pull a card from
 -- the next player, who may push one up to tempt you. A pair is laid down and pays points from
 -- the mountain in the middle. The first players to run out of cards are paid for it. When only
--- the Joker is left, whoever holds it loses half their points. Once per round you can point at who you think has it. Most points wins the House
--- Prize; tied players play on.
+-- the Joker is left, whoever holds it loses half their points. Once per round you can point at
+-- who you think has it. Most points wins the House Prize; tied players play on, and after two
+-- tiebreaks the Final Card decides (Games/FinalCard).
 --
 -- The points are only a score. Nobody pays in or stakes anything.
 

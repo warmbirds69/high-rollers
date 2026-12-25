@@ -21,6 +21,7 @@ for _, suite in
 		require("./HandsOff.spec"),
 		require("./Meltdown.spec"),
 		require("./DealersRun.spec"),
+		require("./FinalCard.spec"),
 		require("./HostActions.spec"),
 		require("./RaisedHands.spec"),
 		require("./MapChange.spec"),

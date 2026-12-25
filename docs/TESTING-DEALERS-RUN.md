@@ -13,7 +13,8 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
   Stay). All the picks are turned over together. Whoever leaves splits the pile, so leaving alone takes
   all of it, and those points are safe. Points that don't divide stay on the table.
 - A number that is already on the table ends the run. Whoever is still in gets nothing from that run.
-- Most points after five runs wins. A tie is played off in one more run by the tied players only.
+- Most points after five runs wins. A tie is played off by the tied
+  players only, at most twice; then the **Final Card** decides (`docs/TESTING-FINAL-CARD.md`).
 - The points are only a score. The House Prize (100 Table Chips) is put up by the house; nobody pays
   in. Alone against bots it pays 3 times an hour, shared with the other games.
 - Sitting down at a bot's seat takes over its score. **Leave game** and leaving your seat hand yours to a bot.

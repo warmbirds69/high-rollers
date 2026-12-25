@@ -13,7 +13,7 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
   leaves takes an equal share of the pile, and one more slice melts behind each of them.
 - When the spark stops on a melted slice, everyone still in gets nothing from that round.
 - Most points after five rounds wins; the last round counts double. A tie is played off by the tied
-  players only.
+  players only, at most twice; then the **Final Card** decides (`docs/TESTING-FINAL-CARD.md`).
 - The points are only a score. The House Prize (100 Table Chips) is put up by the house; nobody pays
   in. Alone against bots it pays 3 times an hour, shared with the other games.
 - Sitting down at a bot's seat takes over its score. **Leave game** and leaving your seat hand yours to a bot.
