@@ -13,7 +13,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
-local Activities = require(ReplicatedStorage.Shared.Config.Activities)
+local Environments = require(ReplicatedStorage.Shared.Config.Environments)
 local Leaderboards = require(ReplicatedStorage.Shared.Config.Leaderboards)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
@@ -584,7 +584,7 @@ function MenuScreen.start(data: Folder, actions: Actions)
 
 		local function card(entry, order: number): Frame
 			local full = entry.players >= entry.maxPlayers
-			local activity = Activities.byId[entry.activityId]
+			local env = Environments.byId[entry.environmentId]
 			local button = Button.new({
 				text = if full then "Full" else "Join",
 				variant = if full then "secondary" else "primary",
@@ -599,7 +599,7 @@ function MenuScreen.start(data: Folder, actions: Actions)
 			host.Instance.AnchorPoint = Vector2.new(0, 0.5)
 			host.Instance.Position = UDim2.new(0, 10, 0.5, 0)
 			local line = { AutomaticSize = Enum.AutomaticSize.None, TextTruncate = Enum.TextTruncate.AtEnd }
-			local game = if activity then activity.displayName else entry.activityId
+			local room = if env then env.displayName else "Room"
 			return Create("Frame", {
 				Name = "Room",
 				BackgroundColor3 = Color.Card,
@@ -627,7 +627,7 @@ function MenuScreen.start(data: Folder, actions: Actions)
 								AutomaticSize = line.AutomaticSize,
 								TextTruncate = line.TextTruncate,
 							}),
-							Style.text("Meta", `{entry.players}/{entry.maxPlayers} · {game}`, {
+							Style.text("Meta", `{entry.players}/{entry.maxPlayers} · {room}`, {
 								LayoutOrder = 2,
 								Size = UDim2.new(1, 0, 0, 16),
 								AutomaticSize = line.AutomaticSize,
@@ -756,7 +756,7 @@ function MenuScreen.start(data: Folder, actions: Actions)
 		setStrip(pieces())
 		local words = { tostring(data:GetAttribute("RoomsOk")) }
 		for _, entry in rooms do
-			table.insert(words, `{entry.id}:{entry.name}:{entry.players}:{entry.activityId}`)
+			table.insert(words, `{entry.id}:{entry.name}:{entry.players}:{entry.environmentId}`)
 		end
 		local now = table.concat(words, "|")
 		if force or now ~= lastRooms then

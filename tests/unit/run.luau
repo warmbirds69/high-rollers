@@ -12,6 +12,7 @@ for _, suite in
 		require("./TableFill.spec"),
 		require("./CircleFit.spec"),
 		require("./JoinCode.spec"),
+		require("./ServerList.spec"),
 		require("./Profile.spec"),
 		require("./ProfileService.spec"),
 		require("./Economy.spec"),
