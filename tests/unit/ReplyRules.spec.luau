@@ -1,0 +1,23 @@
+local H = require("./Harness")
+local R = require("../../src/shared/Social/ReplyRules")
+
+return function()
+	H.suite("ReplyRules", function()
+		H.test("a reply's metadata reads back, anything else is no reply", function()
+			local key = R.pictureKey(12)
+			H.equal(key, "picture:12", "key")
+			H.equal(R.read(R.metadata(key)), key, "round trip")
+			H.equal(R.read("hello"), nil, "other metadata")
+			H.equal(R.read("hr.reply:"), nil, "no key")
+			H.equal(R.read(R.metadata(string.rep("x", R.MAX_KEY + 1))), nil, "too long")
+			H.equal(R.read(nil), nil, "none")
+		end)
+
+		H.test("only a clear move to the left is a swipe", function()
+			H.equal(R.gesture(-4, 3), "wait", "a tap")
+			H.equal(R.gesture(-30, 5), "swipe", "left")
+			H.equal(R.gesture(-30, 40), "scroll", "mostly up or down")
+			H.equal(R.gesture(30, 0), "scroll", "right")
+		end)
+	end)
+end

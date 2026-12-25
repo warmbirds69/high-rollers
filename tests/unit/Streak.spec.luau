@@ -1,0 +1,60 @@
+local H = require("./Harness")
+local S = require("../../src/shared/Games/Streak")
+
+local NEVER, ALWAYS = 1, 0 -- rolls
+
+return function()
+	H.suite("Streak", function()
+		H.test("the prize starts at 100, goes up by 100 and stops at 500", function()
+			local s = S.new()
+			for _, prize in { 100, 200, 300, 400, 500, 500, 500 } do
+				S.begin(s, "Meltdown")
+				H.equal(S.prize(s), prize, `game {s.games + 1}`)
+				S.won(s, NEVER)
+			end
+			S.stop(s)
+			S.begin(s, "Meltdown")
+			H.equal(S.prize(s), 100, "after the streak")
+		end)
+
+		H.test("another game starts at 100", function()
+			local s = S.new()
+			S.begin(s, "Meltdown")
+			S.won(s, NEVER)
+			S.begin(s, "Joker")
+			H.equal(S.prize(s), 100, "prize")
+			H.equal(s.games, 0, "games")
+		end)
+
+		H.test("a Golden Game is 1000 once, then the prize is what it was", function()
+			local s = S.new()
+			S.begin(s, "Joker")
+			S.won(s, NEVER)
+			S.won(s, ALWAYS)
+			H.equal(S.prize(s), 1000, "golden")
+			H.equal(S.usual(s), 300, "without it")
+			S.won(s, ALWAYS)
+			H.equal(S.prize(s), 300, "after it, and never two in a row")
+			H.equal(s.games, 3, "it counts as a game")
+		end)
+
+		H.test("leaving a match doesn't roll again", function()
+			local s = S.new()
+			S.begin(s, "Joker")
+			S.won(s, ALWAYS)
+			S.stop(s)
+			S.begin(s, "Meltdown")
+			H.equal(S.prize(s), 1000, "still golden")
+		end)
+
+		H.test("half of the votes keep it going", function()
+			H.expect(S.passes(1, 0) and S.passes(2, 1) and S.passes(1, 1), "goes on")
+			H.expect(not S.passes(0, 0) and not S.passes(1, 2) and not S.passes(0, 1), "ends")
+		end)
+
+		H.test("the opening's steps come in order", function()
+			H.expect(S.POUR_FROM + S.POUR_TIME + 0.3 <= S.SLAM, "all chips are down")
+			H.expect(S.SLAM < S.CLEAR and S.CLEAR + 0.75 <= S.GOLDEN_TIME, "cleared in time")
+		end)
+	end)
+end

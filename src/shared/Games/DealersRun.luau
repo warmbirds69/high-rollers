@@ -18,7 +18,6 @@ DealersRun.ROUNDS = 5
 DealersRun.POINTS = 10 -- a card pays its number x how many cards are out x this
 DealersRun.MIN_PLAYERS = 3
 DealersRun.MAX_PLAYERS = 9
-DealersRun.PRIZE = 100 -- House Prize in Table Chips, put up by the house
 
 -- Timing in seconds, shared so the server waits exactly as long as every screen plays.
 DealersRun.SHUFFLE_TIME = 3

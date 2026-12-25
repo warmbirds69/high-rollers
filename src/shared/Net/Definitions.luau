@@ -11,10 +11,14 @@ local FinalCard = require(script.Parent.Parent.Games.FinalCard)
 local HandsOff = require(script.Parent.Parent.Games.HandsOff)
 local HostActions = require(script.Parent.Parent.Room.HostActions)
 local BoardRules = require(script.Parent.Parent.Social.BoardRules)
+local PictureRules = require(script.Parent.Parent.Social.PictureRules)
+local ReplyRules = require(script.Parent.Parent.Social.ReplyRules)
 
 -- A player's UserId. Studio test players (Clients and Servers) have negative ids
 -- (-1, -2, ...), so negatives must pass; the server checks the player is here.
 local USER_ID = Validate.number({ min = -1e9, max = 1e15, integer = true })
+
+local PICTURE_ID = Validate.number({ min = 1, max = PictureRules.MAX_ID, integer = true })
 
 local BadgeIds: { any } = {}
 for _, badge in BoardRules.BADGES do
@@ -270,6 +274,24 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 8, refillPerSecond = 3 }, -- someone else may be faster
 	},
 
+	-- The vote on playing again after a match. Vote: who votes and what for, until when, and
+	-- the House Prize of the next match. Cast: true = play again. Golden: a match with a much
+	-- bigger House Prize begins with its show.
+	Streak_Vote = {
+		kind = "Event",
+		from = "Server",
+	},
+	Streak_Cast = {
+		kind = "Event",
+		from = "Client",
+		args = { Validate.boolean() },
+		rate = { capacity = 6, refillPerSecond = 2 },
+	},
+	Streak_Golden = {
+		kind = "Event",
+		from = "Server",
+	},
+
 	-- Everyone: a purchase line for the chat ("aydenfart wears the Gold Nameplate").
 	Shop_Announce = {
 		kind = "Event",
@@ -343,7 +365,8 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 4, refillPerSecond = 0.2 },
 	},
 
-	-- Host: change the room's name, or who can find it. { ok, message? }
+	-- Host: change the room's name, who can find it, or whether pictures can be posted in its
+	-- chat. { ok, message? }
 	Room_Edit = {
 		kind = "Function",
 		from = "Client",
@@ -354,6 +377,7 @@ local Definitions: { [string]: Definition } = {
 					maxLength = Limits.Room.TopicMaxLength,
 				})),
 				private = Validate.optional(Validate.boolean()),
+				pictures = Validate.optional(Validate.boolean()),
 			}),
 		},
 		rate = { capacity = 4, refillPerSecond = 0.2 },
@@ -439,7 +463,8 @@ local Definitions: { [string]: Definition } = {
 			Validate.struct({
 				userId = USER_ID,
 				badge = Validate.oneOf(BadgeIds),
-				text = Validate.string({ minLength = 1, maxLength = BoardRules.MAX_COMMENT }),
+				text = Validate.string({ maxLength = BoardRules.MAX_COMMENT }),
+				image = Validate.optional(PICTURE_ID), -- needs the pictures pass
 			}),
 		},
 		rate = { capacity = 3, refillPerSecond = 0.2 },
@@ -477,7 +502,7 @@ local Definitions: { [string]: Definition } = {
 		from = "Server",
 	},
 
-	-- Someone here just commented on a profile: { userId, target, by, display, badge, text }.
+	-- Someone here just commented on a profile: { userId, target, by, display, badge, text, image? }.
 	-- The chat shows it. `text` is "" for viewers who may not read the writer's text.
 	Board_Announce = {
 		kind = "Event",
@@ -486,6 +511,60 @@ local Definitions: { [string]: Definition } = {
 
 	-- A comment was removed: (userId of the profile, by). The chat drops its message too.
 	Board_Retract = {
+		kind = "Event",
+		from = "Server",
+	},
+
+	-- Whether an asset id is a picture this player could post now. { ok, message? }
+	Picture_Check = {
+		kind = "Function",
+		from = "Client",
+		args = { PICTURE_ID },
+		rate = { capacity = 6, refillPerSecond = 0.5 },
+	},
+
+	-- Decals on Roblox that match some words, a page at a time (needs the pass).
+	-- { ok, message?, ids: { number }, more: boolean }
+	Picture_Search = {
+		kind = "Function",
+		from = "Client",
+		args = {
+			Validate.struct({
+				words = Validate.string({ minLength = 2, maxLength = PictureRules.MAX_SEARCH }),
+				page = Validate.number({ min = 1, max = PictureRules.MAX_PAGE, integer = true }),
+			}),
+		},
+		rate = { capacity = 8, refillPerSecond = 0.7 },
+	},
+
+	-- Post a picture in the room chat: asset id, and the key of what it replies to
+	-- (ReplyRules; other clients only look it up). { ok, message?, wait: seconds until the next }
+	Picture_Send = {
+		kind = "Function",
+		from = "Client",
+		args = {
+			PICTURE_ID,
+			Validate.optional(Validate.string({ minLength = 1, maxLength = ReplyRules.MAX_KEY })),
+		},
+		rate = { capacity = 3, refillPerSecond = 0.2 },
+	},
+
+	-- Take a picture out of the chat (its number): your own, or any as host or mod.
+	Picture_Remove = {
+		kind = "Function",
+		from = "Client",
+		args = { Validate.number({ min = 1, max = 1e9, integer = true }) },
+		rate = { capacity = 5, refillPerSecond = 0.5 },
+	},
+
+	-- A picture for the chat: { number, by, display, image, reply: key? }.
+	Picture_Show = {
+		kind = "Event",
+		from = "Server",
+	},
+
+	-- A picture was taken out of the chat (its number).
+	Picture_Gone = {
 		kind = "Event",
 		from = "Server",
 	},

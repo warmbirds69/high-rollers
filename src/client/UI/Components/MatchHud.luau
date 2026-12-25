@@ -325,6 +325,12 @@ function MatchHud.names(list: { number }, nameOf: (number) -> string): string
 	return if #out > 0 then `{table.concat(out, ", ")} and {last}` else last or ""
 end
 
+-- What a match is played for, to say when it starts.
+function MatchHud.prize(state: { prize: number, streak: number }): string
+	local prize = `House Prize: {state.prize} chips`
+	return if state.streak > 1 then `Game {state.streak} in a row! {prize}` else prize
+end
+
 -- What a tiebreak is called, and what to say when it starts. The Final Card comes after the
 -- last one.
 function MatchHud.tiebreak(state: { tiebreak: number }): string

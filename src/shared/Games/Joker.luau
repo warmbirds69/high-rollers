@@ -21,7 +21,6 @@ Joker.CALL = 300 -- for pointing at the right player
 Joker.MAX_HAND = 5 -- one of each rank and the Joker
 Joker.MIN_PLAYERS = 3
 Joker.MAX_PLAYERS = 9
-Joker.PRIZE = 100 -- House Prize in Table Chips, put up by the house
 
 -- Timing in seconds, shared so the server waits exactly as long as every screen plays.
 Joker.OPEN_TIME = 6 -- the first deal: the match opens on the dealer

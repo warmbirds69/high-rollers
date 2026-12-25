@@ -8,6 +8,9 @@
 -- Text (Roblox chat guidelines for comments): filtered for everyone before it is stored,
 -- one submission a minute per player across servers, no replies, and only between players
 -- whose Roblox settings let them read each other. The unfiltered text is never kept.
+-- A comment can carry a picture, with or without words (PictureService); it takes the same
+-- turn. Players whom Roblox doesn't allow shared content (IsContentSharingAllowed) can't write
+-- comments or a bio, and see only the badge of other players' comments.
 --
 -- Studio tests read the real boards but never save: their Credits are test Credits.
 --
@@ -17,13 +20,14 @@ local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TextChatService = game:GetService("TextChatService")
 local TextService = game:GetService("TextService")
 
 local BoardRules = require(ReplicatedStorage.Shared.Social.BoardRules)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
+local ChatAccess = require(script.Parent.ChatAccess)
 local EconomyService = require(script.Parent.EconomyService)
+local PictureService = require(script.Parent.PictureService)
 local ProfileService = require(script.Parent.ProfileService)
 
 type Board = BoardRules.Board
@@ -32,6 +36,14 @@ type Result = { ok: boolean, message: string? }
 local STORE_NAME = "HR_Boards_v1"
 local FRESH_SECONDS = 30 -- how long this server trusts its copy of a board
 local UNAVAILABLE = "Profiles can't be reached right now. Try again in a moment."
+
+local mayRead = ChatAccess.mayRead
+
+-- Comments and bios are shared content as well as text, so writing and reading them needs
+-- both chat and Roblox's content sharing policy (IsContentSharingAllowed).
+local function mayChat(player: Player): boolean
+	return PictureService.maySee(player) and ChatAccess.mayChat(player)
+end
 
 local BoardService = {}
 
@@ -126,29 +138,6 @@ end
 
 ---------------------------------------------------------------- who may read or write text
 
--- Roblox's own setting (parental controls, age checks). Unknown counts as no.
-local function mayChat(player: Player): boolean
-	if isStudio then
-		return true
-	end
-	local ok, allowed = pcall(TextChatService.CanUserChatAsync, TextChatService, player.UserId)
-	return ok and allowed == true
-end
-
--- Whether `viewer` may read text by `writer`. Roblox can only compare two players who are
--- both here; text by anyone else was filtered for everyone.
-local function mayRead(viewer: Player, viewerChats: boolean, writer: number): boolean
-	if writer == viewer.UserId then
-		return true
-	elseif not viewerChats then
-		return false
-	elseif isStudio or not Players:GetPlayerByUserId(writer) then
-		return true
-	end
-	local ok, allowed = pcall(TextChatService.CanUsersChatAsync, TextChatService, writer, viewer.UserId)
-	return ok and allowed == true
-end
-
 local function hideUnreadable(viewer: Player, views: { BoardRules.CommentView })
 	if #views == 0 then
 		return
@@ -158,6 +147,7 @@ local function hideUnreadable(viewer: Player, views: { BoardRules.CommentView })
 		if not mayRead(viewer, chats, view.by) then
 			view.text = ""
 			view.hidden = true
+			view.image = nil
 		end
 	end
 end
@@ -192,7 +182,7 @@ local function exclusive(player: Player, run: () -> Result): Result
 	return result
 end
 
--- Checks and filters text from a player, taking their turn for this minute.
+-- Checks and filters text from a player ("" = only a picture), taking their turn for this minute.
 local function submitText(player: Player, text: string): (string?, string?)
 	if not mayChat(player) then
 		return nil, "Your Roblox settings don't let you write to other players."
@@ -207,6 +197,9 @@ local function submitText(player: Player, text: string): (string?, string?)
 		return nil, UNAVAILABLE
 	elseif outcome == "refused" then
 		return nil, `You can write again in {left} seconds.`
+	end
+	if text == "" then
+		return "", nil
 	end
 	return filter(player, text)
 end
@@ -253,7 +246,7 @@ local function comments(player: Player, request: { userId: number, sort: BoardRu
 end
 
 -- Shows a new comment in everyone's chat, each viewer getting only text they may read.
-local function announce(writer: Player, target: Player, badge: string, text: string)
+local function announce(writer: Player, target: Player, badge: string, text: string, image: number?)
 	for _, viewer in Players:GetPlayers() do
 		task.spawn(function()
 			local readable = mayRead(viewer, viewer == writer or mayChat(viewer), writer.UserId)
@@ -265,22 +258,30 @@ local function announce(writer: Player, target: Player, badge: string, text: str
 					display = writer.DisplayName,
 					badge = badge,
 					text = if readable then text else "",
+					image = if readable then image else nil,
 				})
 			end
 		end)
 	end
 end
 
-local function post(player: Player, request: { userId: number, badge: string, text: string }): Result
+type PostRequest = { userId: number, badge: string, text: string, image: number? }
+local function post(player: Player, request: PostRequest): Result
 	local target = Players:GetPlayerByUserId(request.userId)
 	local badge = BoardRules.badge(request.badge)
 	local text = BoardRules.tidy(request.text)
+	local image = request.image
 	if not target or not badge then
 		return fail("That player has left.")
 	elseif target == player then
 		return fail("You can't comment on your own profile.")
-	elseif text == "" then
+	elseif text == "" and not image then
 		return fail("Write something first.")
+	end
+	-- Before the minute's turn is taken, so a wrong ID costs nothing.
+	local imageProblem = image and (PictureService.problem(player) or PictureService.check(image))
+	if imageProblem then
+		return fail(imageProblem)
 	end
 	-- Credits only count while the profile is being saved.
 	if ProfileService.status(player) ~= "Saved" and not isStudio then
@@ -313,6 +314,7 @@ local function post(player: Player, request: { userId: number, badge: string, te
 			name = player.Name,
 			display = player.DisplayName,
 			text = filtered,
+			image = image,
 			badge = badge.id,
 		}, now)
 		previous = before
@@ -329,7 +331,7 @@ local function post(player: Player, request: { userId: number, badge: string, te
 		return true
 	end)
 	NetServer.fireAll("Board_Changed", target.UserId)
-	announce(player, target, badge.id, filtered)
+	announce(player, target, badge.id, filtered, image)
 	if target.Parent then
 		NetServer.fire("Economy_Notice", target, `{player.DisplayName} left a comment on your profile.`)
 	end

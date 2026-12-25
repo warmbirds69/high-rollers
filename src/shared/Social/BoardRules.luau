@@ -45,7 +45,8 @@ export type Comment = {
 	by: number, -- writer's UserId; also the comment's id (one per writer)
 	name: string,
 	display: string,
-	text: string, -- already filtered by Roblox
+	text: string, -- already filtered by Roblox ("" when there is only a picture)
+	image: number?, -- asset id of an attached picture (PictureRules)
 	badge: string,
 	at: number,
 	up: { number },
@@ -129,6 +130,7 @@ function BoardRules.clean(raw: any): Board
 					name = text(c.name),
 					display = text(c.display),
 					text = text(c.text),
+					image = if count(c.image) > 0 then count(c.image) else nil,
 					badge = c.badge,
 					at = count(c.at),
 					up = idList(c.up),
@@ -186,7 +188,14 @@ function BoardRules.find(board: Board, by: number): (Comment?, number?)
 	return nil, nil
 end
 
-export type Post = { by: number, name: string, display: string, text: string, badge: string }
+export type Post = {
+	by: number,
+	name: string,
+	display: string,
+	text: string,
+	image: number?,
+	badge: string,
+}
 
 -- Puts a comment on the board. Returns false if the owner removed one from this writer
 -- before. Also returns the karma this writer had given here until now (nil = none).
@@ -207,6 +216,7 @@ function BoardRules.post(board: Board, post: Post, now: number): (boolean, numbe
 		name = post.name,
 		display = post.display,
 		text = post.text,
+		image = post.image,
 		badge = badge.id,
 		at = now,
 		up = {},
@@ -288,6 +298,7 @@ export type CommentView = {
 	display: string,
 	text: string,
 	hidden: boolean?, -- the viewer may not read this player's text
+	image: number?,
 	badge: string,
 	at: number,
 	up: number,
@@ -321,6 +332,7 @@ function BoardRules.view(comment: Comment, viewer: number): CommentView
 		name = comment.name,
 		display = comment.display,
 		text = comment.text,
+		image = comment.image,
 		badge = comment.badge,
 		at = comment.at,
 		up = #comment.up,
