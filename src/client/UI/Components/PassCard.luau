@@ -1,6 +1,6 @@
 --!nonstrict
--- The big card of a game pass in the Robux shop: a live picture of what you get on the left;
--- name, perks and the buy button on the right. Everything on it is what the pass really gives
+-- The big card of a game pass in the Robux shop: the pass's own picture on the left; name,
+-- perks and the buy button in the middle; what you get, live, on the right. Everything on it is what the pass really gives
 -- (Config/Passes `perks`): no made-up discounts, countdowns or numbers.
 
 local Players = game:GetService("Players")
@@ -20,8 +20,10 @@ local PictureIcon = require(script.Parent.PictureIcon)
 
 local PassCard = {}
 
-local HEIGHT = 236
-local STAGE_W = 208 -- the picture's side
+local HEIGHT = 228
+local PICTURE = 196
+local INSET = (HEIGHT - PICTURE) / 2
+local STAGE_W = 156 -- what you get, on the right
 local CENTRE = Vector2.new(0.5, 0.5)
 local WHITE = Color3.new(1, 1, 1)
 
@@ -109,7 +111,7 @@ local function chairStage(stage: Frame)
 	local floor = frame.Position - Vector3.new(0, size.Y / 2, 0)
 	for side = -1, 1, 2 do
 		for i = 0, if side < 0 then 5 else 3 do
-			goldChip(CFrame.new(floor + Vector3.new(side * (size.X / 2 + 0.55), 0.1 + i * 0.19, -0.9)), model)
+			goldChip(CFrame.new(floor + Vector3.new(side * (size.X / 2 - 0.2), 0.1 + i * 0.19, -1.7)), model)
 		end
 	end
 	local view: ViewportFrame = Create("ViewportFrame", {
@@ -127,7 +129,7 @@ local function chairStage(stage: Frame)
 	camera.Parent = view
 	view.CurrentCamera = camera
 	local middle = frame.Position
-	local far = size.Y * 3
+	local far = size.Y * 3.3
 	local function look(angle: number)
 		local from = CFrame.Angles(0, angle, 0) * Vector3.new(0, 0.22, -1).Unit
 		camera.CFrame = CFrame.lookAt(middle + from * far, middle)
@@ -156,7 +158,7 @@ local function photo(image: number, at: UDim2, turn: number, order: number): Fra
 		AnchorPoint = CENTRE,
 		Position = at,
 		Rotation = turn,
-		Size = UDim2.fromOffset(136, 100),
+		Size = UDim2.fromOffset(118, 88),
 		ZIndex = order,
 		Children = {
 			Style.corner(8),
@@ -175,11 +177,11 @@ end
 
 -- Pictures of our own rooms, posted by you.
 local function pictureStage(stage: Frame)
-	photo(Assets.RoomYacht, UDim2.new(0.5, 18, 0.5, -44), 7, 2).Parent = stage
-	photo(Assets.RoomGoldRoom, UDim2.new(0.5, -12, 0.5, 30), -6, 3).Parent = stage
+	photo(Assets.RoomYacht, UDim2.new(0.5, 8, 0.5, -44), 7, 2).Parent = stage
+	photo(Assets.RoomGoldRoom, UDim2.new(0.5, -8, 0.5, 26), -6, 3).Parent = stage
 	local face = Avatar.new({ userId = Players.LocalPlayer.UserId, size = 44, ring = "gold" }).Instance
 	face.AnchorPoint = CENTRE
-	face.Position = UDim2.new(0.5, -74, 0.5, 80)
+	face.Position = UDim2.new(0.5, 46, 0.5, 76)
 	face.ZIndex = 4
 	face.Parent = stage
 end
@@ -199,7 +201,8 @@ function PassCard.new(props: Props): Frame
 	local stage: Frame = Create("Frame", {
 		Name = "Stage",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(6, 0),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -8, 0, 0),
 		Size = UDim2.new(0, STAGE_W, 1, 0),
 		Children = { beams(look.light) },
 	})
@@ -218,8 +221,8 @@ function PassCard.new(props: Props): Frame
 	local side: Frame = Create("Frame", {
 		Name = "Text",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(STAGE_W + 16, 0),
-		Size = UDim2.new(1, -STAGE_W - 32, 1, 0),
+		Position = UDim2.fromOffset(INSET * 2 + PICTURE, 0),
+		Size = UDim2.new(1, -(INSET * 2 + PICTURE), 1, 0),
 		Children = {
 			Style.list(
 				Enum.FillDirection.Vertical,
@@ -260,7 +263,7 @@ function PassCard.new(props: Props): Frame
 					Enum.VerticalAlignment.Center
 				),
 				if perk.art then Style.art(perk.art, 22, { LayoutOrder = 1 }) else PictureIcon.new(20),
-				Style.text("BodyStrong", perk.text, { LayoutOrder = 2, TextColor3 = WHITE }),
+				Style.text("BodyStrong", perk.text, { LayoutOrder = 2, TextSize = 17, TextColor3 = WHITE }),
 			},
 			Parent = side,
 		})
@@ -280,6 +283,18 @@ function PassCard.new(props: Props): Frame
 			Create("UIGradient", { Rotation = 60, Color = ColorSequence.new(look.top, look.bottom) }),
 			Chunky.outline(2),
 			Chunky.rim(look.light),
+			Create("ImageLabel", {
+				Name = "Picture",
+				BackgroundColor3 = look.bottom,
+				Position = UDim2.fromOffset(INSET, INSET),
+				Size = UDim2.fromOffset(PICTURE, PICTURE),
+				Image = `rbxassetid://{pass.image}`,
+				Children = {
+					Style.corner(Theme.Radius.Control),
+					Chunky.outline(2),
+					Chunky.rim(look.light),
+				},
+			}),
 			stage,
 			side,
 		},

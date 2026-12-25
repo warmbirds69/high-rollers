@@ -4,7 +4,7 @@
 --   Chip shop     Config/SessionShop, paid with Table Chips: seats, drinks, flair
 --   Credits shop  Config/Cosmetics, paid with Credits: speaking borders, frames, titles
 --   Robux shop    Config/Passes, game passes: VIP, Pictures (Roblox's own prompt), each on a
---                 big card until you own it. Recent ones are tagged NEW, here and on the Shop
+--                 big card with its own picture. Recent ones are tagged NEW, here and on the Shop
 --                 button, until you have looked at the Robux shop.
 -- What you have to spend is in the title bar (a match hides the room bar's chip count).
 -- Each item shows its tier, price and state:
@@ -35,7 +35,6 @@ local Button = require(script.Parent.Parent.Components.Button)
 local Chip = require(script.Parent.Parent.Components.Chip)
 local PassCard = require(script.Parent.Parent.Components.PassCard)
 local Glint = require(script.Parent.Parent.Components.Glint)
-local PictureIcon = require(script.Parent.Parent.Components.PictureIcon)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local DrinkModels = require(script.Parent.Parent.Parent.Controllers.DrinkModels)
 local PanelHost = require(script.Parent.PanelHost)
@@ -522,11 +521,14 @@ function ShopPanel.watchNew(callback: (boolean) -> ())
 	showNew()
 end
 
--- A pass you don't have yet: the big card with its buy button.
-local function passOffer(pass: Passes.Pass, order: number): Frame
-	local price = if RunService:IsStudio() then nil else passPrice(pass)
+-- The big card, with a buy button until you own the pass.
+local function passCard(pass: Passes.Pass, order: number): Frame
+	local owned = Passes.owns(Players.LocalPlayer, pass.id)
+	local price = if owned or RunService:IsStudio() then nil else passPrice(pass)
 	local action: GuiObject
-	if price == OFF_SALE then
+	if owned then
+		action = Chip.new({ text = "Owned", tone = "gold" }).Instance
+	elseif price == OFF_SALE then
 		action = Chip.new({ text = "Coming soon", tone = "neutral" }).Instance
 	else
 		-- Roblox's prompt shows the price too, so the button works before ours has loaded.
@@ -551,33 +553,8 @@ local function passOffer(pass: Passes.Pass, order: number): Frame
 	return PassCard.new({
 		pass = pass,
 		order = order,
-		new = Passes.isNew(pass, os.time()),
+		new = not owned and Passes.isNew(pass, os.time()),
 		action = action,
-	})
-end
-
-local function ownedPassRow(pass: Passes.Pass, order: number): Frame
-	local actions = newActions()
-	Chip.new({ text = "Owned", tone = "gold", layoutOrder = 1 }).Instance.Parent = actions
-	local middle = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }
-	local picture = Create("Frame", {
-		BackgroundColor3 = Theme.Color.CardRaised,
-		Size = UDim2.fromOffset(48, 48),
-		LayoutOrder = 1,
-		Children = {
-			Style.corner(Theme.Radius.Pill),
-			Style.stroke(Theme.Color.Gold, 2),
-			if pass.art then Style.art(pass.art, 38, middle) else PictureIcon.new(28, nil, middle),
-		},
-	})
-	return card({
-		id = pass.id,
-		order = order,
-		worn = true,
-		picture = picture,
-		tags = newTags(Style.text("BodyStrong", pass.name, { LayoutOrder = 1 })),
-		description = pass.description,
-		actions = actions,
 	})
 end
 
@@ -585,10 +562,8 @@ local function renderRobux(holder: Frame)
 	local order = 0
 	for _, pass in shownPasses() do
 		order += 1
-		if not Passes.owns(Players.LocalPlayer, pass.id) then
-			passOffer(pass, order).Parent = holder
-		else
-			ownedPassRow(pass, order).Parent = holder
+		passCard(pass, order).Parent = holder
+		if Passes.owns(Players.LocalPlayer, pass.id) then
 			-- What the pass gives you to wear.
 			for _, item in SessionShop.ofPass(pass.id) do
 				order += 1

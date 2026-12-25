@@ -15,7 +15,7 @@ export type Pass = {
 	attribute: string, -- Player attribute that is true for owners
 	name: string,
 	description: string,
-	art: string?, -- nil = a drawn picture icon (UI/Components/PictureIcon)
+	image: number, -- the pass's own picture on Roblox
 	perks: { Perk }, -- the lines on its shop card: only what buyers really get
 	newUntil: number, -- os.time() when the shop stops calling it NEW
 }
@@ -32,12 +32,12 @@ local list: { Pass } = {
 		attribute = "HR_VIP",
 		name = "VIP",
 		description = "An all-gold chair, all-gold chips, a gold aura that makes your chair shine and a VIP tag.",
-		art = "crown",
+		image = 107465498265078,
 		perks = {
-			{ art = "seat", text = "Winged gold chair with a crown" },
-			{ art = "chip", text = "All your chips turn solid gold" },
-			{ art = "aura", text = "Gold aura that makes it all shine" },
-			{ art = "nametag", text = "VIP tag above your head" },
+			{ art = "seat", text = "Winged gold chair" },
+			{ art = "chip", text = "All your chips in gold" },
+			{ art = "aura", text = "Shining gold aura" },
+			{ art = "nametag", text = "VIP tag above you" },
 		},
 		newUntil = NEW_UNTIL,
 	},
@@ -49,10 +49,11 @@ local list: { Pass } = {
 		attribute = "HR_Pictures",
 		name = "Pictures",
 		description = "Post pictures from Roblox in the room chat and in comments on profiles, one a minute.",
+		image = 97900901200147,
 		perks = {
-			{ text = "Post pictures in the room chat" },
-			{ art = "chat", text = "Add them to profile comments" },
-			{ art = "star", text = "Search Roblox pictures by word" },
+			{ text = "Post in the room chat" },
+			{ art = "chat", text = "Post in comments" },
+			{ art = "star", text = "Search by word" },
 			{ art = "smile", text = "One picture a minute" },
 		},
 		newUntil = NEW_UNTIL,
