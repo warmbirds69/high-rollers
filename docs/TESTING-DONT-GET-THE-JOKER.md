@@ -15,7 +15,8 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
 - Whoever is left with the Joker loses half their points.
 - Once per round, while more than half the cards are left, you can point at who you think has the Joker: 300
   points if they have it right then. Not if you have held it yourself this round.
-- Most points wins. A tie is played off by the tied players only.
+- Most points wins. A tie is played off by the tied
+  players only, at most twice; then the **Final Card** decides (`docs/TESTING-FINAL-CARD.md`).
 - The points are only a score. The House Prize (100 Table Chips) is put up by the house; nobody pays
   in. Alone against bots it pays 3 times an hour, shared with the other games.
 - Sitting down at a bot's seat takes over its score and cards. **Leave game** and leaving your seat hand yours to a bot.

@@ -5,8 +5,8 @@
 -- the middle. After every card everyone still in secretly picks Stay or Leave, and all the
 -- picks are shown at once. Whoever leaves splits the pile between them, so leaving alone
 -- takes all of it. A number that is already on the table ends the run, and everyone still in
--- gets nothing from it. Most points after five runs wins the House Prize; tied players play
--- one more run.
+-- gets nothing from it. Most points after five runs wins the House Prize; tied players
+-- play on, and after two tiebreaks the Final Card decides (Games/FinalCard).
 --
 -- The points are only a score. Nobody pays in or stakes anything.
 

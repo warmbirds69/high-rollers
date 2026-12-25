@@ -31,6 +31,7 @@ local PITCH = math.rad(44) -- how steeply the camera looks down on the table
 local BANK_VALUE = 75 -- points for each chip in front of a player
 local BANK_MOST = 20
 local PRIZE_CHIPS = 9
+local HANDOVER = 0.2 -- seconds after closing in which another kit may open and carry on
 
 TableKit.CHIP_H = 0.14
 TableKit.UPRIGHT = CFrame.Angles(0, 0, math.rad(90)) -- a chip's axis is its X
@@ -61,6 +62,8 @@ export type Move = { to: CFrame?, turn: number?, scale: number?, hop: number?, d
 export type Seat = { area: BasePart, pick: Card?, chips: { BasePart }, lamp: Part }
 export type Stage = { frame: CFrame, scale: number, lamps: TableLamps.Lamps }
 
+local open = 0 -- kits that are open: one, or none
+
 local function now(): number
 	return workspace:GetServerTimeNow()
 end
@@ -82,13 +85,13 @@ local function bankSlot(area: BasePart, i: number): CFrame
 		* UPRIGHT
 end
 
-local function side(part: BasePart, face: Enum.NormalId, draw: (Frame) -> ())
+local function side(part: BasePart, face: Enum.NormalId, draw: (Frame) -> (), sharp: number)
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = face.Name
 	gui.Face = face
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
 	-- On top of a part the canvas runs along its Z, so the card is drawn turned a quarter.
-	gui.CanvasSize = Vector2.new(DRAWN.Y, DRAWN.X) * SHARP
+	gui.CanvasSize = Vector2.new(DRAWN.Y, DRAWN.X) * sharp
 	gui.LightInfluence = 0.5
 	local holder = Instance.new("Frame")
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -97,7 +100,7 @@ local function side(part: BasePart, face: Enum.NormalId, draw: (Frame) -> ())
 	holder.Rotation = 90
 	holder.BorderSizePixel = 0
 	local scale = Instance.new("UIScale")
-	scale.Scale = SHARP
+	scale.Scale = sharp
 	scale.Parent = holder
 	holder.Parent = gui
 	draw(holder)
@@ -124,9 +127,10 @@ end
 
 TableKit.dealerYaw = dealerYaw
 
--- Puts something on the front of a card; a card starts with only a back.
-function TableKit.showFace(card: Card, draw: (Frame) -> ())
-	side(card.part, Enum.NormalId.Top, draw)
+-- Puts something on the front of a card; a card starts with only a back. `sharp`: less than
+-- usual lets text grow bigger on it.
+function TableKit.showFace(card: Card, draw: (Frame) -> (), sharp: number?)
+	side(card.part, Enum.NormalId.Top, draw, sharp or SHARP)
 end
 
 TableKit.place = place
@@ -323,7 +327,7 @@ function TableKit.new(name: string, clearArea: (number) -> (number, number))
 		part.CanCollide = false
 		part.CanQuery = false
 		part.CanTouch = false
-		side(part, Enum.NormalId.Bottom, PlayingCard.back)
+		side(part, Enum.NormalId.Bottom, PlayingCard.back, SHARP)
 		local card: Card = { part = part, at = from, turn = math.pi, size = size, scale = 1, lift = 0 }
 		place(card)
 		part.Parent = folder
@@ -654,21 +658,30 @@ function TableKit.new(name: string, clearArea: (number) -> (number, number))
 			scale = spot.radius / SPOT_RADIUS,
 			lamps = TableLamps.find(map, centre, spot.radius + 1),
 		}
+		open += 1
 		ChipStacks.setAway(true) -- the match chips and picks go where they stand
 		makeSeats(players)
 		return true
 	end
 
+	-- The camera, the lamps and everyone's own chips go back to normal, unless the match goes on
+	-- in another kit (the Final Card).
 	function kit.close()
 		phaseId += 1
 		table.clear(glides)
 		table.clear(seats)
 		folder:ClearAllChildren()
-		if stage then
-			stage.lamps.show(true)
+		local was = stage
+		if was then
 			stage = nil
-			RoomCamera.setShot(nil)
-			ChipStacks.setAway(false)
+			open -= 1
+			task.delay(HANDOVER, function()
+				if open == 0 then
+					was.lamps.show(true)
+					RoomCamera.setShot(nil)
+					ChipStacks.setAway(false)
+				end
+			end)
 		end
 	end
 

@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local FinalCard = require(ReplicatedStorage.Shared.Games.FinalCard)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
@@ -322,6 +323,18 @@ function MatchHud.names(list: { number }, nameOf: (number) -> string): string
 	end
 	local last = table.remove(out)
 	return if #out > 0 then `{table.concat(out, ", ")} and {last}` else last or ""
+end
+
+-- What a tiebreak is called, and what to say when it starts. The Final Card comes after the
+-- last one.
+function MatchHud.tiebreak(state: { tiebreak: number }): string
+	return `TIEBREAKER {state.tiebreak} OF {FinalCard.TIEBREAKS}`
+end
+
+function MatchHud.sayTied(state: { tied: { number }, tiebreak: number }, nameOf: (number) -> string): string
+	return if FinalCard.isDue(state.tiebreak)
+		then "Tie again and the Final Card decides!"
+		else `{MatchHud.names(state.tied, nameOf)} are tied!`
 end
 
 -- Who leads and by how much; nil while nobody has a point. `me`: my own index, if I play.

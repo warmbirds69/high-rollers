@@ -10,7 +10,8 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
   picks one pile (10 seconds; no pick means one is picked for you). All the picks are shown together.
 - Alone on a pile: it's yours. Two or more on the same pile: nobody gets it, and it stays.
 - A pile nobody took grows for the next round. In the last round every pile counts double.
-- Most points after eight rounds wins. A tie is played off in extra rounds by the tied players only.
+- Most points after eight rounds wins. A tie is played off by the tied
+  players only, at most twice; then the **Final Card** decides (`docs/TESTING-FINAL-CARD.md`).
 - The points are only a score. The House Prize (100 Table Chips) is put up by the house; nobody pays
   in. Alone against bots it pays 3 times an hour, shared with the other games.
 - Sitting down at a bot's seat takes over its score. **Leave game** and leaving your seat hand yours to a bot.
