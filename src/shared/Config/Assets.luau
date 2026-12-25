@@ -19,10 +19,10 @@ Assets.GameHandsOff = 121741751794370
 Assets.GameJoker = 108281312752394
 
 -- assets/rooms/*.jpg: the picture of each room on Create a room (Config/Environments).
-Assets.RoomGoldRoom = 71635975887331
-Assets.RoomYacht = 121298269893681
-Assets.RoomSkyJet = 116855754366481
-Assets.RoomRooftop = 91834556340642
+Assets.RoomGoldRoom = 77579440862830
+Assets.RoomYacht = 84453495549108
+Assets.RoomSkyJet = 110205334713113
+Assets.RoomRooftop = 121831735974397
 
 -- assets/cards/*.png: a room's own card back, suits, emblem and portraits (tools/card-art,
 -- read by UI/Components/PlayingCard).
