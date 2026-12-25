@@ -14,7 +14,7 @@ In Studio use **Test > Clients and Servers** with 2 players (room place).
 
 ## Replies (written messages and pictures)
 1. Computer: point at a message and click it, or its **Reply** button. "Replying to ..." shows.
-2. Phone: swipe the message to the left until the gold arrow is clear, then let go. A tap shows
+2. Phone: swipe the message to the left until the gold "Reply" is clear, then let go. A tap shows
    the **Reply** button (and **Remove** on pictures you may remove).
 3. Type the answer, or press the picture button to answer with a picture. The quote above it has
    the first words, or a small copy of the picture. Removing that picture empties its quotes.

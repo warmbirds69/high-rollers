@@ -170,6 +170,7 @@ function ChatPanel.new(): ChatPanel
 	local touchOnly = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 	local width = if Viewport.isPhone() then PHONE_WIDTH else WIDTH
 	local pillHeight = if Viewport.isPhone() then PHONE_PILL_H else PILL_H
+	local bareLine = if Viewport.isPhone() then 5 else 1 -- padding; enough height to swipe
 	local ROW_W = width - SCROLLBAR - EDGE * 2
 	local TEXT_W = ROW_W - ROW_PAD_X * 2 - GUTTER
 
@@ -622,12 +623,21 @@ function ChatPanel.new(): ChatPanel
 			AutomaticSize = Enum.AutomaticSize.X,
 			Children = { Style.list(Enum.FillDirection.Horizontal, 6), reply, remove },
 		})
-		local arrow = Style.icon("arrow-left", 24, Theme.Color.GoldBright, {
-			Name = "SwipeArrow",
+		-- Fades in behind a message that is being swiped.
+		local hint = Style.text("BodyStrong", "Reply", {
+			Name = "SwipeHint",
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.fromScale(1, 0.5),
-			ImageTransparency = 1,
+			TextSize = 20,
+			TextColor3 = Theme.Color.GoldBright,
+			TextStrokeColor3 = SHADOW,
+			TextStrokeTransparency = 1,
+			TextTransparency = 1,
 		})
+		local function showHint(amount: number)
+			hint.TextTransparency = 1 - amount
+			hint.TextStrokeTransparency = 1 - amount * (1 - SHADOW_T)
+		end
 		local row: ImageButton = Create("ImageButton", {
 			Name = name,
 			AutoButtonColor = false,
@@ -640,9 +650,9 @@ function ChatPanel.new(): ChatPanel
 				Style.corner(Theme.Radius.Control),
 				if props.toMe then Style.stroke(Theme.Color.Gold, 2) else nil,
 				Style.padding(
-					if props.continued then 1 else 5,
+					if props.continued then bareLine else 5,
 					ROW_PAD_X,
-					if props.continued then 1 else 3,
+					if props.continued then bareLine else 3,
 					ROW_PAD_X
 				),
 				stack,
@@ -652,7 +662,7 @@ function ChatPanel.new(): ChatPanel
 					BackgroundTransparency = 1,
 					Size = UDim2.fromScale(1, 1),
 					ZIndex = 3,
-					Children = { buttons, arrow },
+					Children = { buttons, hint },
 				}),
 			},
 		})
@@ -721,7 +731,7 @@ function ChatPanel.new(): ChatPanel
 					end
 					pull = math.clamp(-delta.X, 0, ReplyRules.SWIPE_MAX)
 					stack.Position = UDim2.fromOffset(-pull / Layers.Scale:get(), 0)
-					arrow.ImageTransparency = 1 - math.min(pull / ReplyRules.SWIPE_COMMIT, 1)
+					showHint(math.min(pull / ReplyRules.SWIPE_COMMIT, 1))
 				end)
 			)
 			table.insert(
@@ -735,7 +745,7 @@ function ChatPanel.new(): ChatPanel
 						return
 					end
 					list.ScrollingEnabled = true
-					arrow.ImageTransparency = 1
+					showHint(0)
 					TweenService:Create(stack, SWIPE_BACK, { Position = UDim2.new() }):Play()
 					if pull >= ReplyRules.SWIPE_COMMIT then
 						task.defer(answer) -- after the touch, or it takes the focus away again
