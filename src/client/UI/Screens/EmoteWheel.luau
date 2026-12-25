@@ -216,7 +216,7 @@ local function build(play: (item: any) -> ())
 		AnchorPoint = CENTRE,
 		Position = UDim2.fromScale(0.5, 0.5),
 		TextColor3 = Theme.Color.GoldSoft,
-		TextSize = 17,
+		TextSize = 19,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 6,
 		Parent = disc,
