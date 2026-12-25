@@ -1,6 +1,6 @@
 // Draws assets/cards/<room>.png: the card back, suits, emblem and portraits of each room
-// that has its own cards. Upload each as an Image and put its id in Config/Assets.
-// Usage: node tools/card-art/render.cjs   (needs Microsoft Edge or Chrome; BROWSER = its path)
+// that has its own cards, and of the VIP deck. Name some to draw only those. Upload each as an Image and put its id in Config/Assets.
+// Usage: node tools/card-art/render.cjs [vip ...]   (needs Microsoft Edge or Chrome; BROWSER = its path)
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -21,7 +21,8 @@ const hud = fs.readFileSync(path.join(ROOT, 'assets/icons/hud-icons.png')).toStr
 const code = fs.readFileSync(path.join(__dirname, 'art.js'), 'utf8');
 const out = path.join(ROOT, 'assets/cards');
 fs.mkdirSync(out, { recursive: true });
-for (const [room, file] of [['Rooftop', 'rooftop'], ['SkyJet', 'sky-jet'], ['Yacht', 'yacht']]) {
+for (const [room, file] of [['Rooftop', 'rooftop'], ['SkyJet', 'sky-jet'], ['Yacht', 'yacht'], ['Vip', 'vip']]) {
+  if (process.argv.length > 2 && !process.argv.includes(file)) continue;
   const page = path.join(work, `${file}.html`);
   fs.writeFileSync(
     page,
