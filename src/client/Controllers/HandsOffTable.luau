@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local RoomThemes = require(ReplicatedStorage.Shared.Config.RoomThemes)
 local HandsOff = require(ReplicatedStorage.Shared.Games.HandsOff)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local PlayingCard = require(script.Parent.Parent.UI.Components.PlayingCard)
@@ -92,7 +93,7 @@ local function makePiles()
 		pad.Size = Vector3.new(0.03, 2.3 * scale, 2.3 * scale)
 		pad.CFrame = kit.spot(x, 0.015, pileZ(x)) * UPRIGHT
 		pad.Material = Enum.Material.SmoothPlastic
-		pad.Color = Theme.Color.PurpleDeep
+		pad.Color = RoomThemes.current().pad
 		pad.Anchored = true
 		pad.CanCollide = false
 		pad.CanQuery = false
@@ -112,7 +113,7 @@ end
 -- Lights the pad under the pile I went for; nil puts them all out.
 local function markPile(mine: number?)
 	for i, pile in piles do
-		pile.pad.Color = if i == mine then Theme.Color.Gold else Theme.Color.PurpleDeep
+		pile.pad.Color = if i == mine then Theme.Color.Gold else RoomThemes.current().pad
 	end
 end
 

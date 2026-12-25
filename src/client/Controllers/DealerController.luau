@@ -20,6 +20,8 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local RoomThemes = require(game:GetService("ReplicatedStorage").Shared.Config.RoomThemes)
+
 local DealerController = {}
 
 local JOINTS = {
@@ -682,7 +684,7 @@ local function frame(now: number, dt: number)
 	ease(pose, dt)
 end
 
--- A warm spotlight from above and a violet rim light behind him, so he reads as the
+-- A spotlight from above and a coloured rim light behind him (Config/RoomThemes), so he reads as the
 -- person running the table.
 local function lights(model: Model)
 	local h = model:FindFirstChild("Head")
@@ -690,6 +692,7 @@ local function lights(model: Model)
 	if not (h and r and h:IsA("BasePart") and r:IsA("BasePart")) then
 		return
 	end
+	local theme = RoomThemes.current()
 	local rig = Instance.new("Folder")
 	rig.Name = "HR_DealerLights"
 	local key = Instance.new("Part")
@@ -704,8 +707,8 @@ local function lights(model: Model)
 	spot.Face = Enum.NormalId.Front
 	spot.Angle = 45
 	spot.Range = 16
-	spot.Brightness = 1.7
-	spot.Color = Color3.fromRGB(255, 226, 180)
+	spot.Brightness = 1.7 * theme.dealerLight
+	spot.Color = theme.dealerKey
 	spot.Shadows = true
 	spot.Parent = key
 	key.Parent = rig
@@ -713,9 +716,9 @@ local function lights(model: Model)
 	rim:ClearAllChildren()
 	rim.CFrame = CFrame.new(h.Position + Vector3.new(0, 1.2, 0) - r.CFrame.LookVector * 2.2)
 	local glow = Instance.new("PointLight")
-	glow.Color = Color3.fromRGB(150, 90, 255)
+	glow.Color = theme.dealerRim
 	glow.Range = 9
-	glow.Brightness = 1.4
+	glow.Brightness = 1.4 * theme.dealerLight
 	glow.Parent = rim
 	rim.Parent = rig
 	rig.Parent = Workspace

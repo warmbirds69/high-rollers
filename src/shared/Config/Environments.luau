@@ -26,13 +26,40 @@ local Environments: { [string]: Environment } = {
 		hostSeat = 5,
 		picture = Assets.RoomGoldRoom,
 	}),
+	Yacht = table.freeze({
+		id = "Yacht",
+		displayName = "The Yacht",
+		mapName = "Yacht",
+		tableSeats = 9,
+		audienceSpots = 16,
+		hostSeat = 5,
+		picture = Assets.RoomYacht,
+	}),
+	SkyJet = table.freeze({
+		id = "SkyJet",
+		displayName = "Sky Jet",
+		mapName = "SkyJet",
+		tableSeats = 9,
+		audienceSpots = 16,
+		hostSeat = 5,
+		picture = Assets.RoomSkyJet,
+	}),
+	Rooftop = table.freeze({
+		id = "Rooftop",
+		displayName = "Rooftop",
+		mapName = "Rooftop",
+		tableSeats = 9,
+		audienceSpots = 16,
+		hostSeat = 5,
+		picture = Assets.RoomRooftop,
+	}),
 }
 
 -- A room without a record (Studio), or with one this version doesn't know, uses this one.
 local DEFAULT = "GoldRoom"
 
 -- The rooms people can pick, in the order they are shown.
-local ORDER = { "GoldRoom" }
+local ORDER = { "GoldRoom", "Yacht", "SkyJet", "Rooftop" }
 
 return table.freeze({
 	byId = table.freeze(Environments),

@@ -13,8 +13,8 @@ local Sound = {}
 Sound.MASTER = 0.7
 
 Sound.LEVELS = {
-	music = 0.7, -- the lounge jazz
-	ambience = 0.7, -- room tone and the chips/glasses now and then
+	music = 0.35, -- the rooms' music (halved 2026-12-25: ayds wants every map quieter)
+	ambience = 0.35, -- room tone, thunder, and the chips/glasses now and then
 	cards = 0.8,
 	chips = 0.9,
 	drinks = 0.8, -- gulps, and glasses on the table
@@ -22,6 +22,50 @@ Sound.LEVELS = {
 	games = 0.8, -- game effects that aren't cards or chips
 	entrances = 0.25, -- shop entrances: they play for the whole room, so keep them faint
 }
+
+-- What each room (Config/Environments id) sounds like: `tone` loops quietly under the music.
+-- Music is Creator Store audio from Roblox's licensed partners.
+export type Room = { tone: number, toneVolume: number, music: { number }, musicVolume: number }
+
+local JAZZ = {
+	134680858099744, -- Late Night Saxophone (DistroKid)
+	118638936958413, -- Midnight Chill Jazz (DistroKid)
+	88120440731435, -- Sunset Chill Jazz (DistroKid)
+}
+Sound.ROOMS = {
+	GoldRoom = {
+		tone = 9112875348, -- Spago Bar Area 1 (Pro Sound Effects)
+		toneVolume = 0.05,
+		music = JAZZ,
+		musicVolume = 0.14,
+	},
+	Yacht = {
+		tone = 9112737675, -- Active Water Lap 2 (Pro Sound Effects)
+		toneVolume = 0.14,
+		music = {
+			106045283022083, -- Golden Hour Beach House (DistroKid)
+			131731786578196, -- Beach Club Chill Vibes (DistroKid)
+			70453269727401, -- Luxury Sunset Piano House (DistroKid)
+		},
+		musicVolume = 0.11,
+	},
+	SkyJet = {
+		tone = 9112812185, -- Landing Craft Interior 1: a steady hum and hiss (Pro Sound Effects)
+		toneVolume = 0.16,
+		music = JAZZ,
+		musicVolume = 0.12,
+	},
+	Rooftop = {
+		tone = 9112891623, -- Urban Traffic 2, heard from above (Pro Sound Effects)
+		toneVolume = 0.07,
+		music = {
+			128285936198049, -- Ibiza Sunset Deep House 2026 (DistroKid)
+			97859324247332, -- Bassline Sunset Drive (DistroKid)
+			115400136590784, -- Tropical Summer Night Drive (DistroKid)
+		},
+		musicVolume = 0.13,
+	},
+} :: { [string]: Room }
 
 export type Def = { group: string, ids: { number }, volume: number, speed: NumberRange? }
 
@@ -108,6 +152,13 @@ Sound.SOUNDS = {
 		group = "ui",
 		ids = { 9116394545 }, -- Magic Glows Soft Clusters Of Chiming Hits 1
 		volume = 0.35,
+	},
+	-- Now and then outside the Sky Jet.
+	thunder = {
+		group = "ambience",
+		ids = { 9120015808 }, -- Thunder And Rain 1 (rolling)
+		volume = 0.22,
+		speed = NumberRange.new(0.8, 0.95),
 	},
 	-- Shop entrances: the lightning strike, its crackle, and the confetti cannons. Airy
 	-- rushes instead of thunder and bangs (ayds 2026-12-24).

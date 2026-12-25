@@ -4,6 +4,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local RoomThemes = require(ReplicatedStorage.Shared.Config.RoomThemes)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Joker = require(ReplicatedStorage.Shared.Games.Joker)
 local Create = require(script.Parent.Parent.Core.Create)
@@ -14,23 +15,50 @@ local PlayingCard = {}
 local SUITS = { "♠", "♥", "♦", "♣" }
 local SUIT_ART = { "spade", "heart", "diamond", "club" }
 local COURT = { [1] = "jack", [2] = "queen", [3] = "king" }
-local LETTER_FONT = Theme.Font.Title
+
+-- Where a room's own card art (Config/RoomThemes art, tools/card-art) keeps each picture.
+local ROOM_ART: { [string]: Rect } = {
+	back = Rect.new(0, 0, 420, 588),
+	spade = Rect.new(440, 4, 568, 132),
+	heart = Rect.new(580, 4, 708, 132),
+	diamond = Rect.new(720, 4, 848, 132),
+	club = Rect.new(860, 4, 988, 132),
+	emblem = Rect.new(440, 160, 696, 416), -- white, for tinting
+	jack = Rect.new(0, 640, 256, 972),
+	queen = Rect.new(256, 640, 512, 972),
+	king = Rect.new(512, 640, 768, 972),
+	joker = Rect.new(768, 640, 1024, 972),
+}
 
 -- The look: a black card with a gold rim and thick dark outline, a big gold letter in two
 -- corners with its suit under it (spades and clubs gold, hearts and diamonds purple). Aces
 -- carry one big pip; Jacks, Queens, Kings and Jokers a portrait. Backs are purple with a
--- gold crown. Every card has a Sheen layer: a soft light band whose offset the caller
+-- gold crown. Rooms can have their own colours and art (Config/RoomThemes). Every card has a Sheen layer: a soft light band whose offset the caller
 -- moves (PlayingCard.setSheen) so the card looks reflective.
 -- Strokes are sized relative to the card, so the 3D cards on the table match the hand.
-local CARD_BLACK = Color3.fromRGB(30, 28, 36)
-local BACK_PURPLE = Theme.Color.Purple:Lerp(Theme.Color.PurpleDeep, 0.65) -- table lights brighten it
-local GOLD_TEXT = ColorSequence.new(Theme.Color.GoldSoft, Theme.Color.Gold)
+local function style(): RoomThemes.Cards
+	return RoomThemes.current().cards
+end
+
+-- Puts one picture on `image`: the room's own if it has art, otherwise the HUD icon.
+local function applyArt(image: ImageLabel, name: string)
+	local sheet = style().art
+	local rect = ROOM_ART[name]
+	if sheet == 0 or not rect then
+		Icons.applyArt(image, name)
+		return
+	end
+	image.Image = `rbxassetid://{sheet}`
+	image.ImageRectOffset = rect.Min
+	image.ImageRectSize = Vector2.new(rect.Width, rect.Height)
+	image.ScaleType = Enum.ScaleType.Fit
+end
 
 local function label(props)
 	return Create("TextLabel", {
 		BackgroundTransparency = 1,
 		TextScaled = true,
-		FontFace = LETTER_FONT,
+		FontFace = style().font,
 		Text = props.Text,
 		TextColor3 = props.TextColor3 or Color3.new(1, 1, 1),
 		AnchorPoint = props.AnchorPoint,
@@ -42,7 +70,7 @@ end
 
 local function gold(props)
 	local l = label(props)
-	Create("UIGradient", { Color = GOLD_TEXT, Rotation = 90, Parent = l })
+	Create("UIGradient", { Color = style().letters, Rotation = 90, Parent = l })
 	return l
 end
 
@@ -63,19 +91,20 @@ local function scaledStroke(
 end
 
 local function base(holder: GuiObject, fill: Color3?)
-	holder.BackgroundColor3 = fill or CARD_BLACK
+	local look = style()
+	holder.BackgroundColor3 = fill or look.fill
 	holder.BackgroundTransparency = 0
 	holder.ClipsDescendants = true
 	if holder:FindFirstChild("Edge") then
 		return
 	end
 	Create("UICorner", { CornerRadius = UDim.new(0.09, 0), Parent = holder })
-	scaledStroke("Edge", Theme.Color.Outline, 0.035, Enum.BorderStrokePosition.Outer).Parent = holder
-	scaledStroke("Rim", Theme.Color.Gold, 0.028, Enum.BorderStrokePosition.Inner).Parent = holder
+	scaledStroke("Edge", look.edge, 0.035, Enum.BorderStrokePosition.Outer).Parent = holder
+	scaledStroke("Rim", look.rim, 0.028, Enum.BorderStrokePosition.Inner).Parent = holder
 	-- A top-to-bottom grade so the fill isn't flat.
 	Create("UIGradient", {
 		Name = "Grade",
-		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.62, 0.62, 0.66)),
+		Color = ColorSequence.new(Color3.new(1, 1, 1), look.shade),
 		Rotation = 90,
 		Parent = holder,
 	})
@@ -85,14 +114,14 @@ end
 local function pip(suitIndex: number, props)
 	if Icons.hasArt() then
 		local image = Create("ImageLabel", { BackgroundTransparency = 1, ZIndex = 3 })
-		Icons.applyArt(image, SUIT_ART[suitIndex + 1])
+		applyArt(image, SUIT_ART[suitIndex + 1])
 		for key, value in props do
 			image[key] = value
 		end
 		return image
 	end
 	props.Text = SUITS[suitIndex + 1]
-	props.TextColor3 = if suitIndex == 1 or suitIndex == 2 then Theme.Color.PurpleSoft else Theme.Color.Gold
+	props.TextColor3 = style().suits[suitIndex + 1]
 	return label(props)
 end
 
@@ -146,7 +175,7 @@ local function portrait(holder: GuiObject, name: string, fallback: string)
 			ZIndex = 2,
 			Parent = holder,
 		})
-		Icons.applyArt(image, name)
+		applyArt(image, name)
 	else
 		gold({
 			Text = fallback,
@@ -288,8 +317,31 @@ function PlayingCard.player(holder: GuiObject, name: string, userId: number?)
 		holder
 end
 
+-- The room's emblem (palm, wings, anchor) in one colour. Only for rooms with card art.
+function PlayingCard.emblem(image: ImageLabel, tint: Color3)
+	applyArt(image, "emblem")
+	image.ImageColor3 = tint
+end
+
 function PlayingCard.back(holder: GuiObject)
-	base(holder, BACK_PURPLE)
+	local look = style()
+	base(holder, look.back)
+	if look.art ~= 0 then
+		local picture = Create("ImageLabel", {
+			Name = "Art",
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.9, 0.93),
+			ZIndex = 2,
+			Children = { Create("UICorner", { CornerRadius = UDim.new(0.06, 0) }) },
+			Parent = holder,
+		})
+		applyArt(picture, "back")
+		picture.ScaleType = Enum.ScaleType.Stretch
+		PlayingCard.sheen(holder)
+		return
+	end
 	-- An inner gold frame and a turned square behind the crown.
 	Create("Frame", {
 		Name = "Frame",

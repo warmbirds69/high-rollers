@@ -1,6 +1,6 @@
 --!strict
 -- The dealer: a real R15 character (Humanoid + Animator) standing at Markers/DealerSpot
--- behind the table, dressed in the outfit ayds picked. The server only builds and
+-- behind the table, dressed for the room (LOOKS). The server only builds and
 -- places him; every client animates him in code (Controllers/DealerController) from the
 -- same seed and the same server clock, so all players see the same moves.
 --
@@ -34,7 +34,40 @@ local LOOKS: { [string]: Look } = {
 		height = 1.08, -- a touch taller than a player, to stand out behind the table
 		width = 1.04,
 	},
+	-- The hostess: white blazer over a teal top, a flower in her hair, gold hoops.
+	Yacht = {
+		outfit = { 99257381128171, 17347771626, 109276474994959, 15258306023, 129396341374319, 13694638343 },
+		body = 948,
+		skin = Color3.fromRGB(214, 160, 122),
+		height = 1.04,
+		width = 0.94,
+	},
+	-- The captain: navy uniform with gold stripes, a cap with wings, a beard.
+	SkyJet = {
+		outfit = { 92059842391933, 12661094102, 90217374955580 },
+		body = 238419272971162,
+		skin = Color3.fromRGB(206, 152, 116),
+		height = 1.08,
+		width = 1.04,
+	},
+	-- Bomber jacket over a white T-shirt, spiky hair, shades, headphones round the neck.
+	Rooftop = {
+		outfit = { 78999687426370, 95300681432256, 9039225499, 13832918624, 136626647870160, 16266640100 },
+		body = 238419272971162,
+		skin = Color3.fromRGB(198, 146, 108),
+		height = 1.08,
+		width = 1.02,
+	},
 }
+
+local DJ: Look = {
+	outfit = { 95300681432256, 13325757135, 15597960489, 15021963330 },
+	body = 238419272971162,
+	skin = Color3.fromRGB(122, 80, 58),
+	height = 1.05,
+	width = 1,
+}
+local DJ_DANCE = "rbxassetid://507776043" -- Roblox's own R15 dance
 
 -- Asset type id -> how it goes on a HumanoidDescription.
 local FIELD: { [number]: string } = {
@@ -86,10 +119,31 @@ local KNOWN_TYPE: { [number]: number } = {
 	[54116373] = 29, -- Mr. Robot Left Arm
 	[54116394] = 30, -- Mr. Robot Left Leg
 	[54116432] = 31, -- Mr. Robot Right Leg
+	[10725626210] = 79, -- Woman Face - Head
+	[10725638029] = 78, -- Woman Face - Mood
+	[99257381128171] = 65, -- 2000s Teal V neck top: layered shirt
+	[17347771626] = 66, -- Formal Business Pants White
+	[109276474994959] = 67, -- White Blazer (Open)
+	[15258306023] = 42, -- Cheap Wavy Hair (Brown): sold as a face accessory
+	[129396341374319] = 8, -- Tropical Hibiscus Hair Flower White Pink
+	[13694638343] = 8, -- Gold Hoop Earrings
+	[92059842391933] = 67, -- Plane Pilot Outfit: jacket and trousers in one
+	[12661094102] = 8, -- Airline Captain Hat
+	[90217374955580] = 42, -- Brown Beard
+	[78999687426370] = 64, -- White T-Shirt
+	[95300681432256] = 66, -- Black Jeans
+	[9039225499] = 67, -- Bomber Jacket - Black
+	[13832918624] = 42, -- Black Spiky Hair
+	[136626647870160] = 42, -- Aviator Sunglasses
+	[16266640100] = 43, -- Headphones (Neck)
+	[13325757135] = 67, -- Pink Hoodie
+	[15597960489] = 42, -- Black Popular Messy Boy Hair
+	[15021963330] = 8, -- Chromatic Dj Widow Headphones - Purple
 }
 -- Bundle contents (same check), so the looks never depend on a lookup either.
 local KNOWN_BUNDLE: { [number]: { number } } = {
 	[238419272971162] = { 102999848468145, 14618207727 }, -- Neoclassic Male (a head bundle)
+	[948] = { 10725626210, 10725638029 }, -- Woman Face (Roblox, a head bundle)
 	[279] = { 54116290, 54116338, 54116373, 54116394, 54116432 }, -- Mr. Robot
 }
 local typeCache: { [number]: number } = {}
@@ -211,6 +265,43 @@ DealerService.describe = describe
 -- Goes up with every rebuild, so a slow build for the last room never lands in this one.
 local generation = 0
 
+-- A character wearing one of the looks above.
+local function dress(look: Look, name: string): Model?
+	local desc = describe(look.outfit, look.body)
+	-- A new description's body colours are black (his head showed up black): skin tone.
+	local skin = look.skin
+	desc.HeadColor = skin
+	desc.LeftArmColor = skin
+	desc.RightArmColor = skin
+	desc.LeftLegColor = skin
+	desc.RightLegColor = skin
+	desc.TorsoColor = skin
+	desc.HeightScale = look.height
+	desc.WidthScale = look.width
+	return DealerService.npc(desc, name)
+end
+
+-- The Rooftop's DJ, dancing behind the decks at Markers/DjSpot (at the feet).
+local function buildDj(spot: BasePart, id: number)
+	local dj = dress(DJ, "DJ")
+	if not dj then
+		return
+	end
+	if id ~= generation or not spot.Parent then
+		dj:Destroy()
+		return
+	end
+	local humanoid = dj:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local root = dj:FindFirstChild("HumanoidRootPart") :: BasePart
+	dj:PivotTo(spot.CFrame * CFrame.new(0, humanoid.HipHeight + root.Size.Y / 2, 0))
+	dj.Parent = Workspace
+	local animation = Instance.new("Animation")
+	animation.AnimationId = DJ_DANCE
+	local track = (humanoid:FindFirstChildOfClass("Animator") :: Animator):LoadAnimation(animation)
+	track.Looped = true
+	track:Play()
+end
+
 local function build(map: Model, look: Look, id: number)
 	local markers = map:FindFirstChild("Markers")
 	local spot = markers and markers:FindFirstChild("DealerSpot")
@@ -228,18 +319,7 @@ local function build(map: Model, look: Look, id: number)
 	end
 	local centre = if n > 0 then sum / n else Vector3.zero
 
-	local desc = describe(look.outfit, look.body)
-	-- A new description's body colours are black (his head showed up black): skin tone.
-	local skin = look.skin
-	desc.HeadColor = skin
-	desc.LeftArmColor = skin
-	desc.RightArmColor = skin
-	desc.LeftLegColor = skin
-	desc.RightLegColor = skin
-	desc.TorsoColor = skin
-	desc.HeightScale = math.max(desc.HeightScale, look.height)
-	desc.WidthScale = math.max(desc.WidthScale, look.width)
-	local built = DealerService.npc(desc, "Dealer")
+	local built = dress(look, "Dealer")
 	if built then
 		local head = built:FindFirstChild("Head")
 		local hair = false
@@ -285,14 +365,21 @@ function DealerService.init() end
 -- Puts the current room's dealer at the table, in place of any dealer already there.
 function DealerService.rebuild()
 	generation += 1
-	local old = Workspace:FindFirstChild("Dealer")
-	if old then
-		old:Destroy()
+	for _, name in { "Dealer", "DJ" } do
+		local old = Workspace:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
 	end
 	local env = RoomStateService.environment()
 	local map = Workspace:FindFirstChild(env.mapName)
 	if map and map:IsA("Model") then
 		task.spawn(build, map, LOOKS[env.id] or LOOKS.GoldRoom, generation)
+		local markers = map:FindFirstChild("Markers")
+		local booth = markers and markers:FindFirstChild("DjSpot")
+		if booth and booth:IsA("BasePart") then
+			task.spawn(buildDj, booth, generation)
+		end
 	end
 end
 

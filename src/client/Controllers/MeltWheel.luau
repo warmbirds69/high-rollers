@@ -1,12 +1,12 @@
 --!strict
 -- Meltdown's reactor: a round of slices with a gold rim, a round plate in the middle for the
--- pile, and a spark that runs along the rim and drops onto a slice. A slice is cool purple
--- until it melts. Knows nothing about the match; MeltdownTable tells it what happens.
+-- pile, and a spark that runs along the rim and drops onto a slice. A slice is cool until it
+-- melts. Its colours are the room's (Config/RoomThemes). Knows nothing about the match; MeltdownTable tells it what happens.
 
 local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Theme = require(ReplicatedStorage.Shared.Theme)
+local RoomThemes = require(ReplicatedStorage.Shared.Config.RoomThemes)
 
 local MeltWheel = {}
 
@@ -20,11 +20,6 @@ local REST = 2.75 -- where it lies on a slice
 local GAP = 0.05 -- between two slices
 local SPARK = 0.42
 local TAU = math.pi * 2
-
-local COOL = { Theme.Color.PurpleDeep, Theme.Color.Purple:Lerp(Theme.Color.PurpleDeep, 0.45) }
-local HOT = Color3.fromRGB(255, 88, 24)
-local BLACK = Color3.fromRGB(18, 16, 22)
-local SPARK_COLOR = Color3.fromRGB(150, 230, 255)
 
 export type Wheel = {
 	melt: (self: Wheel, slice: number, now: boolean?) -> BasePart?,
@@ -51,6 +46,7 @@ end
 
 -- `middle`: the reactor's middle on the table, up is up. `scale`: 1 on a table of usual size.
 function MeltWheel.new(parent: Instance, middle: CFrame, scale: number, count: number): Wheel
+	local look = RoomThemes.current().wheel
 	local model = Instance.new("Model")
 	model.Name = "Reactor"
 	model.Parent = parent
@@ -82,12 +78,12 @@ function MeltWheel.new(parent: Instance, middle: CFrame, scale: number, count: n
 		end
 		return part
 	end
-	disc("Rim", MeltWheel.RADIUS, 0.1, Theme.Color.Gold, Enum.Material.Metal)
-	disc("Rail", MeltWheel.RADIUS - 0.12, 0.13, BLACK)
-	disc("Ring", SLICES_END + 0.1, 0.16, Theme.Color.Gold, Enum.Material.Metal)
-	disc("Bed", SLICES_END + 0.02, 0.17, BLACK)
-	disc("PlateRim", PLATE + 0.08, MeltWheel.TOP + 0.01, Theme.Color.Gold, Enum.Material.Metal)
-	local plate = disc("Plate", PLATE, MeltWheel.TOP + 0.03, BLACK)
+	disc("Rim", MeltWheel.RADIUS, 0.1, look.rim, Enum.Material.Metal)
+	disc("Rail", MeltWheel.RADIUS - 0.12, 0.13, look.base)
+	disc("Ring", SLICES_END + 0.1, 0.16, look.rim, Enum.Material.Metal)
+	disc("Bed", SLICES_END + 0.02, 0.17, look.base)
+	disc("PlateRim", PLATE + 0.08, MeltWheel.TOP + 0.01, look.rim, Enum.Material.Metal)
+	local plate = disc("Plate", PLATE, MeltWheel.TOP + 0.03, look.base)
 
 	-- Out from the middle at `a`, seen from above; angle 0 is to the right, and up is away.
 	local function out(a: number): Vector3
@@ -113,7 +109,7 @@ function MeltWheel.new(parent: Instance, middle: CFrame, scale: number, count: n
 					along,
 					direction
 				)
-			base(wedge, `Slice{i}`, COOL[i % 2 + 1], model)
+			base(wedge, `Slice{i}`, look.cool[i % 2 + 1], model)
 			table.insert(parts, wedge)
 		end
 		slices[i] = { parts = parts, hot = false }
@@ -122,10 +118,10 @@ function MeltWheel.new(parent: Instance, middle: CFrame, scale: number, count: n
 	local spark = Instance.new("Part")
 	spark.Shape = Enum.PartType.Ball
 	spark.Size = Vector3.one * SPARK * scale
-	base(spark, "Spark", SPARK_COLOR, model)
+	base(spark, "Spark", look.spark, model)
 	spark.Material = Enum.Material.Neon
 	local light = Instance.new("PointLight")
-	light.Color = SPARK_COLOR
+	light.Color = look.spark
 	light.Range = 5
 	light.Brightness = 2
 	light.Parent = spark
@@ -137,7 +133,7 @@ function MeltWheel.new(parent: Instance, middle: CFrame, scale: number, count: n
 	end
 	local trail = Instance.new("Trail")
 	trail.Attachment0, trail.Attachment1 = tip(SPARK * 0.35), tip(-SPARK * 0.35)
-	trail.Color = ColorSequence.new(SPARK_COLOR, Theme.Color.PurpleSoft)
+	trail.Color = ColorSequence.new(look.spark, look.trail)
 	trail.Transparency = NumberSequence.new(0.35, 1)
 	trail.LightEmission = 0.8
 	trail.Lifetime = 0.28
@@ -165,10 +161,10 @@ function MeltWheel.new(parent: Instance, middle: CFrame, scale: number, count: n
 		for _, part in own.parts do
 			part.Material = Enum.Material.Neon
 			if now then
-				part.Color = HOT
+				part.Color = look.hot
 			else
 				part.Color = Color3.fromRGB(255, 236, 190)
-				TweenService:Create(part, TweenInfo.new(0.7), { Color = HOT }):Play()
+				TweenService:Create(part, TweenInfo.new(0.7), { Color = look.hot }):Play()
 			end
 		end
 		return own.parts[1]
@@ -180,7 +176,7 @@ function MeltWheel.new(parent: Instance, middle: CFrame, scale: number, count: n
 			own.hot = false
 			for _, part in own.parts do
 				part.Material = Enum.Material.SmoothPlastic
-				TweenService:Create(part, TweenInfo.new(0.5), { Color = COOL[i % 2 + 1] }):Play()
+				TweenService:Create(part, TweenInfo.new(0.5), { Color = look.cool[i % 2 + 1] }):Play()
 			end
 		end
 		ride = nil

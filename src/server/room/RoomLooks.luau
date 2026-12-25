@@ -50,6 +50,86 @@ local BASE = {
 
 local Looks: { [string]: Look } = {
 	GoldRoom = {},
+
+	-- Sunset at sea. The sun sits low over the stern, a little to the right of the dealer.
+	Yacht = {
+		lighting = {
+			ClockTime = 17,
+			GeographicLatitude = 90,
+			Brightness = 1.5,
+			Ambient = Color3.fromRGB(70, 54, 66),
+			OutdoorAmbient = Color3.fromRGB(142, 112, 118),
+			ColorShift_Top = Color3.fromRGB(90, 45, 20),
+			EnvironmentDiffuseScale = 0.25,
+			EnvironmentSpecularScale = 0.8,
+			ShadowSoftness = 0.35,
+			ExposureCompensation = -0.35,
+		},
+		atmosphere = {
+			Density = 0.3,
+			Offset = 0.1,
+			Haze = 1.9,
+			Glare = 0.2,
+			Color = Color3.fromRGB(255, 176, 150),
+			Decay = Color3.fromRGB(240, 100, 130),
+		},
+		bloom = { Intensity = 0.12, Size = 28, Threshold = 3 },
+		sunRays = { Enabled = true, Intensity = 0.02, Spread = 0.25 },
+		grade = { Contrast = 0.06, Saturation = 0.12, TintColor = Color3.fromRGB(255, 244, 234) },
+		sky = { SunAngularSize = 6, StarCount = 0, CelestialBodiesShown = true },
+		clouds = { Cover = 0.52, Density = 0.35, Color = Color3.fromRGB(255, 190, 168) },
+		water = {
+			properties = {
+				WaterColor = Color3.fromRGB(14, 110, 122),
+				WaterReflectance = 0.7,
+				WaterTransparency = 0.25,
+				WaterWaveSize = 0.32,
+				WaterWaveSpeed = 13,
+			},
+			boxes = {
+				{ cframe = CFrame.new(0, -13, 640), size = Vector3.new(2000, 8, 1520) },
+			},
+		},
+	},
+
+	-- Night, high up in a storm. The cabin's own lamps light it.
+	SkyJet = {
+		lighting = {
+			ClockTime = 0,
+			Ambient = Color3.fromRGB(44, 38, 40),
+			OutdoorAmbient = Color3.fromRGB(70, 86, 128),
+			EnvironmentDiffuseScale = 0.15,
+			EnvironmentSpecularScale = 0.5,
+		},
+		atmosphere = {
+			Density = 0.3,
+			Haze = 2.6,
+			Color = Color3.fromRGB(72, 88, 134),
+			Decay = Color3.fromRGB(26, 34, 64),
+		},
+		bloom = { Intensity = 0.45, Size = 22, Threshold = 1.5 },
+		sky = { StarCount = 400, CelestialBodiesShown = false },
+	},
+
+	-- A party above the city at midnight.
+	Rooftop = {
+		lighting = {
+			ClockTime = 0,
+			Ambient = Color3.fromRGB(36, 25, 47),
+			OutdoorAmbient = Color3.fromRGB(150, 76, 155),
+			EnvironmentDiffuseScale = 0.12,
+			EnvironmentSpecularScale = 0.5,
+		},
+		atmosphere = {
+			Density = 0.35,
+			Haze = 2.6,
+			Color = Color3.fromRGB(230, 100, 185),
+			Decay = Color3.fromRGB(165, 50, 150),
+		},
+		bloom = { Intensity = 0.4, Size = 20, Threshold = 2.2 },
+		grade = { Contrast = 0.06, Saturation = 0 },
+		sky = { StarCount = 3000, CelestialBodiesShown = false },
+	},
 }
 
 return table.freeze({ base = BASE, byId = Looks })

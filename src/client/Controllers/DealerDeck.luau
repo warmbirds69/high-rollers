@@ -6,7 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-local Theme = require(ReplicatedStorage.Shared.Theme)
+local RoomThemes = require(ReplicatedStorage.Shared.Config.RoomThemes)
 local PlayingCard = require(script.Parent.Parent.UI.Components.PlayingCard)
 local Dealer = require(script.Parent.DealerController)
 local Sfx = require(script.Parent.Sfx)
@@ -25,7 +25,7 @@ local function piece(name: string, height: number, parent: Instance): Part
 	local part = Instance.new("Part")
 	part.Name = name
 	part.Size = Vector3.new(SIZE.X, height, SIZE.Z)
-	part.Color = Theme.Color.PurpleDeep
+	part.Color = RoomThemes.current().cards.back
 	part.Material = Enum.Material.SmoothPlastic
 	part.Anchored = true
 	part.CanCollide = false

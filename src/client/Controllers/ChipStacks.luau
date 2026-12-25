@@ -20,6 +20,8 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local ChipRules = require(ReplicatedStorage.Shared.Room.ChipRules)
+local PlayingCard = require(script.Parent.Parent.UI.Components.PlayingCard)
+local RoomThemes = require(ReplicatedStorage.Shared.Config.RoomThemes)
 local TableFx = require(script.Parent.TableFx)
 local Seating = require(ReplicatedStorage.Shared.Room.Seating)
 local Sfx = require(script.Parent.Sfx)
@@ -44,35 +46,27 @@ type Look = {
 	face: Color3,
 	bars: number, -- gold bars through the chip; each one shows as two inserts on the rim
 	barWidth: number,
-	insert: Color3?, -- the bars and the ring on the face (nil = gold)
+	insert: Color3, -- the bars and the ring on the face
 	shimmer: boolean?, -- colour drift + crown on top
-	tones: { Color3 }?, -- the two colours it drifts between (nil = purple and violet)
+	tones: { Color3 }?, -- the two colours it drifts between
+	mark: Color3?, -- the room's emblem in this colour instead of the crown
 }
-local GOLD = Color3.fromRGB(186, 134, 62)
-local PURPLE = Color3.fromRGB(92, 40, 178)
-local VIOLET = Color3.fromRGB(70, 48, 200)
-local CROWN_CHIP: Look = {
-	body = PURPLE,
-	face = Color3.fromRGB(74, 30, 146),
-	bars = 4,
-	barWidth = 0.13,
-	shimmer = true,
-}
-local STYLE: { [number]: Look } = {
-	[1000] = CROWN_CHIP,
-	[500] = CROWN_CHIP,
-	[100] = CROWN_CHIP,
-	[25] = CROWN_CHIP,
-	[5] = CROWN_CHIP,
-	[1] = CROWN_CHIP,
-	[0] = {
-		body = Color3.fromRGB(18, 18, 22),
-		face = Color3.fromRGB(26, 25, 32),
-		bars = 3,
-		barWidth = 0.22,
-	},
-}
-
+-- Rooms can have their own colours and emblem for both (Config/RoomThemes).
+local function styleOf(value: number): Look
+	local theme = RoomThemes.current()
+	local own = value ~= 0
+	local chip = if own then theme.chips else theme.matchChips
+	return {
+		body = chip.body,
+		face = chip.face,
+		insert = chip.insert,
+		bars = if own then 4 else 3,
+		barWidth = if own then 0.13 else 0.22,
+		shimmer = own,
+		tones = chip.tones,
+		mark = chip.mark,
+	}
+end
 -- VIP: every chip solid gold, with paler inserts and a slow shine up the towers. Worn with
 -- the Player attribute HR_ChipStyle; the size of the pile still shows the real balance.
 local VIP_GOLD, VIP_GOLD_PALE = Color3.fromRGB(214, 146, 24), Color3.fromRGB(240, 180, 56)
@@ -149,7 +143,7 @@ local function addFace(body: BasePart, look: Look)
 		body,
 		Vector3.new(BODY_H + 0.01, ring, ring),
 		CFrame.identity,
-		look.insert or GOLD,
+		look.insert,
 		Enum.PartType.Cylinder
 	)
 	rim.Name = "Rim"
@@ -175,7 +169,8 @@ local CROWN = {
 
 -- A gold crown on the inlay of a crown chip (cylinder axis X points up, so the top is the
 -- Right face). Its shine sweeps across.
-local function crown(piece: BasePart)
+-- With `mark` it's the room's emblem in that colour.
+local function crown(piece: BasePart, tint: Color3?)
 	local inlay = piece:FindFirstChild("Inlay") or piece
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Crown"
@@ -183,6 +178,19 @@ local function crown(piece: BasePart)
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 160
 	gui.LightInfluence = 0.2
+	if tint then
+		local image = Instance.new("ImageLabel")
+		image.Name = "Mark"
+		image.BackgroundTransparency = 1
+		image.AnchorPoint = Vector2.new(0.5, 0.5)
+		image.Position = UDim2.fromScale(0.5, 0.5)
+		image.Size = UDim2.fromScale(0.74, 0.74)
+		image.Rotation = -90
+		PlayingCard.emblem(image, tint)
+		image.Parent = gui
+		gui.Parent = inlay
+		return
+	end
 	local mark = Instance.new("CanvasGroup") -- one group, so the shine sweeps over all blocks
 	mark.Name = "Mark"
 	mark.BackgroundTransparency = 1
@@ -217,14 +225,14 @@ end
 
 -- Only the top chip of a tower shows its face, so only that one gets it (and the crown).
 local function dressTop(tower: Tower, worn: Look?)
-	local style = worn or STYLE[tower.value] or STYLE[1]
+	local style = worn or styleOf(tower.value)
 	for level, piece in tower.pieces do
 		local face = piece:FindFirstChild("Inlay")
 		if level == #tower.pieces then
 			if not face then
 				addFace(piece, style)
 				if style.shimmer then
-					crown(piece)
+					crown(piece, style.mark)
 				end
 			end
 		elseif face then
@@ -240,7 +248,7 @@ end
 -- One chip. Its CFrame is the chip's centre with the cylinder axis (X) pointing up. A `bare`
 -- chip has no face (chips inside a tower).
 local function newPiece(value: number, bare: boolean?, worn: Look?): BasePart
-	local style = worn or STYLE[value] or STYLE[1]
+	local style = worn or styleOf(value)
 	local body = Instance.new("Part")
 	body.Name = `Chip_{value}`
 	body.Shape = Enum.PartType.Cylinder
@@ -261,7 +269,7 @@ local function newPiece(value: number, bare: boolean?, worn: Look?): BasePart
 			body,
 			Vector3.new(BODY_H + 0.006, PIECE_D + 0.03, style.barWidth),
 			CFrame.Angles(i * math.pi / style.bars, 0, 0),
-			style.insert or GOLD
+			style.insert
 		)
 	end
 	if not bare then
@@ -449,11 +457,11 @@ local function shimmer(now: number, tower: Tower, t: number, userId: number)
 	local pieces = tower.pieces
 	local n = #pieces
 	local worn = wornLook(userId)
-	local tones = worn and worn.tones
-	local from, to = PURPLE, VIOLET
-	if tones then
-		from, to = tones[1], tones[2]
+	local tones = if worn then worn.tones else RoomThemes.current().chips.tones
+	if not tones then
+		return
 	end
+	local from, to = tones[1], tones[2]
 	for level, piece in pieces do
 		if piece:GetAttribute("HR_Shimmer") then
 			local f = 0.5 + 0.5 * math.sin(now * 1.4 + level * 0.4 + t * 0.9 + userId % 5)
