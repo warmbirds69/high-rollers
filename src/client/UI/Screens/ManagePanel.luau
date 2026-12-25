@@ -32,7 +32,7 @@ export type Options = {
 local ManagePanel = {}
 
 local RAIL_ID = "ManageServer"
-local RAIL_ORDER = 9 -- under the shop and emotes
+local RAIL_ORDER = 99 -- under the shop and emotes
 
 local function ask(remote: string, request: any): boolean
 	local ok, result = pcall(NetClient.invoke, remote, request)
