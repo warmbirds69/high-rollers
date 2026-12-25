@@ -1,10 +1,11 @@
 --!strict
--- Host tools in a room: mute/unmute chat, mute/unmute voice, move to the audience,
--- remove from the room. Every request is checked on the server (HostActions.check).
+-- Host and mod tools in a room: mute/unmute chat and voice, seat, unseat, change seat, and
+-- for the host also mods and remove from the room. Every request is checked on the server
+-- (HostActions.check). Also passes the room on when the host leaves (HostActions.nextHost).
 --
 --   Chat mute  : TextChatService's own permission, TextSource.CanSend = false.
 --   Voice mute : VoiceService (nobody in the room can hear the player).
---   Mod        : Player attribute HR_Mod, for this server only (they can pick the game).
+--   Mod        : Player attribute HR_Mod, for this server only.
 --   Remove     : back to the Lounge, and kept out of this room until it closes.
 --
 -- Mute state is shown to everyone through Player attributes HR_ChatMuted and
@@ -16,21 +17,39 @@ local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
 
 local HostActions = require(ReplicatedStorage.Shared.Room.HostActions)
+local RaisedHands = require(ReplicatedStorage.Shared.Room.RaisedHands)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local Teleporter = require(script.Parent.Parent.Common.Teleporter)
 local VoiceService = require(script.Parent.Parent.Common.VoiceService)
 local RoomStateService = require(script.Parent.RoomStateService)
 local SeatService = require(script.Parent.SeatService)
+local GameService = require(script.Parent.GameService)
 
 local ModerationService = {}
 
-local NOTICE: { [string]: string } = HostActions.NOTICE :: any
 local REASON_TEXT: { [string]: string } = HostActions.REASON_TEXT :: any
 
 local chatMuted: { [number]: boolean } = {}
 local removed: { [number]: boolean } = {}
-local mods: { [number]: boolean } = {}
+-- Both count up, so a lower number came first.
+local modOrder: { [number]: number } = {} -- userId -> when they were made a mod
+local joinOrder: { [number]: number } = {}
+local counter = 0
+
+local HOST_GRACE = 20 -- seconds a new room waits for its creator to arrive
+
+local function nextNumber(): number
+	counter += 1
+	return counter
+end
+
+local function notify(player: Player, action: string)
+	local notice = HostActions.NOTICE[action]
+	if notice then
+		NetServer.fire("Moderation_Notice", player, notice.text, notice.kind)
+	end
+end
 
 local function applyChat(source: TextSource)
 	source.CanSend = not chatMuted[source.UserId]
@@ -59,8 +78,14 @@ local function act(
 	request: { action: HostActions.Action, userId: number, seat: number? }
 ): Result
 	local target = Players:GetPlayerByUserId(request.userId)
-	local allowed, reason =
-		HostActions.check(player.UserId, RoomStateService.hostUserId(), request.userId, target ~= nil)
+	local allowed, reason = HostActions.check(
+		request.action,
+		player.UserId,
+		player:GetAttribute("HR_Mod") == true,
+		RoomStateService.hostUserId(),
+		request.userId,
+		target ~= nil
+	)
 	if not allowed or not target then
 		return { ok = false, message = REASON_TEXT[reason or "NotHere"] }
 	end
@@ -82,6 +107,13 @@ local function act(
 		if action == "moveSeat" then
 			moved, message = SeatService.hostMove(target, "table", request.seat)
 		else
+			if target:GetAttribute("HR_InMatch") == true then
+				-- A bot plays on for them, as when they leave the game themselves.
+				local left = GameService.leave(target)
+				if not left.ok then
+					return left
+				end
+			end
 			moved, message = SeatService.hostMove(target, "audience", nil)
 		end
 		if not moved then
@@ -90,22 +122,64 @@ local function act(
 	elseif action == "modAdd" or action == "modRemove" then
 		local isMod = action == "modAdd"
 		if isMod then
-			mods[target.UserId] = true
+			modOrder[target.UserId] = modOrder[target.UserId] or nextNumber()
+			target:SetAttribute(RaisedHands.ATTRIBUTE, nil) -- they can seat themselves now
 		else
-			mods[target.UserId] = nil
+			modOrder[target.UserId] = nil
 		end
 		target:SetAttribute("HR_Mod", isMod)
 	elseif action == "remove" then
 		removed[target.UserId] = true
-		NetServer.fire("Moderation_Notice", target, NOTICE.remove)
+		notify(target, "remove")
 		Log.info("Moderation", `{player.Name} removed {target.Name}`)
 		task.delay(1.5, sendAway, target)
 		return { ok = true }
 	end
 
 	Log.info("Moderation", `{player.Name}: {action} {target.Name}`)
-	NetServer.fire("Moderation_Notice", target, NOTICE[action])
+	notify(target, action)
 	return { ok = true }
+end
+
+-- If the host isn't here, the first mod takes over, or else whoever's been here longest.
+local function ensureHost()
+	if joinOrder[RoomStateService.hostUserId()] then
+		return
+	end
+	local people: { HostActions.Candidate } = {}
+	for _, player in Players:GetPlayers() do
+		local joined = joinOrder[player.UserId] -- nil once they're on their way out
+		if joined and not removed[player.UserId] then
+			table.insert(people, {
+				userId = player.UserId,
+				joined = joined,
+				mod = modOrder[player.UserId],
+				muted = chatMuted[player.UserId] == true or player:GetAttribute("HR_VoiceMuted") == true,
+			})
+		end
+	end
+	local id = HostActions.nextHost(people)
+	local player = if id then Players:GetPlayerByUserId(id) else nil
+	if not player then
+		return
+	end
+	RoomStateService.setHost(player.UserId)
+	player:SetAttribute(RaisedHands.ATTRIBUTE, nil)
+	NetServer.fire("Moderation_Notice", player, "You're now the host of this room.", "host")
+	Log.info("Moderation", `the host is away: {player.Name} takes over`)
+end
+
+local function onPlayerAdded(player: Player)
+	joinOrder[player.UserId] = nextNumber()
+	if modOrder[player.UserId] then
+		player:SetAttribute("HR_Mod", true) -- they left and came back
+	end
+	if removed[player.UserId] then
+		notify(player, "remove")
+		task.delay(2, sendAway, player)
+	end
+	-- Someone with the code can get here before the room's creator does.
+	task.delay(HOST_GRACE, ensureHost)
 end
 
 function ModerationService.init()
@@ -118,13 +192,14 @@ function ModerationService.start()
 			applyChat(item)
 		end
 	end)
-	Players.PlayerAdded:Connect(function(player: Player)
-		if mods[player.UserId] then
-			player:SetAttribute("HR_Mod", true) -- they left and came back
-		end
-		if removed[player.UserId] then
-			NetServer.fire("Moderation_Notice", player, "The host removed you from this room.")
-			task.delay(2, sendAway, player)
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		joinOrder[player.UserId] = nil
+		if RoomStateService.isHost(player) then
+			ensureHost()
 		end
 	end)
 	if RunService:IsStudio() then

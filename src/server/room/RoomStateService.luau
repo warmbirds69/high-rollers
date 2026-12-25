@@ -5,17 +5,17 @@
 --   RoomName      (string)   filtered name chosen by the creator ("" when none)
 --   JoinCode      (string)   6-character code to join this room ("" when none)
 --   Private       (boolean)  private rooms are only joinable by code
---   HostUserId    (number)   the room's host, 0 when there is none
+--   HostUserId    (number)   who is host right now, 0 when there is none
 -- The folder's presence is also how clients know they are in a room server.
 --
 -- Where the state comes from:
 --   reserved server (created in the Lounge)  its RoomRecord; the creator is host
---   Studio                                   defaults; the first player to join is host
---   anything else                            defaults; no host, the host seat stays locked
+--   anything else (Studio too)               defaults; the first player to join is host
+-- When the host leaves, ModerationService passes the room on. Whoever created the room is
+-- host again when they come back.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Environments = require(ReplicatedStorage.Shared.Config.Environments)
 local Activities = require(ReplicatedStorage.Shared.Config.Activities)
@@ -45,6 +45,15 @@ end
 function RoomStateService.isHost(player: Player): boolean
 	local host = RoomStateService.hostUserId()
 	return host ~= 0 and player.UserId == host
+end
+
+-- The host, or one of the mods (Player attribute HR_Mod, set by ModerationService).
+function RoomStateService.isStaff(player: Player): boolean
+	return RoomStateService.isHost(player) or player:GetAttribute("HR_Mod") == true
+end
+
+function RoomStateService.setHost(userId: number)
+	folder:SetAttribute("HostUserId", userId)
 end
 
 local function loadRecord(): RoomRecords.Record?
@@ -93,22 +102,36 @@ end
 
 -- Called by SeatService before it seats a joining player, so the host is known first.
 function RoomStateService.onJoin(player: Player)
-	if not record and RunService:IsStudio() and RoomStateService.hostUserId() == 0 then
-		folder:SetAttribute("HostUserId", player.UserId)
-		Log.info("Room", `Studio: {player.Name} is the host for this test`)
+	if record then
+		if record.hostUserId == player.UserId and not RoomStateService.isHost(player) then
+			local standIn = Players:GetPlayerByUserId(RoomStateService.hostUserId())
+			RoomStateService.setHost(player.UserId)
+			if standIn then
+				NetServer.fire(
+					"Moderation_Notice",
+					standIn,
+					`{player.DisplayName} is back, so they're the host again.`,
+					"host"
+				)
+			end
+		end
+	elseif RoomStateService.hostUserId() == 0 then
+		RoomStateService.setHost(player.UserId)
+		Log.info("Room", `no room record: {player.Name} is the host`)
 	end
 end
 
 -- Public rooms report themselves to the Lounge browser (RoomIndex).
 local function startListing(current: RoomRecords.Record, activityId: string)
 	local function entry(): RoomIndex.Entry
+		local host = Players:GetPlayerByUserId(RoomStateService.hostUserId())
 		return {
 			id = current.privateServerId,
 			name = current.name,
 			environmentId = environment.id,
 			activityId = activityId,
-			hostUserId = current.hostUserId,
-			hostName = current.hostName,
+			hostUserId = if host then host.UserId else current.hostUserId,
+			hostName = if host then host.Name else current.hostName,
 			players = #Players:GetPlayers(),
 			maxPlayers = Players.MaxPlayers,
 			updatedAt = os.time(),
@@ -169,12 +192,6 @@ function RoomStateService.start()
 			RoomRecords.remove(current)
 		end)
 	end
-	Players.PlayerRemoving:Connect(function(player)
-		-- The host keeps the host seat reserved and can come back with the room code.
-		if RoomStateService.isHost(player) then
-			Log.info("Room", "host left")
-		end
-	end)
 end
 
 return RoomStateService

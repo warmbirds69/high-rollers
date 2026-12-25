@@ -1,9 +1,10 @@
 --!nonstrict
 -- Room header at the top centre (the references' room title block):
---   [host avatar] crown Room name                              | [Take a table seat] [Leave]
+--   [host avatar] crown Room name                              | [seat buttons] [Leave]
 --                 Hosted by X · Code K7M2QA · 4/9 seated · 2/16 watching
 -- Everything shown is live. Moving is a request; the server decides and the header
--- updates only when the server has moved you.
+-- updates only when the server has moved you. The host and mods get Quick seat / Unseat and
+-- Change seat; everyone else gets Raise hand while they're in the audience.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,6 +25,8 @@ local ProfileCard = require(script.Parent.ProfileCard)
 local SeatPicker = require(script.Parent.SeatPicker)
 local ShopPanel = require(script.Parent.ShopPanel)
 local ChipRules = require(ReplicatedStorage.Shared.Room.ChipRules)
+local RaisedHands = require(ReplicatedStorage.Shared.Room.RaisedHands)
+local RoomContext = require(script.Parent.Parent.Parent.Controllers.RoomContext)
 local VoiceController = require(script.Parent.Parent.Parent.Controllers.VoiceController)
 
 export type Options = {
@@ -40,6 +43,7 @@ local REFUSED_TEXT = {
 	Full = "No free seats right now.",
 	Invalid = "That seat isn't available.",
 	InMatch = "You're in a game. Press Leave game first.",
+	StaffOnly = "Raise your hand and the host or a mod will seat you.",
 }
 
 local RoomHeader = {}
@@ -118,6 +122,11 @@ function RoomHeader.new(options: Options)
 	Tooltip.attach(unseat.Instance, "Move to the audience")
 	local quickSeat = Button.new({ text = "Quick seat", variant = "primary", art = "seat", layoutOrder = 5 })
 	Tooltip.attach(quickSeat.Instance, "Sit in any open seat at the table")
+	local raiseHand = Button.new({ text = "Raise hand", variant = "primary", art = "hand", layoutOrder = 5 })
+	Tooltip.attach(raiseHand.Instance, "Ask the host for a seat at the table")
+	local lowerHand =
+		Button.new({ text = "Lower hand", variant = "secondary", art = "hand", layoutOrder = 5 })
+	Tooltip.attach(lowerHand.Instance, "Your hand is up. Lower it to leave the line")
 	local changeSeat =
 		Button.new({ text = "Change seat", variant = "secondary", art = "grid", layoutOrder = 6 })
 	Tooltip.attach(changeSeat.Instance, "Pick a table seat or watch from the audience")
@@ -189,6 +198,8 @@ function RoomHeader.new(options: Options)
 			chipPill,
 			unseat.Instance,
 			quickSeat.Instance,
+			raiseHand.Instance,
+			lowerHand.Instance,
 			changeSeat.Instance,
 			leave.Instance,
 		},
@@ -279,10 +290,13 @@ function RoomHeader.new(options: Options)
 		local atTable = type(spot) == "string" and string.sub(spot, 1, 6) == "table:"
 		-- In a table game you stay in your seat until it ends or you leave the game.
 		local inMatch = player:GetAttribute("HR_InMatch") == true
-		unseat.Instance.Visible = atTable and not inMatch
-		quickSeat.Instance.Visible = not atTable and not inMatch
-		-- Picking a specific seat is a host tool (moderators later).
-		changeSeat.Instance.Visible = hostId ~= 0 and hostId == player.UserId and not inMatch
+		local staff = RoomContext.isStaff(player)
+		local handUp = player:GetAttribute(RaisedHands.ATTRIBUTE) ~= nil
+		unseat.Instance.Visible = staff and atTable and not inMatch
+		quickSeat.Instance.Visible = staff and not atTable and not inMatch
+		changeSeat.Instance.Visible = staff and not inMatch
+		raiseHand.Instance.Visible = not staff and not atTable and not handUp
+		lowerHand.Instance.Visible = not staff and not atTable and handUp
 		leave.Instance.Visible = not inMatch
 		-- Players in a match get the slim match strip here instead (BluffHud).
 		root.Visible = not inMatch and not ScreenState.HideRoomHeader:get()
@@ -293,6 +307,12 @@ function RoomHeader.new(options: Options)
 	end)
 	quickSeat.Activated:Connect(function()
 		NetClient.fire("Seat_Request", { kind = "table", quick = true })
+	end)
+	raiseHand.Activated:Connect(function()
+		NetClient.fire("Hand_Raise", true)
+	end)
+	lowerHand.Activated:Connect(function()
+		NetClient.fire("Hand_Raise", false)
 	end)
 	changeSeat.Activated:Connect(function()
 		SeatPicker.backTo = nil
@@ -311,7 +331,9 @@ function RoomHeader.new(options: Options)
 		leave:setLoading(false)
 	end)
 
-	player:GetAttributeChangedSignal("HR_Spot"):Connect(refresh)
+	for _, name in { "HR_Spot", "HR_Mod", RaisedHands.ATTRIBUTE } do
+		player:GetAttributeChangedSignal(name):Connect(refresh)
+	end
 	NetClient.on("Seat_Refused", function(reason: string)
 		Toast.show(REFUSED_TEXT[reason] or "You can't move there right now.", "error", 3)
 	end)

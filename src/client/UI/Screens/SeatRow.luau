@@ -12,6 +12,7 @@ local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Chunky = require(script.Parent.Parent.Core.Chunky)
 local Layers = require(script.Parent.Parent.Core.Layers)
+local RoomContext = require(script.Parent.Parent.Parent.Controllers.RoomContext)
 local ScreenState = require(script.Parent.Parent.Core.ScreenState)
 local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
@@ -122,10 +123,14 @@ function SeatRow.new(options: Options)
 			local userId = seat:GetAttribute("HR_OccupantUserId")
 			if type(userId) == "number" and userId ~= 0 then
 				local isHost = userId == hostId
+				local person = Players:GetPlayerByUserId(userId)
 				local avatar = Avatar.new({
 					userId = userId,
 					size = AVATAR_SIZE,
-					role = if isHost then "Host" else nil,
+					role = if isHost
+						then "Host"
+						elseif person and RoomContext.isMod(person) then "Mod"
+						else nil,
 					layoutOrder = 2,
 				})
 				local karma = KarmaPill.new({ userId = userId, hideZero = true })
@@ -173,6 +178,7 @@ function SeatRow.new(options: Options)
 	-- Titles change live when someone equips one.
 	local function watchTitle(player: Player)
 		player:GetAttributeChangedSignal(Cosmetics.ATTRIBUTE.title):Connect(schedule)
+		player:GetAttributeChangedSignal("HR_Mod"):Connect(schedule)
 	end
 	for _, player in Players:GetPlayers() do
 		watchTitle(player)

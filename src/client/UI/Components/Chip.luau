@@ -1,6 +1,7 @@
 --!nonstrict
 -- Small rounded tag: categories, room state, role names, filters.
--- Tones: neutral (charcoal), gold (featured), purple (state / selected), danger (full, banned).
+-- Tones: neutral (charcoal), gold (featured), purple (state / selected), danger (full,
+-- banned), blue (mods).
 -- A removable chip shows an x and fires Removed (used for selected categories).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,7 +12,7 @@ local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local Interact = require(script.Parent.Parent.Core.Interact)
 
-export type Tone = "neutral" | "gold" | "purple" | "danger"
+export type Tone = "neutral" | "gold" | "purple" | "danger" | "blue"
 
 export type Props = {
 	text: string,
@@ -49,6 +50,12 @@ local TONES: { [Tone]: ToneColors } = {
 		fillAlpha = 0.85,
 		text = Theme.Color.DangerSoft,
 		stroke = Theme.Color.Danger,
+	},
+	blue = {
+		fill = Theme.Color.Blue,
+		fillAlpha = 0,
+		text = Color3.new(1, 1, 1),
+		stroke = Theme.Color.Blue,
 	},
 }
 

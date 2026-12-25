@@ -38,7 +38,7 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
    chips, the room bar and the Play Game button come back.
 6. Click a player as the host: **Make mod**. They get the Play Game button too (only that; the other
    host tools stay yours). It lasts until the server closes. **Remove mod** takes it back.
-7. If neither the host nor a mod is in the room, anyone can pick a game.
+7. Regular players never see the button. When the host leaves, someone else becomes host (TESTING-MODS-AND-HANDS.md).
 
 ## Using it in a new map
 Nothing to set up for a normal table: the game finds the middle and the free space from the

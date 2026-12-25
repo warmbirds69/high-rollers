@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local EconomyRules = require(ReplicatedStorage.Shared.Economy.EconomyRules)
+local RaisedHands = require(ReplicatedStorage.Shared.Room.RaisedHands)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
@@ -140,6 +141,31 @@ function TopBar.new(): TopBar
 
 	local countLabel = Style.text("Button", "0", { Name = "Count", LayoutOrder = 2 })
 	Chunky.ink(countLabel)
+	-- How many people in the audience have a hand up.
+	local handsLabel = Style.text("Label", "", {
+		TextColor3 = Color3.new(1, 1, 1),
+		TextSize = 12,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	local handsBadge: Frame = Create("Frame", {
+		Name = "HandsUp",
+		BackgroundColor3 = Theme.Color.Danger,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.fromOffset(20, 20),
+		Visible = false,
+		Children = { Style.corner(Theme.Radius.Pill), Chunky.outline(2), handsLabel },
+	})
+	-- The button's right end, so the badge sits on its top right corner.
+	local playersEnd: Frame = Create("Frame", {
+		Name = "End",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(0, 6, 1, 0),
+		LayoutOrder = 3,
+		Children = { handsBadge },
+	})
 	local players: TextButton = Create("TextButton", {
 		Name = "Players",
 		Text = "",
@@ -158,7 +184,7 @@ function TopBar.new(): TopBar
 			Style.spacer(2, 1, 0),
 			Style.art("players", 30, { LayoutOrder = 1 }),
 			countLabel,
-			Style.spacer(6, 1, 3),
+			playersEnd,
 			Style.corner(Theme.Radius.Control),
 		},
 	})
@@ -170,12 +196,33 @@ function TopBar.new(): TopBar
 	local function updateCount()
 		countLabel.Text = tostring(#Players:GetPlayers())
 	end
-	Players.PlayerAdded:Connect(updateCount)
+	local function updateHands()
+		local up = 0
+		for _, player in Players:GetPlayers() do
+			if player:GetAttribute(RaisedHands.ATTRIBUTE) ~= nil then
+				up += 1
+			end
+		end
+		handsBadge.Visible = up > 0
+		handsLabel.Text = tostring(up)
+	end
+	local function watchHand(player: Player)
+		player:GetAttributeChangedSignal(RaisedHands.ATTRIBUTE):Connect(updateHands)
+	end
+	Players.PlayerAdded:Connect(function(player)
+		watchHand(player)
+		updateCount()
+	end)
 	Players.PlayerRemoving:Connect(function()
 		-- PlayerRemoving fires before the player leaves the list.
 		task.defer(updateCount)
+		task.defer(updateHands)
 	end)
+	for _, player in Players:GetPlayers() do
+		watchHand(player)
+	end
 	updateCount()
+	updateHands()
 
 	local settings = tileIcon("settings", "settings", "Settings", "Settings")
 

@@ -37,6 +37,7 @@ Theme.Color = table.freeze({
 	Danger = c(Palette.Danger),
 	DangerSoft = c(Palette.DangerSoft),
 	Success = c(Palette.Success),
+	Blue = c(Palette.Blue),
 })
 
 -- 0 = opaque, 1 = invisible (Roblox convention)

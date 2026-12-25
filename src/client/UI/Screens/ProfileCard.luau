@@ -1,8 +1,8 @@
 --!nonstrict
 -- Small player card that pops up next to a name or avatar: picture, karma, the main
 -- action and how loud they sound to you. Clicking the top opens the full profile
--- (ProfilePanel). The ••• button lists everything else you can do, plus the host's
--- controls for the room host. Add friend, Block and View avatar use Roblox's own prompts;
+-- (ProfilePanel). The host and mods also get Quick seat / Unseat here. The ••• button lists
+-- everything else you can do, plus the host's and mods' controls for the room. Add friend, Block and View avatar use Roblox's own prompts;
 -- reporting only exists in the Roblox menu, so that entry says where to find it.
 --
 -- One card at a time. It closes on a click outside it or on Esc.
@@ -37,6 +37,9 @@ local KarmaPill = require(script.Parent.Parent.Components.KarmaPill)
 local RoomCamera = require(script.Parent.Parent.Parent.Controllers.RoomCamera)
 local PanelHost = require(script.Parent.PanelHost)
 local ProfilePanel = require(script.Parent.ProfilePanel)
+local RoomContext = require(script.Parent.Parent.Parent.Controllers.RoomContext)
+local HostActions = require(ReplicatedStorage.Shared.Room.HostActions)
+local Seating = require(ReplicatedStorage.Shared.Room.Seating)
 
 local ProfileCard = {}
 
@@ -129,6 +132,42 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 	local target = Players:GetPlayerByUserId(userId)
 	local isMe = userId == localPlayer.UserId
 	local isHost = userId ~= 0 and userId == hostUserId()
+	local amHost = hostUserId() == localPlayer.UserId
+	local inRoom = ReplicatedStorage:FindFirstChild("HR_Room") ~= nil
+	-- Host and mod tools for this player (the server checks again).
+	local canManage = inRoom
+		and target ~= nil
+		and not isMe
+		and not isHost
+		and RoomContext.isStaff(localPlayer)
+
+	local busy = false
+	local function run(actionName: string, after: (() -> ())?)
+		if busy then
+			return
+		end
+		busy = true
+		task.spawn(function()
+			local ok, result =
+				pcall(NetClient.invoke, "Host_Action", { action = actionName, userId = userId })
+			busy = false
+			if token ~= myToken then
+				return
+			end
+			if ok and type(result) == "table" and result.ok then
+				if after then
+					after()
+				end
+			else
+				local message = if ok
+						and type(result) == "table"
+						and type(result.message) == "string"
+					then result.message
+					else "That didn't work. Try again in a moment."
+				Toast.show(message, "error", 3)
+			end
+		end)
+	end
 
 	local holder: Frame = Create("Frame", {
 		Name = "ProfileCard",
@@ -214,6 +253,12 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 				else nil,
 			if isHost
 				then Chip.new({ text = "Host", tone = "gold", icon = "crown", layoutOrder = 1 }).Instance
+				elseif target and inRoom and RoomContext.isMod(target) then Chip.new({
+					text = "Mod",
+					tone = "blue",
+					icon = "shield",
+					layoutOrder = 1,
+				}).Instance
 				else nil,
 		},
 	})
@@ -356,8 +401,49 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		SeatPicker.open(userId)
 	end
 
+	-- Seat or unseat this player, whichever fits where they are now.
+	local manageSeat: Frame? = nil
+	if canManage and target then
+		local quick = Button.new({
+			text = "Quick seat",
+			variant = "primary",
+			art = "seat",
+			width = UDim.new(1, 0),
+		})
+		quick.Activated:Connect(function()
+			run("moveSeat", ProfileCard.close)
+		end)
+		local unseat = Button.new({
+			text = "Unseat",
+			variant = "danger",
+			art = "players",
+			width = UDim.new(1, 0),
+		})
+		unseat.Activated:Connect(function()
+			run("toAudience", ProfileCard.close)
+		end)
+		local function showSeat()
+			local spot = Seating.decode(tostring(target:GetAttribute("HR_Spot") or ""))
+			local atTable = spot ~= nil and spot.kind == "table"
+			quick.Instance.Visible = not atTable
+			unseat.Instance.Visible = atTable
+		end
+		showSeat()
+		local conn = target:GetAttributeChangedSignal("HR_Spot"):Connect(showSeat)
+		holder.Destroying:Connect(function()
+			conn:Disconnect()
+		end)
+		manageSeat = Create("Frame", {
+			Name = "ManageSeat",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(WIDTH - 32, Theme.Size.ControlHeight),
+			LayoutOrder = 3,
+			Children = { quick.Instance, unseat.Instance },
+		})
+	end
+
 	local selfSeat: Frame? = nil
-	if isMe and ReplicatedStorage:FindFirstChild("HR_Room") and hostUserId() == localPlayer.UserId then
+	if isMe and inRoom and RoomContext.isStaff(localPlayer) then
 		local change = Button.new({
 			text = "Change seat",
 			variant = "secondary",
@@ -399,7 +485,6 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 	---------------------------------------------------------------- ••• menu
 	local menu: Frame? = nil
 	if target and dots then
-		local inRoom = ReplicatedStorage:FindFirstChild("HR_Room") ~= nil
 		local list: Frame = Create("Frame", {
 			Name = "Menu",
 			Active = true,
@@ -464,10 +549,10 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			)
 		end)
 
-		-- Host controls (room host only)
-		if inRoom and not isHost and hostUserId() == localPlayer.UserId then
+		-- Host and mod controls
+		if canManage then
 			menuLine(8).Parent = list
-			Style.text("Label", "HOST CONTROLS", {
+			Style.text("Label", if amHost then "HOST CONTROLS" else "MOD CONTROLS", {
 				LayoutOrder = 9,
 				TextColor3 = Theme.Color.Gold,
 				AutomaticSize = Enum.AutomaticSize.None,
@@ -475,33 +560,6 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 				Children = { Style.padding(0, 10) },
 				Parent = list,
 			})
-			local busy = false
-			local function run(actionName: string, after: (() -> ())?)
-				if busy then
-					return
-				end
-				busy = true
-				task.spawn(function()
-					local ok, result =
-						pcall(NetClient.invoke, "Host_Action", { action = actionName, userId = userId })
-					busy = false
-					if token ~= myToken then
-						return
-					end
-					if ok and type(result) == "table" and result.ok then
-						if after then
-							after()
-						end
-					else
-						local message = if ok
-								and type(result) == "table"
-								and type(result.message) == "string"
-							then result.message
-							else "That didn't work. Try again in a moment."
-						Toast.show(message, "error", 3)
-					end
-				end)
-			end
 			local function on(name: string): boolean
 				return target:GetAttribute(name) == true
 			end
@@ -515,8 +573,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			add("armchair", "Change seat", 12, nil, function()
 				openPicker()
 			end)
-			-- Mods can pick the table's game, like the host.
-			local _, mod = add("star", "Make mod", 13, nil, function()
+			local modItem, mod = add("shield", "Make mod", 13, nil, function()
 				run(if on("HR_Mod") then "modRemove" else "modAdd")
 			end)
 			local remove: (string) -> ()
@@ -526,7 +583,8 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 				mod(if on("HR_Mod") then "Remove mod" else "Make mod")
 				remove(if confirming then "Tap to confirm" else "Remove from room")
 			end
-			_, remove = add("door-open", "Remove from room", 14, Theme.Color.DangerSoft, function()
+			local removeItem
+			removeItem, remove = add("door-open", "Remove from room", 14, Theme.Color.DangerSoft, function()
 				if not confirming then
 					confirming = true
 					refresh()
@@ -540,6 +598,8 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 				end
 				run("remove", ProfileCard.close)
 			end)
+			modItem.Visible = amHost or not HostActions.isHostOnly("modAdd")
+			removeItem.Visible = amHost or not HostActions.isHostOnly("remove")
 			refresh()
 			for _, name in { "HR_ChatMuted", "HR_VoiceMuted", "HR_Mod" } do
 				local conn = target:GetAttributeChangedSignal(name):Connect(refresh)
@@ -563,6 +623,7 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			Style.padding(16, 16, 16, 16),
 			Style.list(Enum.FillDirection.Vertical, 12, Enum.HorizontalAlignment.Left),
 			header,
+			manageSeat,
 			comment,
 			voiceRow,
 			customize,
