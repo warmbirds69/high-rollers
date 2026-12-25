@@ -19,6 +19,9 @@
 -- shine sweeping over it now and then, and a soft jingle.
 -- Clicking it opens that profile.
 --
+-- Pictures: the button in the input bar opens PicturePanel (for players with the Pictures
+-- pass; it opens the shop for others). The server sends each picture to who may see it.
+--
 -- Every row uses fixed pixel widths with AutomaticSize Y, so wrapped text always grows
 -- its row instead of being cut off.
 
@@ -40,10 +43,15 @@ local ScreenState = require(script.Parent.Parent.Core.ScreenState)
 local Viewport = require(script.Parent.Parent.Core.Viewport)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
 local IconButton = require(script.Parent.Parent.Components.IconButton)
+local Picture = require(script.Parent.Parent.Components.Picture)
+local PictureIcon = require(script.Parent.Parent.Components.PictureIcon)
+local PicturePicker = require(script.Parent.Parent.Components.PicturePicker)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local ProfileCard = require(script.Parent.ProfileCard)
 local ProfilePanel = require(script.Parent.ProfilePanel)
+local PicturePanel = require(script.Parent.PicturePanel)
 local BoardRules = require(ReplicatedStorage.Shared.Social.BoardRules)
+local PictureRules = require(ReplicatedStorage.Shared.Social.PictureRules)
 local Sfx = require(script.Parent.Parent.Parent.Controllers.Sfx)
 
 local ChatPanel = {}
@@ -63,6 +71,7 @@ local BANNER_H = 30
 local MAX_ROWS = 120
 local GROUP_SECONDS = 120
 local MAX_LENGTH = 200
+local PICTURE = 200 -- posted pictures are squares this big, or less in a narrower column
 local REPLY_PREFIX = "hr.reply:"
 
 local SHADOW = Color3.new(0, 0, 0)
@@ -216,13 +225,51 @@ function ChatPanel.new(): ChatPanel
 		arrow.Size = UDim2.fromOffset(34, 34) -- the chevron fills only the middle of its cell
 	end
 
+	local addPicture =
+		IconButton.new({ icon = "plus", accessibleName = "SendPicture", variant = "ghost", size = 36 })
+	addPicture.Instance.AnchorPoint = Vector2.new(1, 0.5)
+	addPicture.Instance.Position = UDim2.new(1, -46, 0.5, 0)
+	local plus = addPicture.Instance:FindFirstChild("Icon")
+	if plus and plus:IsA("ImageLabel") then
+		plus.Visible = false -- the atlas has no picture icon, so it is drawn
+	end
+	PictureIcon.new(24, nil, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Parent = addPicture.Instance,
+	})
+	addPicture.Activated:Connect(PicturePanel.open)
+	local function showPictureButton()
+		local room = ReplicatedStorage:FindFirstChild("HR_Room")
+		local off = room ~= nil and room:GetAttribute(PictureRules.OFF_ATTRIBUTE) == true
+		local shown = not off and PicturePicker.access() ~= "none"
+		addPicture.Instance.Visible = shown
+		input.Size = UDim2.new(1, if shown then -102 else -62, 1, 0)
+	end
+	PicturePicker.watchAccess(showPictureButton)
+	task.spawn(function()
+		local room = ReplicatedStorage:WaitForChild("HR_Room", 30)
+		if room then
+			room:GetAttributeChangedSignal(PictureRules.OFF_ATTRIBUTE):Connect(showPictureButton)
+			showPictureButton()
+		end
+	end)
+	showPictureButton()
+
 	local inputBar: Frame = Create("Frame", {
 		Name = "InputBar",
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
 		Size = UDim2.new(1, 0, 0, INPUT_H),
 		BackgroundColor3 = Theme.Color.Panel,
-		Children = { Style.corner(Theme.Radius.Card), Chunky.outline(), ring, input, send.Instance },
+		Children = {
+			Style.corner(Theme.Radius.Card),
+			Chunky.outline(),
+			ring,
+			input,
+			addPicture.Instance,
+			send.Instance,
+		},
 	})
 
 	local bannerText = shadowed(Style.text("Meta", "", {
@@ -457,6 +504,55 @@ function ChatPanel.new(): ChatPanel
 		})
 	end
 
+	-- Name and time above a message.
+	local function messageHeader(name: string, color: Color3): Frame
+		return Create("Frame", {
+			Name = "Header",
+			LayoutOrder = 1,
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(TEXT_W, 18),
+			Children = {
+				Style.list(
+					Enum.FillDirection.Horizontal,
+					6,
+					Enum.HorizontalAlignment.Left,
+					Enum.VerticalAlignment.Center
+				),
+				if color == Theme.Color.Gold
+					then Style.icon("crown", 14, Theme.Color.Gold, { LayoutOrder = 0 })
+					else nil,
+				shadowed(
+					Style.text("BodyStrong", name, { Name = "UserName", LayoutOrder = 1, TextColor3 = color })
+				),
+				shadowed(Style.text("Meta", clock(), { LayoutOrder = 2 })),
+			},
+		})
+	end
+
+	-- The small button over a hovered row's top-right corner.
+	local function floatingPill(text: string): TextButton
+		return Create("TextButton", {
+			Name = text,
+			Visible = false,
+			ZIndex = 3,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 0, 0, 0),
+			Size = UDim2.fromOffset(0, 24),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundColor3 = Theme.Color.CardRaised,
+			AutoButtonColor = true,
+			FontFace = Theme.Font.Meta,
+			TextSize = Theme.TextSize.Meta,
+			TextColor3 = Theme.Color.Text,
+			Text = text,
+			Children = {
+				Style.corner(Theme.Radius.Pill),
+				Style.padding(0, 10, 0, 10),
+				Style.stroke(Theme.Color.Line),
+			},
+		})
+	end
+
 	local function userLine(id: string, userId: number, name: string, text: string, quoted: Record?)
 		local now = os.clock()
 		local continued = quoted == nil
@@ -476,33 +572,7 @@ function ChatPanel.new(): ChatPanel
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Children = {
 				Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 1) }),
-				if continued
-					then nil
-					else Create("Frame", {
-						Name = "Header",
-						LayoutOrder = 1,
-						BackgroundTransparency = 1,
-						Size = UDim2.fromOffset(TEXT_W, 18),
-						Children = {
-							Style.list(
-								Enum.FillDirection.Horizontal,
-								6,
-								Enum.HorizontalAlignment.Left,
-								Enum.VerticalAlignment.Center
-							),
-							if color == Theme.Color.Gold
-								then Style.icon("crown", 14, Theme.Color.Gold, { LayoutOrder = 0 })
-								else nil,
-							shadowed(
-								Style.text(
-									"BodyStrong",
-									name,
-									{ Name = "UserName", LayoutOrder = 1, TextColor3 = color }
-								)
-							),
-							shadowed(Style.text("Meta", clock(), { LayoutOrder = 2 })),
-						},
-					}),
+				if continued then nil else messageHeader(name, color),
 				shadowed(Style.text("Body", text, {
 					Name = "Text",
 					LayoutOrder = 2,
@@ -545,26 +615,7 @@ function ChatPanel.new(): ChatPanel
 			end
 		end
 
-		local replyButton: TextButton = Create("TextButton", {
-			Name = "Reply",
-			Visible = false,
-			ZIndex = 3,
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, 0, 0, 0),
-			Size = UDim2.fromOffset(0, 24),
-			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundColor3 = Theme.Color.CardRaised,
-			AutoButtonColor = true,
-			FontFace = Theme.Font.Meta,
-			TextSize = Theme.TextSize.Meta,
-			TextColor3 = Theme.Color.Text,
-			Text = "Reply",
-			Children = {
-				Style.corner(Theme.Radius.Pill),
-				Style.padding(0, 10, 0, 10),
-				Style.stroke(Theme.Color.Line),
-			},
-		})
+		local replyButton = floatingPill("Reply")
 
 		-- The stack holds the quote and message; the reply pill floats over the row's
 		-- top-right corner as a sibling, so it never takes a layout slot.
@@ -619,6 +670,89 @@ function ChatPanel.new(): ChatPanel
 		push(row, id)
 	end
 
+	-- A picture someone posted (ChatPictures). It has no words, so it can't be replied to.
+	type Posted = { number: number, by: number, display: string, image: number }
+	local function pictureLine(data: Posted)
+		last = nil
+		local avatar = Avatar.new({ userId = data.by, size = AVATAR }).Instance
+		local header = messageHeader(data.display, nameColor(data.by))
+		local remove = floatingPill("Remove")
+		local row: ImageButton = Create("ImageButton", {
+			Name = `Picture_{data.number}`,
+			AutoButtonColor = false,
+			Image = "",
+			BackgroundColor3 = Theme.Color.Base,
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(ROW_W, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Children = {
+				Style.corner(Theme.Radius.Control),
+				Style.padding(5, ROW_PAD_X, 3, ROW_PAD_X),
+				avatar,
+				Create("Frame", {
+					Name = "Content",
+					BackgroundTransparency = 1,
+					Position = UDim2.fromOffset(GUTTER, 0),
+					Size = UDim2.fromOffset(TEXT_W, 0),
+					AutomaticSize = Enum.AutomaticSize.Y,
+					Children = {
+						Style.list(Enum.FillDirection.Vertical, 4),
+						header,
+						Picture.new(data.image, math.min(PICTURE, TEXT_W), { LayoutOrder = 2 }),
+					},
+				}),
+				remove,
+			},
+		})
+		ProfileCard.attach(avatar, data.by)
+		ProfileCard.attach(header:FindFirstChild("UserName"), data.by)
+		local function setHover(on: boolean)
+			row.BackgroundTransparency = if on then 0.45 else 1
+			local isMod = localPlayer:GetAttribute("HR_Mod") == true
+			remove.Visible = on and PictureRules.mayRemove(localPlayer.UserId, isMod, hostUserId(), data.by)
+		end
+		row.MouseEnter:Connect(function()
+			setHover(true)
+		end)
+		row.MouseLeave:Connect(function()
+			setHover(false)
+		end)
+		if touchOnly then
+			row.Activated:Connect(function()
+				setHover(not remove.Visible)
+			end)
+		end
+		remove.Activated:Connect(function()
+			local ok, result = pcall(NetClient.invoke, "Picture_Remove", data.number)
+			if not (ok and type(result) == "table" and result.ok) then
+				local message = if ok and type(result) == "table" then result.message else nil
+				Toast.show(message or "That didn't work. Try again in a moment.", "error", 3)
+			end
+		end)
+		push(row)
+	end
+
+	local function dropRow(name: string)
+		for i = #rows, 1, -1 do
+			if rows[i].frame.Name == name then
+				rows[i].frame:Destroy()
+				table.remove(rows, i)
+			end
+		end
+	end
+
+	NetClient.on("Picture_Show", function(data: Posted)
+		if not ProfilePanel.blockedUsers()[data.by] then
+			pictureLine(data)
+			if data.by ~= localPlayer.UserId then
+				received:Fire()
+			end
+		end
+	end)
+	NetClient.on("Picture_Gone", function(number: number)
+		dropRow(`Picture_{number}`)
+	end)
+
 	-- A new profile comment: a white card with the writer, whose profile, the text and badge.
 	type Announcement = {
 		userId: number,
@@ -627,6 +761,7 @@ function ChatPanel.new(): ChatPanel
 		display: string,
 		badge: string,
 		text: string,
+		image: number?,
 	}
 	local function commentLine(data: Announcement)
 		local badge = BoardRules.badge(data.badge)
@@ -674,9 +809,12 @@ function ChatPanel.new(): ChatPanel
 								TextColor3 = dark,
 							})
 							else nil,
+						if data.image
+							then Picture.new(data.image, math.min(PICTURE, TEXT_W), { LayoutOrder = 4 })
+							else nil,
 						Create("Frame", {
 							Name = "Badge",
-							LayoutOrder = 4,
+							LayoutOrder = 5,
 							BackgroundTransparency = 1,
 							Size = UDim2.fromOffset(TEXT_W, 20),
 							Children = {
@@ -718,12 +856,7 @@ function ChatPanel.new(): ChatPanel
 		end
 	end)
 	NetClient.on("Board_Retract", function(userId: number, by: number)
-		for i = #rows, 1, -1 do
-			if rows[i].frame.Name == `Comment_{userId}_{by}` then
-				rows[i].frame:Destroy()
-				table.remove(rows, i)
-			end
-		end
+		dropRow(`Comment_{userId}_{by}`)
 	end)
 
 	---------------------------------------------------------------- TextChatService

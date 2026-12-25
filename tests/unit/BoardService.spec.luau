@@ -7,6 +7,7 @@ local BoardRules = require("../../src/shared/Social/BoardRules")
 local Signal = require("../../src/shared/Util/Signal")
 
 local SOURCE = fs.readFile("src/server/common/BoardService.luau")
+local ACCESS = fs.readFile("src/server/common/ChatAccess.luau")
 
 -- Shared by every server: the store and the time.
 local function newWorld()
@@ -34,8 +35,16 @@ end
 local function newServer(world, isStudio: boolean?)
 	local joined, leaving = Signal.new(), Signal.new()
 	local handlers, here = {}, {}
-	local server =
-		{ handlers = handlers, silent = {}, credits = {}, notices = 0, announced = {}, retracted = {} }
+	local server = {
+		handlers = handlers,
+		silent = {},
+		passes = {},
+		noPictures = {},
+		credits = {},
+		notices = 0,
+		announced = {},
+		retracted = {},
+	}
 	local none = function() end
 	local services = {
 		DataStoreService = {
@@ -114,6 +123,18 @@ local function newServer(world, isStudio: boolean?)
 		},
 		script = {
 			Parent = {
+				PictureService = {
+					maySee = function(player)
+						return not server.noPictures[player.UserId]
+					end,
+					problem = function(player)
+						return if server.passes[player.UserId] then nil else "no pass"
+					end,
+					check = function(id)
+						task.wait()
+						return if id == 404 then "not a picture" else nil
+					end,
+				},
 				EconomyService = {
 					spendCredits = function(player, amount)
 						if server.credits[player] < amount then
@@ -148,6 +169,7 @@ local function newServer(world, isStudio: boolean?)
 			end,
 		},
 	}
+	env.script.Parent.ChatAccess = luau.load(luau.compile(ACCESS), { environment = env })()
 	local service = luau.load(luau.compile(SOURCE), { environment = env })()
 	service.init()
 	service.start()
@@ -165,8 +187,9 @@ local function newServer(world, isStudio: boolean?)
 	return server
 end
 
-local function say(server, player, userId: number, badge: string, text: string?)
-	return server.handlers.Board_Post(player, { userId = userId, badge = badge, text = text or "hello" })
+local function say(server, player, userId: number, badge: string, text: string?, image: number?)
+	local request = { userId = userId, badge = badge, text = text or "hello", image = image }
+	return server.handlers.Board_Post(player, request)
 end
 
 return function()
@@ -288,6 +311,44 @@ return function()
 			a.announced = {}
 			H.equal(say(a, writer, 1, "respect").ok, false, "refused")
 			H.equal(next(a.announced), nil, "refused comments are not announced")
+		end)
+
+		H.test("a picture needs the pass, and shares the minute with words", function()
+			local world = newWorld()
+			local a = newServer(world)
+			a.join(1, 0)
+			a.join(5, 0)
+			local writer = a.join(2, 500)
+			H.equal(say(a, writer, 1, "respect", "look", 77).ok, false, "no pass")
+			a.passes[2] = true
+			H.equal(say(a, writer, 1, "respect", "look", 404).ok, false, "not a picture")
+			H.equal(a.credits[writer], 500, "nothing paid")
+			H.equal(say(a, writer, 1, "respect", "", 77).ok, true, "a picture without words, at once")
+			H.equal(a.credits[writer], 450, "paid")
+			H.equal(say(a, writer, 5, "respect", "", 77).ok, false, "a minute between pictures too")
+			H.equal(world.data.u_1.comments[1].image, 77, "stored")
+		end)
+
+		H.test("a picture is hidden from players who may not see it", function()
+			local world = newWorld()
+			local a = newServer(world)
+			a.join(1, 0)
+			local writer, viewer, silent = a.join(2, 500), a.join(3, 0), a.join(4, 0)
+			a.passes[2] = true
+			a.noPictures[3] = true
+			a.silent[4] = true
+			say(a, writer, 1, "respect", "look", 77)
+			task.wait(0.05)
+			H.equal(a.announced[1].image, 77, "owner sees it in chat")
+			H.equal(a.announced[3].image, nil, "not without content sharing")
+			H.equal(a.announced[3].text, "look", "but the words")
+			H.equal(a.announced[4].image, nil, "nor with chat off")
+			local request = { userId = 1, sort = "new", page = 1 }
+			local view = a.handlers.Board_Comments(viewer, request).comments[1]
+			H.equal(view.image, nil, "hidden on the profile")
+			H.equal(view.imageHidden, true, "and marked")
+			H.equal(a.handlers.Board_Comments(silent, request).comments[1].image, nil, "chat off")
+			H.equal(a.handlers.Board_Get(writer, 1).latest.image, 77, "the writer sees it")
 		end)
 
 		H.test("Studio tests work but save nothing", function()

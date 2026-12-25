@@ -17,6 +17,7 @@ for _, suite in
 		require("./Economy.spec"),
 		require("./Board.spec"),
 		require("./BoardService.spec"),
+		require("./Pictures.spec"),
 		require("./Joker.spec"),
 		require("./HandsOff.spec"),
 		require("./Meltdown.spec"),

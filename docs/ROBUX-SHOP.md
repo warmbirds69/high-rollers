@@ -1,9 +1,21 @@
 # Putting the Robux shop on sale
 
-The shop has one pass: **VIP** (id 2133358512, already in `Config/Passes.luau`). The shop shows
-"Coming soon" until you put it on sale on Roblox (step 4), because Roblox only lets the game's owner do that.
+The shop has two passes:
+- **VIP** (id 2133358512, already in `Config/Passes.luau`). The shop shows "Coming soon" until you
+  put it on sale on Roblox (step 4), because Roblox only lets the game's owner do that.
+- **Pictures** (post Roblox pictures in chat and in comments). It has no id yet, so in the live game
+  it is hidden and nobody can post pictures. Read the next part before you create it.
 
-Suggested price: **399 Robux**. You can change it on Roblox at any time; the shop always shows Roblox's price.
+## Before the Pictures pass goes live
+
+Roblox calls this "media sharing", and games that have it are only open to players aged 16 and up.
+Before you publish with the pass switched on, open Creator Hub > HIGH ROLLERS > the content
+maturity questionnaire and answer **yes** to media sharing. Leaving it out can get the game
+taken down. See https://create.roblox.com/docs/production/promotion/content-maturity
+
+## Creating a pass
+
+Suggested price for VIP: **399 Robux**. You can change it on Roblox at any time; the shop always shows Roblox's price.
 
 Do this once:
 1. Open https://create.roblox.com and click **Creations**, then **HIGH ROLLERS**.
@@ -20,5 +32,5 @@ Then publish both places (Lounge and Room).
 Leave Roblox's own "Free Trials" setting off or on as you like: a trial works for one visit, and
 nothing from a pass is saved, so it can't be kept afterwards.
 
-Rules this follows: Robux only buys these fixed looks. It never buys chips or Credits, and
+Rules this follows: Robux only buys these fixed looks and posting pictures. It never buys chips or Credits, and
 nothing is random.

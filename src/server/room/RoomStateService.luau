@@ -5,6 +5,7 @@
 --   RoomName      (string)   filtered name chosen by the creator ("" when none)
 --   JoinCode      (string)   6-character code to join this room ("" when none)
 --   Private       (boolean)  private rooms are only joinable by code
+--   PicturesOff   (boolean)  the host turned pictures in the chat off
 --   HostUserId    (number)   who is host right now, 0 when there is none
 -- MapSwitch adds MovingTo and NextMap. The map, name and privacy can change while the room is open.
 -- The folder's presence is also how clients know they are in a room server.
@@ -20,6 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Environments = require(ReplicatedStorage.Shared.Config.Environments)
 local Activities = require(ReplicatedStorage.Shared.Config.Activities)
+local PictureRules = require(ReplicatedStorage.Shared.Social.PictureRules)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local MapLoader = require(script.Parent.MapLoader)
@@ -84,7 +86,7 @@ end
 type Result = { ok: boolean, message: string? }
 
 -- Manage server: the host renames the room, or opens or closes it to the room list.
-local function edit(player: Player, request: { name: string?, private: boolean? }): Result
+local function edit(player: Player, request: { name: string?, private: boolean?, pictures: boolean? }): Result
 	if not RoomStateService.isHost(player) then
 		return { ok = false, message = "Only the host can do that." }
 	end
@@ -104,6 +106,9 @@ local function edit(player: Player, request: { name: string?, private: boolean? 
 		if record then
 			record.name = name
 		end
+	end
+	if request.pictures ~= nil then
+		folder:SetAttribute(PictureRules.OFF_ATTRIBUTE, not request.pictures)
 	end
 	if private ~= nil and record then
 		folder:SetAttribute("Private", private)
