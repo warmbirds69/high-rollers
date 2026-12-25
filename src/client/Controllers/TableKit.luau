@@ -577,8 +577,9 @@ function TableKit.new(name: string, clearArea: (number) -> (number, number))
 	end
 
 	-- The end of a match: the House Prize comes from the dealer's tray, chip by chip, while he
-	-- claps for the winner and the camera goes in on them.
-	function kit.celebrate(winner: number)
+	-- claps for the winner and the camera goes in on them. `height`: of what the game has lying
+	-- there, for the chips to land on.
+	function kit.celebrate(winner: number, height: number?)
 		kit.watchTable()
 		local s = stage :: Stage
 		local seat = seats[winner]
@@ -616,7 +617,7 @@ function TableKit.new(name: string, clearArea: (number) -> (number, number))
 				local goal = area.CFrame
 					* CFrame.new(
 						0.9 * ((i - 1) % 3 - 1),
-						area.Size.Y / 2 + CHIP_H / 2 + (i - 1) // 3 * CHIP_H,
+						area.Size.Y / 2 + (height or 0) + CHIP_H / 2 + (i - 1) // 3 * CHIP_H,
 						-area.Size.Z / 2 - 0.85
 					)
 					* UPRIGHT

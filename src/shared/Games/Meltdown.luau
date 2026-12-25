@@ -209,7 +209,7 @@ end
 
 -- How long the spark runs before it stops: longer the more has melted.
 function Meltdown.spinTime(risk: number): number
-	return if risk == 0 then 2 else 2.7 + math.min(1, risk * 1.6)
+	return if risk == 0 then 2.2 else 3.2 + math.min(1.4, risk * 2)
 end
 
 ---------------------------------------------------------------- AI players
