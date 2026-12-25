@@ -16,11 +16,13 @@ export type Service = {
 local Bootstrap = {}
 
 -- Confirms this server runs inside the configured experience and the expected place.
--- Catches a Universe id / Place id mix-up the first time the place is played.
-local function verifyIds(placeName: string)
+-- Catches a Universe id / Place id mix-up the first time the place is played. Returns false when
+-- these are the services of our other place: syncing the wrong project into a place leaves that
+-- one's old server folder behind, and it would answer requests with old code.
+local function verifyIds(placeName: string): boolean
 	if game.PlaceId == 0 then
 		Log.warn("Boot", "place is not published yet; skipping id check")
-		return
+		return true
 	end
 	if game.GameId ~= Places.UniverseId then
 		Log.warn(
@@ -29,7 +31,13 @@ local function verifyIds(placeName: string)
 		)
 	end
 	local kind = Places.kindOf(game.PlaceId)
-	if kind ~= placeName then
+	if kind ~= placeName and kind ~= "Unknown" then
+		Log.warn(
+			"Boot",
+			`not starting the {placeName} services: this is the {kind} place. Delete ServerScriptService.{placeName}.`
+		)
+		return false
+	elseif kind ~= placeName then
 		Log.warn(
 			"Boot",
 			`place id {game.PlaceId} is "{kind}" in Config/Places, but this is the {placeName} build`
@@ -37,10 +45,13 @@ local function verifyIds(placeName: string)
 	else
 		Log.info("Boot", `ids verified: universe {game.GameId}, {placeName} place {game.PlaceId}`)
 	end
+	return true
 end
 
 function Bootstrap.run(placeName: string, services: { [string]: Service }, order: { string })
-	verifyIds(placeName)
+	if not verifyIds(placeName) then
+		return
+	end
 	NetServer.init()
 	for _, name in order do
 		local service = services[name]

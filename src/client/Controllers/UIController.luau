@@ -15,6 +15,7 @@ local Icons = require(script.Parent.Parent.UI.Core.Icons)
 local Toast = require(script.Parent.Parent.UI.Components.Toast)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Places = require(ReplicatedStorage.Shared.Config.Places)
+local CardDecks = require(ReplicatedStorage.Shared.Config.CardDecks)
 local PanelHost = require(script.Parent.Parent.UI.Screens.PanelHost)
 local TopBar = require(script.Parent.Parent.UI.Screens.TopBar)
 local LeftRail = require(script.Parent.Parent.UI.Screens.LeftRail)
@@ -93,6 +94,7 @@ function UIController.start()
 	UIController.rail = rail
 	task.spawn(hideRobloxDuplicates)
 	watchDataStatus()
+	NetClient.on("Deck_Pictures", CardDecks.setPictures) -- on the backs of players' cards
 	NetClient.on("Moderation_Notice", function(text: string, kind: Toast.Kind)
 		if type(text) == "string" then
 			Toast.show(text, kind, 5)

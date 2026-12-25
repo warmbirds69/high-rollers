@@ -15,11 +15,13 @@ local services: { [string]: Bootstrap.Service } = {
 	CosmeticsService = require(Common.CosmeticsService),
 	EconomyService = require(Common.EconomyService),
 	PictureService = require(Common.PictureService),
+	CardPictures = require(Common.CardPictures),
 	BoardService = require(Common.BoardService),
 	VoiceService = require(Common.VoiceService),
 	RoomBrowserService = require(Common.RoomBrowserService),
 	RoomService = require(Common.RoomService),
 	MenuService = require(Lounge.MenuService),
+	LoungeShop = require(Lounge.LoungeShop) :: Bootstrap.Service,
 }
 
 Bootstrap.run("Lounge", services, {
@@ -30,9 +32,11 @@ Bootstrap.run("Lounge", services, {
 	"CosmeticsService",
 	"EconomyService",
 	"PictureService",
+	"CardPictures",
 	"BoardService",
 	"VoiceService",
 	"RoomBrowserService",
 	"RoomService",
 	"MenuService",
+	"LoungeShop",
 })

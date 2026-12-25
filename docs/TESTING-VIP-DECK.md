@@ -13,6 +13,8 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
 4. Dealer's Run and Meltdown: your STAY or LEAVE card, before and after it turns over. Hands Off: the card with your picture.
    Final Card: the card you grab turns gold.
 5. **Manage > change map**: the deck is the same on every map.
+6. **Lobby**: click your level at the top right > **Spend Credits in the shop** > **Robux shop**. Wear and
+   Picture work there too. The chip shop is only in rooms.
 
 ## Card picture (VIP and Pictures passes)
 1. With both passes, press **Picture** on the Gold Deck row, pick one and press **Put it on my cards**.

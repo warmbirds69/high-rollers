@@ -35,7 +35,7 @@ local list: { Pass } = {
 		image = 107465498265078,
 		perks = {
 			{ art = "seat", text = "Winged gold chair" },
-			{ art = "chip", text = "All your chips in gold" },
+			{ art = "chip", text = "All-gold chips" },
 			{ art = "cards", text = "Gold deck of cards" },
 			{ art = "aura", text = "Shining gold aura" },
 			{ art = "nametag", text = "VIP tag above you" },
