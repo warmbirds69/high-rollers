@@ -143,7 +143,8 @@ local function drinkPicture(item): GuiObject?
 	local tall = drink.spec.height
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 20
-	local middle = Vector3.new(0, tall / 2, 0)
+	-- The mug's handle sticks out to one side.
+	local middle = Vector3.new(if item.id == "drink_float" then 0.2 else 0, tall / 2, 0)
 	local far = tall * 3.2
 	camera.CFrame = CFrame.lookAt(middle + Vector3.new(0, 0.12, -1).Unit * far, middle)
 	camera.Parent = view

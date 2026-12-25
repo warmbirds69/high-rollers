@@ -10,8 +10,8 @@ the drinks into src/shared/Models/Drinks.rbxm.
 
 Every drink stands on y = 0 with its middle at the origin, in studs, and its label faces -Z.
 Liquids aren't modelled: the game draws them, so they can drain (client DrinkModels).
-The lids, straws, cans and boxes are plain parts, added by tools/models/drinks.luau.
-Everything here is soda or grape juice, is labelled that way and must look that way (Roblox rules).
+The slushie, the can, straws and ice cream are plain parts, added by tools/models/drinks.luau.
+Everything here is a soda or a slushie and must look it (Roblox rules).
 """
 
 import math
@@ -44,6 +44,45 @@ def lathe(outline, seg=80, wobble=None, closed=True):
     return verts, faces
 
 
+def join(*shapes):
+    verts, faces = [], []
+    for v, f in shapes:
+        faces += [tuple(len(verts) + i for i in face) for face in f]
+        verts += v
+    return verts, faces
+
+
+def bar(points, wide, deep, sides=14):
+    """A rounded bar through points in the XY plane: `wide` across Z, `deep` in the plane."""
+    verts, faces = [], []
+    for i, (x, y) in enumerate(points):
+        (ax, ay), (bx, by) = points[max(i - 1, 0)], points[min(i + 1, len(points) - 1)]
+        ln = math.hypot(bx - ax, by - ay)
+        nx, ny = -(by - ay) / ln, (bx - ax) / ln
+        for k in range(sides):
+            a = math.tau * k / sides
+            verts.append((x + nx * math.cos(a) * deep, y + ny * math.cos(a) * deep, math.sin(a) * wide))
+    for i in range(len(points) - 1):
+        for k in range(sides):
+            m = (k + 1) % sides
+            faces.append((i * sides + k, i * sides + m, (i + 1) * sides + m, (i + 1) * sides + k))
+    faces += [tuple(range(sides)), tuple(range((len(points) - 1) * sides, len(points) * sides))]
+    return verts, faces
+
+
+def spline(points, steps=8):
+    out, p = [], [points[0]] + points + [points[-1]]
+    for i in range(1, len(p) - 2):
+        for s in range(steps):
+            t = s / steps
+            out.append(tuple(
+                0.5 * (2 * p[i][d] + (p[i + 1][d] - p[i - 1][d]) * t
+                       + (2 * p[i - 1][d] - 5 * p[i][d] + 4 * p[i + 1][d] - p[i + 2][d]) * t * t
+                       + (3 * p[i][d] - p[i - 1][d] - 3 * p[i + 1][d] + p[i + 2][d]) * t ** 3)
+                for d in (0, 1)))
+    return out + [points[-1]]
+
+
 def patch(radius, y0, y1, half, uv):
     """A curved label of the given half angle facing -Z, showing the uv box (left, top, right, bottom)."""
     verts, faces, uvs, n = [], [], [], 28
@@ -58,18 +97,28 @@ def patch(radius, y0, y1, half, uv):
     return verts, faces, uvs
 
 
-# ------------------------------------------------------------------ the soda label (cup and can)
-models["MugLabel"] = patch(0.612, 0.52, 1.22, 0.62, (0, 0, 0.5, 1))
+# ------------------------------------------------------------------ the root beer float's mug
+def facets(a, r, y):
+    # Ten hollow panels up the side, fading out at the foot and below the smooth rim.
+    if r > 0.5 and 0.2 < y < 1.42:
+        fade = min(1, (y - 0.2) / 0.14, (1.42 - y) / 0.14)
+        r -= 0.05 * fade * (0.5 + 0.5 * math.cos(a * 10)) ** 0.7
+    return r, y
 
-# ------------------------------------------------------------------ the grape juice label (juice box)
-models["BottleLabel"] = patch(0.469, 0.26, 1.06, 1.05, (0.5, 0, 1, 1))
 
-# ------------------------------------------------------------------ the see-through cup (stretched to twice this size)
-models["FizzGlass"] = lathe(
-    [(0.001, 0.0), (0.2, 0.0), (0.225, 0.02), (0.232, 0.1), (0.24, 0.2), (0.285, 0.78), (0.275, 0.8), (0.25, 0.775),
-     (0.215, 0.7), (0.215, 0.24), (0.19, 0.19), (0.001, 0.18)],
-    48, lambda a, r, y: (r - (0.014 * (0.5 + 0.5 * math.cos(a * 8)) if r > 0.21 and 0.02 < y < 0.22 else 0), y), False,
+side = [(0.6, 0.2 + 1.22 * i / 14) for i in range(15)]
+models["MugGlass"] = join(
+    lathe(
+        [(0.001, 0.03), (0.42, 0.03), (0.47, 0.0), (0.6, 0.0), (0.66, 0.05), (0.66, 0.13), (0.61, 0.19)]
+        + side
+        + [(0.59, 1.5), (0.585, 1.66), (0.565, 1.69), (0.54, 1.66), (0.51, 1.5), (0.5, 0.26), (0.4, 0.2), (0.001, 0.2)],
+        120, facets, False,
+    ),
+    bar(spline([(0.55, 1.4), (0.74, 1.47), (0.96, 1.38), (1.05, 1.1), (1.02, 0.72), (0.88, 0.45), (0.7, 0.34), (0.55, 0.36)]), 0.115, 0.08),
 )
+
+# ------------------------------------------------------------------ the soda label (mug and can)
+models["MugLabel"] = patch(0.612, 0.52, 1.22, 0.62, (0, 0, 0.5, 1))
 
 
 # ------------------------------------------------------------------ the printed labels
@@ -106,7 +155,7 @@ def labels():
     middle(d, 256, 258, "SODA", 150, CREAM, 6)
     middle(d, 256, 372, "ICE COLD", 46, GOLD, 10)
     middle(d, 256, 432, "HIGH ROLLERS", 34, GOLD, 5)
-    # Juice: cream with a bunch of grapes.
+    # The right half is from an old juice drink; nothing uses it now. Juice: cream with a bunch of grapes.
     d.rectangle((512, 0, 1023, 511), CREAM)
     d.rectangle((512, 0, 1023, 26), GOLD)
     d.rectangle((512, 485, 1023, 511), GOLD)

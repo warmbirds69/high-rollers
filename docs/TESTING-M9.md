@@ -126,13 +126,15 @@ If the clink/chime makes no sound or prints a sound warning in Output, tell me a
 
 ## Drinks and treating the table
 
-Nothing here may look like alcohol (Roblox allows that only in 18+ games): cups with straws, juice
-boxes and cans, in the shop and in the rooms. No bar glasses, bottles, mugs with a head or swaying.
+Nothing here may look like alcohol (Roblox allows that only in 18+ games): cans, slushies
+and a root beer float with its ice cream. No bar glasses, bottles, plain mugs with a head or swaying,
+and no drinks standing about as decoration in the rooms.
 
 1. Open the Chip shop, **Drinks** tab. There are three: Fizz Pop (a little can of orange soda),
-   Giant Soda Cup and Giant Juice Box, each with a picture of the real model.
+   Giant Slushie and Root Beer Float, cheapest first, each with a picture of the real model.
 2. Buy one. It sits in your right hand. Click an empty part of the screen to drink, press Q to
-   raise it. The cup and the box stay nearly upright and you sip through the straw; the can tips up.
+   raise it. The slushie and the float stay nearly upright and you sip through the straw; the can tips
+   up. The slushie turns into a clear cup from the top down and the ice cream sinks with the soda.
 3. Sit at the table and press **Treat table** on any drink. One lands in front of everyone at the
    table (AI players too), everybody thumps it down at the same moment, drinks it and puts it down.
 4. If you were holding your own drink, it comes back afterwards with the same slurps left.

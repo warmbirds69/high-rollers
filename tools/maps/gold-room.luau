@@ -574,21 +574,7 @@ disc("Felt", 8.25, 0.02, TABLE_TOP + 0.02, C.Felt, PLASTIC, TableModel)
 disc("FeltRing", 5.88, 0.01, TABLE_TOP + 0.03, C.FeltLine, PLASTIC, TableModel)
 disc("FeltCentre", 5.8, 0.01, TABLE_TOP + 0.04, C.Felt, PLASTIC, TableModel)
 
----------------------------------------------------------------- drinks
--- Soda cups with a lid and a straw. Never a bar glass: see tools/models/drinks.luau.
-local GRAPE, ORANGE = Color3.fromRGB(126, 48, 160), Color3.fromRGB(240, 120, 36)
-local function sodaCup(at, color)
-	mesh(
-		"Tumbler",
-		CFrame.new(at),
-		color,
-		PLASTIC,
-		Decor,
-		{ stretch = Vector3.new(1, 1.3, 1), name = "Drink" }
-	)
-	drum("Drink", 0.26, 0.06, at + Vector3.new(0, 0.7, 0), Color3.fromRGB(240, 238, 244), PLASTIC, Decor)
-	drum("Drink", 0.035, 0.3, at + Vector3.new(0.07, 1, 0), Color3.fromRGB(226, 58, 62), PLASTIC, Decor)
-end
+---------------------------------------------------------------- candles
 local function candle(at)
 	drum("Candle", 0.2, 0.3, at + Vector3.new(0, 0.3, 0), C.Cream, PLASTIC, Decor)
 	ball("CandleFlame", 0.09, at + Vector3.new(0, 0.42, 0), C.Glow, NEON, Decor):SetAttribute(
@@ -653,15 +639,6 @@ for i = 1, 9 do
 			block("CardOutline", strip[1], cardLook * CFrame.new(strip[2]), C.FeltLine, PLASTIC, TableModel)
 		end
 	end
-	-- A drink on the rail by most players' right hands.
-	if i ~= 5 then
-		local glass = around(angle - 12.5, 8.95, TABLE_TOP + 0.05)
-		if i % 2 == 0 then
-			sodaCup(glass, ORANGE)
-		else
-			sodaCup(glass, GRAPE)
-		end
-	end
 end
 
 -- Audience: two curved velvet sofas, one section to a spot.
@@ -712,7 +689,6 @@ for _, side in { -1, 1 } do
 	local foot = around(side * 15, 14.55, CONSOLE_Y)
 	mesh("GlobeLamp", CFrame.new(foot), C.Brass, METAL, Decor)
 	ball("Globe", 0.5, foot + Vector3.new(0, 1.36, 0), C.Globe, NEON, Decor)
-	sodaCup(around(side * 30, 14.4, CONSOLE_Y), if side < 0 then GRAPE else ORANGE)
 	mesh("VaseRound", CFrame.new(around(side * 34, 14.6, CONSOLE_Y)), C.Brass, METAL, Decor, { scale = 0.7 })
 end
 local trayPos = around(0, 7.45, TABLE_TOP + 0.2)
@@ -728,15 +704,10 @@ mesh("TrayChipsBlack", trayFrame, Color3.fromRGB(18, 18, 22), PLASTIC, TableMode
 mesh("TrayChipsGold", trayFrame, Color3.fromRGB(186, 134, 62), PLASTIC, TableModel)
 
 ---------------------------------------------------------------- round the table
--- Side tables tucked between the chairs, with drinks and candles.
-for i, angle in { 54, 126, 234, 306 } do
+-- Side tables tucked between the chairs, with candles.
+for _, angle in { 54, 126, 234, 306 } do
 	local top = sideTable(around(angle, 14.4, FLOOR_Y + 0.12))
 	candle(top + Vector3.new(0.35, 0, 0.3))
-	if i % 2 == 0 then
-		sodaCup(top + Vector3.new(-0.4, 0, -0.1), GRAPE)
-	else
-		sodaCup(top + Vector3.new(-0.4, 0, -0.1), ORANGE)
-	end
 end
 
 -- By the fire: two round armchairs, a low table and a tall lamp.
@@ -750,8 +721,6 @@ armchair(Vector3.new(17.2, FLOOR_Y, -9.3), Vector3.new(20, 0, -4))
 armchair(Vector3.new(17.4, FLOOR_Y, 1.2), Vector3.new(20, 0, -4))
 local hearth = sideTable(Vector3.new(16.9, FLOOR_Y, -4.2))
 candle(hearth + Vector3.new(0.3, 0, 0.3))
-sodaCup(hearth + Vector3.new(-0.3, 0, 0.35), ORANGE)
-sodaCup(hearth + Vector3.new(0, 0, -0.45), GRAPE)
 local lampFrame = CFrame.new(20.6, FLOOR_Y, -12.6) * yaw(200)
 mesh("ArcLamp", lampFrame, C.Brass, METAL, Decor)
 ball("LampGlobe", 0.5, (lampFrame * CFrame.new(2.1, 4.95, 0)).Position, C.Globe, NEON, Decor)
@@ -957,7 +926,6 @@ local DETAIL = {
 	HaloBody = true, -- the glowing rings stay
 	CrystalRods = true,
 	CrystalCaps = true,
-	Drink = true,
 	DisplayPiece = true,
 	PlantLeaves = true,
 	PlantStems = true,

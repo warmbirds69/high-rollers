@@ -128,32 +128,32 @@ return function()
 		end)
 
 		H.test("drinks: a number of chugs, again once finished", function()
-			local coupe = SessionShop.get("drink_soda")
-			H.equal(coupe.sips, 8, "8 chugs")
+			local slushie = SessionShop.get("drink_slushie")
+			H.equal(slushie.sips, 8, "8 chugs")
 			H.equal(
-				(SessionShop.get("drink_grape") :: any).sips > coupe.sips,
+				(SessionShop.get("drink_float") :: any).sips > slushie.sips,
 				true,
 				"the pricier drink has more"
 			)
-			local _, active = SessionShop.check(coupe, 999, true)
+			local _, active = SessionShop.check(slushie, 999, true)
 			H.equal(active, "Owned", "still drinking")
-			H.equal((SessionShop.check(coupe, 999, false)), true, "after it runs out")
+			H.equal((SessionShop.check(slushie, 999, false)), true, "after it runs out")
 		end)
 
 		H.test("a round: needs someone at the table, the chips and a pause between rounds", function()
-			local soda = SessionShop.get("drink_soda") :: any
-			local price = soda.roundPrice
-			local ok, _, cost = SessionShop.checkRound(soda, price, 3, nil, 0)
+			local round = SessionShop.get("drink_slushie") :: any
+			local price = round.roundPrice
+			local ok, _, cost = SessionShop.checkRound(round, price, 3, nil, 0)
 			H.equal(ok, true, "can buy")
 			H.equal(cost, price, "one price for the whole table")
-			local _, poor = SessionShop.checkRound(soda, price - 1, 3, nil, 0)
+			local _, poor = SessionShop.checkRound(round, price - 1, 3, nil, 0)
 			H.equal(poor, "TooPoor", "too few chips")
-			local _, nobody = SessionShop.checkRound(soda, price, 0, nil, 0)
+			local _, nobody = SessionShop.checkRound(round, price, 0, nil, 0)
 			H.equal(nobody, "NoTable", "empty table")
-			local _, soon = SessionShop.checkRound(soda, price, 3, 100, 101)
+			local _, soon = SessionShop.checkRound(round, price, 3, 100, 101)
 			H.equal(soon, "RoundSoon", "too soon")
 			H.equal(
-				(SessionShop.checkRound(soda, price, 3, 100, 100 + SessionShop.ROUND_COOLDOWN)),
+				(SessionShop.checkRound(round, price, 3, 100, 100 + SessionShop.ROUND_COOLDOWN)),
 				true,
 				"after the pause"
 			)
