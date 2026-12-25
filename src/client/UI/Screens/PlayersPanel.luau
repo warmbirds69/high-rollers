@@ -103,7 +103,8 @@ function PlayersPanel.new(): Panel.Panel
 		})
 		avatar:setVoiceLevel(VoiceController.level(player.UserId))
 		avatar:setMuted(
-			VoiceController.isMuted(player.UserId) or VoiceController.isLocallyMuted(player.UserId)
+			VoiceController.isMuted(player.UserId) or VoiceController.isLocallyMuted(player.UserId),
+			VoiceController.isMutedByStaff(player.UserId)
 		)
 		avatars[player.UserId] = avatar
 		local footer: GuiObject
@@ -301,7 +302,10 @@ function PlayersPanel.new(): Panel.Panel
 	VoiceController.MuteChanged:Connect(function(userId)
 		local avatar = avatars[userId]
 		if avatar then
-			avatar:setMuted(VoiceController.isMuted(userId) or VoiceController.isLocallyMuted(userId))
+			avatar:setMuted(
+				VoiceController.isMuted(userId) or VoiceController.isLocallyMuted(userId),
+				VoiceController.isMutedByStaff(userId)
+			)
 		end
 	end)
 

@@ -1,13 +1,11 @@
 --!nonstrict
 -- Mic-off badge floating above a muted player's head in the 3D room
--- (their own Roblox mic mute or a host mute), drawn on this client for everyone.
+-- (their own Roblox mic mute or, in red, a mute by the host or a mod), drawn on this client for everyone.
 
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Theme = require(ReplicatedStorage.Shared.Theme)
 local Create = require(script.Parent.Parent.Core.Create)
-local Style = require(script.Parent.Parent.Core.Style)
+local MutedBadge = require(script.Parent.Parent.Components.MutedBadge)
 local VoiceController = require(script.Parent.Parent.Parent.Controllers.VoiceController)
 
 local HeadBadges = {}
@@ -31,11 +29,12 @@ local function update(userId: number)
 		return
 	end
 	local badge = badges[userId]
-	if badge and badge.Adornee == head and badge.Parent then
+	local byStaff = VoiceController.isMutedByStaff(userId)
+	if badge and badge.Adornee == head and badge.Parent and badge:GetAttribute("ByStaff") == byStaff then
 		return
 	end
 	remove(userId)
-	badges[userId] = Create("BillboardGui", {
+	local new = Create("BillboardGui", {
 		Name = `HR_Muted_{userId}`,
 		Adornee = head,
 		AlwaysOnTop = true,
@@ -44,22 +43,12 @@ local function update(userId: number)
 		MaxDistance = 120,
 		ResetOnSpawn = false,
 		Children = {
-			Create("Frame", {
-				BackgroundColor3 = Theme.Color.Base,
-				BackgroundTransparency = 0.1,
-				Size = UDim2.fromScale(1, 1),
-				Children = {
-					Style.corner(Theme.Radius.Pill),
-					Style.stroke(Theme.Color.Text, 1.5, 0.2),
-					Style.icon("mic-off", math.floor(SIZE * 0.6), Theme.Color.Text, {
-						AnchorPoint = Vector2.new(0.5, 0.5),
-						Position = UDim2.fromScale(0.5, 0.5),
-					}),
-				},
-			}),
+			MutedBadge.new(SIZE, byStaff),
 		},
-		Parent = Players.LocalPlayer:WaitForChild("PlayerGui"),
 	})
+	new:SetAttribute("ByStaff", byStaff)
+	new.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	badges[userId] = new
 end
 
 function HeadBadges.start()

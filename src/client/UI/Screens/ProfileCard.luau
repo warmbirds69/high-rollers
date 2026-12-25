@@ -563,7 +563,6 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			local function on(name: string): boolean
 				return target:GetAttribute(name) == true
 			end
-			local confirming = false
 			local _, chat = add("message-circle", "Mute chat", 10, nil, function()
 				run(if on("HR_ChatMuted") then "chatUnmute" else "chatMute")
 			end)
@@ -576,30 +575,34 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 			local modItem, mod = add("shield", "Make mod", 13, nil, function()
 				run(if on("HR_Mod") then "modRemove" else "modAdd")
 			end)
-			local remove: (string) -> ()
 			local function refresh()
 				chat(if on("HR_ChatMuted") then "Unmute chat" else "Mute chat")
 				voice(if on("HR_VoiceMuted") then "Unmute voice" else "Mute voice")
 				mod(if on("HR_Mod") then "Remove mod" else "Make mod")
-				remove(if confirming then "Tap to confirm" else "Remove from room")
 			end
-			local removeItem
-			removeItem, remove = add("door-open", "Remove from room", 14, Theme.Color.DangerSoft, function()
-				if not confirming then
+			modItem.Visible = amHost or not HostActions.isHostOnly("modAdd")
+			-- Out of the room: a second tap within a few seconds does it.
+			local function outOfRoom(icon: string, label: string, order: number, action: string)
+				local confirming = false
+				local item, rename
+				item, rename = add(icon, label, order, Theme.Color.DangerSoft, function()
+					if confirming then
+						run(action, ProfileCard.close)
+						return
+					end
 					confirming = true
-					refresh()
+					rename(`Tap to {string.lower(label)}`)
 					task.delay(3, function()
 						confirming = false
 						if token == myToken then
-							refresh()
+							rename(label)
 						end
 					end)
-					return
-				end
-				run("remove", ProfileCard.close)
-			end)
-			modItem.Visible = amHost or not HostActions.isHostOnly("modAdd")
-			removeItem.Visible = amHost or not HostActions.isHostOnly("remove")
+				end)
+				item.Visible = amHost or not HostActions.isHostOnly(action)
+			end
+			outOfRoom("door-open", "Kick", 14, "kick") -- they can come back
+			outOfRoom("lock", "Ban", 15, "ban") -- not until the room closes
 			refresh()
 			for _, name in { "HR_ChatMuted", "HR_VoiceMuted", "HR_Mod" } do
 				local conn = target:GetAttributeChangedSignal(name):Connect(refresh)

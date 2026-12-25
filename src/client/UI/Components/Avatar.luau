@@ -11,6 +11,7 @@ local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
 local RoleBadge = require(script.Parent.RoleBadge)
+local MutedBadge = require(script.Parent.MutedBadge)
 local CosmeticStyle = require(script.Parent.Parent.Core.CosmeticStyle)
 
 export type Ring = "none" | "gold" | "purple" | "voice"
@@ -31,7 +32,7 @@ export type Avatar = {
 	setUserId: (self: Avatar, userId: number) -> (),
 	setRing: (self: Avatar, ring: Ring) -> (),
 	setRole: (self: Avatar, role: RoleBadge.Role?) -> (),
-	setMuted: (self: Avatar, muted: boolean) -> (),
+	setMuted: (self: Avatar, muted: boolean, byStaff: boolean?) -> (), -- byStaff: red badge
 	setVoiceLevel: (self: Avatar, level: number) -> (),
 }
 
@@ -158,30 +159,19 @@ function Avatar.new(props: Props): Avatar
 		end
 	end
 
-	function self:setMuted(muted: boolean)
-		if muted and not muteBadge then
-			muteBadge = Create("Frame", {
-				Name = "Muted",
-				-- Top centre of the picture, like the reference.
-				BackgroundColor3 = Theme.Color.Base,
-				AnchorPoint = Vector2.new(0.5, 0.35),
-				Position = UDim2.fromScale(0.5, 0),
-				Size = UDim2.fromOffset(badgeSize, badgeSize),
-				ZIndex = 3,
-				Children = {
-					Style.corner(Theme.Radius.Pill),
-					Style.stroke(Theme.Color.Text, 1.5, 0.2),
-					Style.icon("mic-off", math.floor(badgeSize * 0.62), Theme.Color.Text, {
-						ZIndex = 4,
-						AnchorPoint = Vector2.new(0.5, 0.5),
-						Position = UDim2.fromScale(0.5, 0.5),
-					}),
-				},
-				Parent = root,
-			})
-		elseif not muted and muteBadge then
+	function self:setMuted(muted: boolean, byStaff: boolean?)
+		if muteBadge then
 			muteBadge:Destroy()
 			muteBadge = nil
+		end
+		if muted then
+			local badge = MutedBadge.new(badgeSize, byStaff == true)
+			-- Top centre of the picture, like the reference.
+			badge.AnchorPoint = Vector2.new(0.5, 0.35)
+			badge.Position = UDim2.fromScale(0.5, 0)
+			badge.ZIndex = 3
+			badge.Parent = root
+			muteBadge = badge
 		end
 	end
 

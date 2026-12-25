@@ -257,7 +257,7 @@ function RoomHeader.new(options: Options)
 	local function paintHost(userId: number)
 		if userId == shownHostId and shownHostId ~= 0 then
 			hostAvatar:setVoiceLevel(VoiceController.level(userId))
-			hostAvatar:setMuted(VoiceController.isMuted(userId))
+			hostAvatar:setMuted(VoiceController.isMuted(userId), VoiceController.isMutedByStaff(userId))
 		end
 	end
 	VoiceController.LevelChanged:Connect(function(userId, level)

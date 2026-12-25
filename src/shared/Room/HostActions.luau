@@ -2,7 +2,7 @@
 -- Who runs a room and what they may do. Pure, unit-tested.
 --   Host: everything below, on anyone else in the room.
 --   Mods: people the host picked for this visit. They do what the host does, except making
---         or removing mods and removing people from the room, and never to the host.
+--         or removing mods and kicking and banning, and never to the host.
 --   Everyone else: no seat changes at all. In the audience they can raise a hand.
 -- The server checks every request with HostActions.check before doing anything.
 
@@ -17,7 +17,8 @@ export type Action =
 	| "toAudience"
 	| "modAdd"
 	| "modRemove"
-	| "remove"
+	| "kick"
+	| "ban"
 
 HostActions.ALL = table.freeze({
 	"chatMute",
@@ -28,14 +29,15 @@ HostActions.ALL = table.freeze({
 	"toAudience",
 	"modAdd",
 	"modRemove",
-	"remove",
+	"kick", -- out of the room, may come back
+	"ban", -- out, and kept out until the room closes
 } :: { Action })
 
-local HOST_ONLY: { [string]: boolean } = { modAdd = true, modRemove = true, remove = true }
+local HOST_ONLY: { [string]: boolean } = { modAdd = true, modRemove = true, kick = true, ban = true }
 
 -- What the target is told. SeatService tells people about their own seat changes.
 -- kind picks the notice's icon and colour (client Toast).
-export type Notice = { text: string, kind: "info" | "mod" }
+export type Notice = { text: string, kind: "info" | "mod" | "unseated" }
 HostActions.NOTICE = table.freeze({
 	chatMute = { text = "You were muted in chat.", kind = "info" },
 	chatUnmute = { text = "You can chat again.", kind = "info" },
@@ -43,8 +45,24 @@ HostActions.NOTICE = table.freeze({
 	voiceUnmute = { text = "Your voice is on again.", kind = "info" },
 	modAdd = { text = "You're now a mod in this room.", kind = "mod" },
 	modRemove = { text = "You're no longer a mod in this room.", kind = "info" },
-	remove = { text = "The host removed you from the room.", kind = "info" },
+	kick = { text = "You were kicked from this room.", kind = "unseated" },
+	ban = { text = "You were banned from this room.", kind = "unseated" },
 } :: { [string]: Notice })
+
+-- The line everyone sees in chat ({by} did it to {who}). Other actions say nothing.
+local CHAT_LINE: { [string]: string } = {
+	chatMute = "%s muted %s in chat",
+	chatUnmute = "%s unmuted %s in chat",
+	voiceMute = "%s muted %s's voice",
+	voiceUnmute = "%s unmuted %s's voice",
+	kick = "%s kicked %s from the room",
+	ban = "%s banned %s from the room",
+}
+
+function HostActions.chatLine(action: string, by: string, who: string): string?
+	local line = CHAT_LINE[action]
+	return if line then string.format(line, by, who) else nil
+end
 
 export type Reason = "NotHost" | "NotStaff" | "Self" | "Host" | "NotHere"
 

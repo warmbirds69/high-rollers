@@ -508,6 +508,13 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 6, refillPerSecond = 1 },
 	},
 
+	-- Everyone: a line for the chat when someone is muted, unmuted, kicked or banned
+	-- (text, true when it's bad news for them: shown in red).
+	Moderation_Announce = {
+		kind = "Event",
+		from = "Server",
+	},
+
 	-- Tells a player something changed for them in the room: mod, host, seat, mute
 	-- (text, and the Toast kind that sets its icon and colour).
 	Moderation_Notice = {

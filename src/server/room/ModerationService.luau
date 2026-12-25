@@ -1,12 +1,13 @@
 --!strict
 -- Host and mod tools in a room: mute/unmute chat and voice, seat, unseat, change seat, and
--- for the host also mods and remove from the room. Every request is checked on the server
+-- for the host also mods, kick and ban. Every request is checked on the server
 -- (HostActions.check). Also passes the room on when the host leaves (HostActions.nextHost).
 --
 --   Chat mute  : TextChatService's own permission, TextSource.CanSend = false.
 --   Voice mute : VoiceService (nobody in the room can hear the player).
 --   Mod        : Player attribute HR_Mod, for this server only.
---   Remove     : back to the Lounge, and kept out of this room until it closes.
+--   Kick       : back to the Lounge; they can come back.
+--   Ban        : back to the Lounge, and kept out of this room until it closes.
 --
 -- Mute state is shown to everyone through Player attributes HR_ChatMuted and
 -- HR_VoiceMuted; the target also gets a notice (Moderation_Notice).
@@ -31,7 +32,7 @@ local ModerationService = {}
 local REASON_TEXT: { [string]: string } = HostActions.REASON_TEXT :: any
 
 local chatMuted: { [number]: boolean } = {}
-local removed: { [number]: boolean } = {}
+local banned: { [number]: boolean } = {}
 -- Both count up, so a lower number came first.
 local modOrder: { [number]: number } = {} -- userId -> when they were made a mod
 local joinOrder: { [number]: number } = {}
@@ -67,7 +68,7 @@ local function sendAway(player: Player)
 	local ok = Teleporter.toLounge(player)
 	if not ok then
 		-- Teleports don't work in Studio (or failed live): the player still has to go.
-		player:Kick("The host removed you from this room.")
+		player:Kick("You were removed from this room.")
 	end
 end
 
@@ -128,16 +129,23 @@ local function act(
 			modOrder[target.UserId] = nil
 		end
 		target:SetAttribute("HR_Mod", isMod)
-	elseif action == "remove" then
-		removed[target.UserId] = true
-		notify(target, "remove")
-		Log.info("Moderation", `{player.Name} removed {target.Name}`)
+	elseif action == "kick" or action == "ban" then
+		if action == "ban" then
+			banned[target.UserId] = true
+		end
+		modOrder[target.UserId] = nil -- not a mod any more if they come back
+		target:SetAttribute("HR_Mod", false)
+		joinOrder[target.UserId] = nil -- on their way out: never the next host
 		task.delay(1.5, sendAway, target)
-		return { ok = true }
 	end
 
 	Log.info("Moderation", `{player.Name}: {action} {target.Name}`)
 	notify(target, action)
+	local line = HostActions.chatLine(action, player.DisplayName, target.DisplayName)
+	if line then
+		local undone = action == "chatUnmute" or action == "voiceUnmute"
+		NetServer.fireAll("Moderation_Announce", line, not undone)
+	end
 	return { ok = true }
 end
 
@@ -149,7 +157,7 @@ local function ensureHost()
 	local people: { HostActions.Candidate } = {}
 	for _, player in Players:GetPlayers() do
 		local joined = joinOrder[player.UserId] -- nil once they're on their way out
-		if joined and not removed[player.UserId] then
+		if joined and not banned[player.UserId] then
 			table.insert(people, {
 				userId = player.UserId,
 				joined = joined,
@@ -174,8 +182,8 @@ local function onPlayerAdded(player: Player)
 	if modOrder[player.UserId] then
 		player:SetAttribute("HR_Mod", true) -- they left and came back
 	end
-	if removed[player.UserId] then
-		notify(player, "remove")
+	if banned[player.UserId] then
+		notify(player, "ban")
 		task.delay(2, sendAway, player)
 	end
 	-- Someone with the code can get here before the room's creator does.
@@ -203,7 +211,7 @@ function ModerationService.start()
 		end
 	end)
 	if RunService:IsStudio() then
-		Log.info("Moderation", "Studio: Remove kicks instead of teleporting")
+		Log.info("Moderation", "Studio: Kick and Ban disconnect instead of teleporting")
 	end
 end
 

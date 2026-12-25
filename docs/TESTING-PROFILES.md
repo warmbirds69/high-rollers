@@ -6,7 +6,7 @@ save comments, karma or bios, so you can try anything.
 ## The small card
 1. Click another player. The card shows their picture, name, karma, **Leave a comment** and volume.
 2. Click **•••**: Add friend, View profile, View avatar, Pin camera, Block, Report player.
-   The host also gets Mute chat, Mute voice, Change seat, Make mod and Remove from room.
+   The host also gets Mute chat, Mute voice, Change seat, Make mod, Kick and Ban.
 3. **Pin camera** keeps that player in your picture until you unpin them in the same menu.
 
 ## The full profile
