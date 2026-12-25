@@ -15,6 +15,9 @@ PictureRules.ALLOWED_ATTRIBUTE = "HR_PicturesOk"
 -- HR_Room attribute: the host turned pictures in the chat off.
 PictureRules.OFF_ATTRIBUTE = "PicturesOff"
 PictureRules.MAX_ID = 1e15
+PictureRules.MAX_SEARCH = 50 -- characters
+PictureRules.MAX_PAGE = 10 -- of search results
+PictureRules.PAGE_SIZE = 21 -- what Roblox returns
 
 local TYPES: { [number]: boolean } = { [1] = true, [13] = true } -- Image, Decal
 
@@ -45,6 +48,28 @@ end
 function PictureRules.thumb(id: number, small: boolean?): string
 	local px = if small then 150 else 420
 	return `rbxthumb://type=Asset&id={string.format("%d", id)}&w={px}&h={px}`
+end
+
+export type Query = { kind: "id", id: number } | { kind: "words", words: string } | { kind: "badLink" }
+
+-- What someone typed in the picker: words to search for, or the picture itself as a link or
+-- id. A short number such as "67" is searched for. nil = nothing yet.
+function PictureRules.read(text: string): Query?
+	local line = text:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+	local isLink = line:find("://", 1, true) ~= nil or line:lower():find("roblox.com", 1, true) ~= nil
+	local id = PictureRules.parse(line)
+	if id and (isLink or #line >= 7) then
+		return { kind = "id", id = id }
+	elseif isLink then
+		return { kind = "badLink" }
+	end
+	local length = utf8.len(line)
+	if not length or length < 2 then
+		return nil
+	elseif length > PictureRules.MAX_SEARCH then
+		line = line:sub(1, utf8.offset(line, PictureRules.MAX_SEARCH + 1) :: number - 1)
+	end
+	return { kind = "words", words = line }
 end
 
 function PictureRules.waitLeft(sentAt: number?, now: number): number

@@ -504,6 +504,20 @@ local Definitions: { [string]: Definition } = {
 		rate = { capacity = 6, refillPerSecond = 0.5 },
 	},
 
+	-- Decals on Roblox that match some words, a page at a time (needs the pass).
+	-- { ok, message?, ids: { number }, more: boolean }
+	Picture_Search = {
+		kind = "Function",
+		from = "Client",
+		args = {
+			Validate.struct({
+				words = Validate.string({ minLength = 2, maxLength = PictureRules.MAX_SEARCH }),
+				page = Validate.number({ min = 1, max = PictureRules.MAX_PAGE, integer = true }),
+			}),
+		},
+		rate = { capacity = 8, refillPerSecond = 0.7 },
+	},
+
 	-- Post a picture in the room chat (asset id). { ok, message?, wait: seconds until the next }
 	Picture_Send = {
 		kind = "Function",

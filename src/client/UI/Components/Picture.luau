@@ -25,13 +25,6 @@ function Picture.new(id: number, size: number, props: { [string]: any }?): Frame
 		ScaleType = Enum.ScaleType.Fit,
 		Children = { Style.corner(Theme.Radius.Control) },
 	})
-	local function check()
-		if image.IsLoaded then
-			loading.Visible = false
-		end
-	end
-	image:GetPropertyChangedSignal("IsLoaded"):Connect(check)
-	check()
 	local root = Create("Frame", {
 		Name = "Picture",
 		BackgroundColor3 = Theme.Color.CardRaised,
@@ -43,6 +36,15 @@ function Picture.new(id: number, size: number, props: { [string]: any }?): Frame
 			image,
 		},
 	})
+	if loading.Visible then
+		-- IsLoaded doesn't fire its changed signal, so look now and then.
+		task.spawn(function()
+			while image.Parent and not image.IsLoaded do
+				task.wait(0.3)
+			end
+			loading.Visible = false
+		end)
+	end
 	for key, value in (props or {}) :: any do
 		root[key] = value
 	end

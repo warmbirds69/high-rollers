@@ -5,8 +5,8 @@ In Studio use **Test > Clients and Servers** with 2 players (room place).
 ## Chat
 1. The chat's input bar has a picture button. Click it: the shop opens on the Robux tab.
 2. Press **Test it (Studio)** on Pictures, close the shop and click the picture button again.
-3. Paste `112902315`, or a link to a decal from the Creator Store. A preview appears.
-   Try a wrong number too: it says why, and **Send picture** stays grey.
+3. Type a word, such as `cat`. Pictures from Roblox appear; tap one to pick it (gold edge).
+   **More** at the end loads the next ones. Pasting a decal's link or ID works too.
 4. **Send picture**: both players see it in the chat. The button then counts down one minute.
 5. Hover the picture (tap on a phone) and press **Remove**. Whoever sent it, the host and mods can;
    a mod can't remove the host's.

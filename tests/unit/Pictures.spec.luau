@@ -134,6 +134,20 @@ return function()
 			H.equal(P.thumb(103158222133298), "rbxthumb://type=Asset&id=103158222133298&w=420&h=420", "thumb")
 		end)
 
+		H.test("tells words from links and ids", function()
+			local function kind(text: string): string?
+				local query = P.read(text)
+				return query and query.kind
+			end
+			H.equal(kind("112902315"), "id", "id")
+			H.equal(kind("https://www.roblox.com/library/112902315/Cat"), "id", "link")
+			H.equal(kind("https://www.roblox.com/home"), "badLink", "no picture in it")
+			H.equal(kind("67"), "words", "a short number")
+			H.equal(kind(" c "), nil, "one letter")
+			H.equal(P.read("  funny   cat ").words, "funny cat", "tidied")
+			H.equal(utf8.len(P.read(string.rep("é", 80)).words), P.MAX_SEARCH, "cut")
+		end)
+
 		H.test("only images and decals", function()
 			H.equal(P.isPictureType(1) and P.isPictureType(13), true, "both")
 			H.equal(P.isPictureType(11) or P.isPictureType(nil), false, "a shirt")
