@@ -6,8 +6,8 @@
 -- all the picks are shown at once. Whoever leaves takes an equal share of the pile, and one
 -- more slice melts behind each of them. When the spark stops on a melted slice the reactor
 -- melts down, and everyone still in gets nothing. Most points after five rounds wins the House
--- Prize; tied players
--- play on, and after two tiebreaks the Final Card decides (Games/FinalCard).
+-- Prize; tied players play on, and after two tiebreaks the Final Card decides
+-- (Games/FinalCard).
 --
 -- The points are only a score. Nobody pays in or stakes anything.
 

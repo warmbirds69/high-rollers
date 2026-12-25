@@ -33,6 +33,7 @@ local onAct: (string, number) -> () = function(_kind: string, _value: number) en
 local current: any = nil -- the last state
 local scores: { number } = {} -- as they may be shown now
 local shown = false -- what this phase brings may be seen
+local paidOuts = false -- and who is paid for getting out
 local spotted = false -- and who pointed at the right player
 local reached: number? = nil -- the card I tapped, ahead of the server's answer
 local guess: { round: number, index: number }? = nil -- the audience's, known only here
@@ -40,6 +41,18 @@ local hits, tries = 0, 0
 
 local function nameOf(index: number): string
 	return if index == ui.me then "You" else current.players[index].name
+end
+
+-- What this turn pays player `index` for getting out, if anything.
+local function outOf(index: number?): any
+	if current.phase == "show" then
+		for _, out in current.flip.outs do
+			if out.who == index then
+				return out
+			end
+		end
+	end
+	return nil
 end
 
 local function names(list: { number }): string
@@ -167,6 +180,8 @@ local function paintBoard()
 				note = if now > 0 then `+{now}` else tostring(now)
 				color = if now > 0 then Theme.Color.GoldSoft else Theme.Color.DangerSoft
 			end
+		elseif paidOuts and outOf(i) then
+			note, color = `+{outOf(i).won}`, Theme.Color.Success
 		elseif call == i then
 			note, color = "Joker?", Theme.Color.GoldSoft
 		elseif p.live and (s.phase == "pull" or s.phase == "show") then
@@ -233,7 +248,7 @@ local function sayDeal(s)
 		if s.mine.had then
 			ui.hud.say("You have the Joker! Get someone to take it", Theme.Color.DangerSoft)
 		else
-			ui.hud.say("Somebody else has the Joker", Theme.Color.GoldSoft)
+			ui.hud.say(`Somebody else has the Joker. First out: +{s.firstOut}`, Theme.Color.GoldSoft)
 		end
 	elseif s.tied then
 		ui.hud.say(MatchHud.sayTied(s, nameOf), Theme.Color.GoldSoft)
@@ -260,8 +275,19 @@ local function sayPull(s)
 	end
 end
 
+local PLACES = { "first", "second", "third" }
+
 local function sayShow(s)
 	local flip = s.flip
+	if paidOuts and #flip.outs > 0 then
+		local said = {}
+		for _, out in flip.outs do
+			local be = if out.who == ui.me then "are" else "is"
+			table.insert(said, `{nameOf(out.who)} {be} out {PLACES[out.place]}: +{out.won}`)
+		end
+		ui.hud.say(table.concat(said, ". "), Theme.Color.Success)
+		return
+	end
 	local to = nameOf(flip.to)
 	local mine = plays() and flip.to == ui.me
 	local card = if plays() then s.mine.card else nil
@@ -356,8 +382,9 @@ local function scoresBefore(s): { number }
 	local out = {}
 	for i, p in s.players do
 		local new = 0
-		if s.phase == "show" and s.flip.to == i then
-			new = s.flip.won
+		if s.phase == "show" then
+			local bonus = outOf(i)
+			new = (if s.flip.to == i then s.flip.won else 0) + (if bonus then bonus.won else 0)
 		elseif s.phase == "joker" then
 			new = p.got
 		end
@@ -387,7 +414,7 @@ function JokerHud.render(state, me: number?, newPhase: boolean)
 	current = state
 	ui.me = me
 	if newPhase then
-		shown, spotted = false, false
+		shown, paidOuts, spotted = false, false, false
 		scores = scoresBefore(state)
 	end
 	if newPhase or mixed then
@@ -453,6 +480,8 @@ function JokerHud.reveal()
 		scores[i] = p.score
 		if s.phase == "joker" and table.find(s.show.right, i) then
 			scores[i] -= Joker.CALL
+		elseif outOf(i) then
+			scores[i] -= outOf(i).won
 		end
 	end
 	JokerHud.refresh()
@@ -460,6 +489,24 @@ function JokerHud.reveal()
 		popShow(s)
 	elseif s.phase == "joker" then
 		popStuck(s)
+	end
+end
+
+-- And now who is paid for getting out.
+function JokerHud.revealOuts()
+	local s = current
+	if not (s and s.phase == "show") then
+		return
+	end
+	JokerHud.reveal()
+	paidOuts = true
+	for i, p in s.players do
+		scores[i] = p.score
+	end
+	JokerHud.refresh()
+	local mine = outOf(ui.me)
+	if mine then
+		ui.hud.pop(`{string.upper(PLACES[mine.place])} OUT! +{mine.won}`, Theme.Color.Success)
 	end
 end
 

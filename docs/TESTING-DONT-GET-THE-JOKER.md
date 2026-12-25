@@ -12,6 +12,8 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
   tempt you, or shuffle.
 - A pair is laid down and pays from the mountain of chips: Jacks 100, Queens 200, Kings 300, Aces 400.
   The last round counts double.
+- The first to run out of cards are paid for getting out: 300, 200 and 100 with six or more players,
+  200 and 100 with four or five, 100 for the first of three. Double in the last round.
 - Whoever is left with the Joker loses half their points.
 - Once per round, while more than half the cards are left, you can point at who you think has the Joker: 300
   points if they have it right then. Not if you have held it yourself this round.
@@ -29,6 +31,7 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
 3. Your turn: the camera goes in on the other player's face and cards. Tap a card to reach for it, and again
    (or **Take it**, E) to pull it.
 4. A pair turns over on the table and its chips fly to the player. A card without a pair is shuffled in.
+   When someone runs out of cards early, their chips fly in from the dealer: "Ruby is out first: +300".
 5. Tap a name on the left to point at who has the Joker. Your row notes "Joker?" there. Nobody else sees it.
 6. The last card flies to the middle and turns over. Its owner loses half; then whoever spotted it is paid.
 7. In the audience: tap who ends up with the Joker. It keeps count of the ones you called.

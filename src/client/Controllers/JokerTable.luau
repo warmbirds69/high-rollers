@@ -70,6 +70,16 @@ local function render(newPhase: boolean)
 	JokerHud.render(state, myIndex(), newPhase)
 end
 
+-- What this turn pays player `index` for getting out.
+local function outBonus(index: number): number
+	for _, out in state.flip.outs do
+		if out.who == index then
+			return out.won
+		end
+	end
+	return 0
+end
+
 ---------------------------------------------------------------- the mountain
 
 -- Nineteen towers: one in the middle, a ring of six and a ring of twelve.
@@ -362,12 +372,32 @@ local function showPair(pulled: TableKit.Card, own: TableKit.Card, area: BasePar
 			table.insert(taken, table.remove(mountain) :: BasePart)
 		end
 		label(state.mountain)
-		kit.pay(flip.to, state.players[flip.to].score, flip.won, taken)
+		kit.pay(flip.to, state.players[flip.to].score - outBonus(flip.to), flip.won, taken)
 		JokerHud.reveal()
 	end)
 	-- Not tied to this phase, which can end first.
 	kit.sweep(pulled, 1.7)
 	kit.sweep(own, 1.75)
+end
+
+-- Whoever ran out of cards early is paid by the house: chips fly in from the dealer.
+local function payOuts()
+	local flip = state.flip
+	if #flip.outs == 0 then
+		return
+	end
+	kit.at(if flip.pair then Joker.OUT_FROM.pair else Joker.OUT_FROM.card, function()
+		for _, out in flip.outs do
+			kit.light(out.who, Theme.Color.Success)
+			local chips = {}
+			for k = 1, math.ceil(out.won / 50) do
+				chips[k] = kit.newChip(0, kit.spot(0, 0.2 + k * CHIP_H, -7) * UPRIGHT)
+			end
+			kit.pay(out.who, state.players[out.who].score, out.won, chips)
+		end
+		Sfx.play("chipClatter")
+		JokerHud.revealOuts()
+	end)
 end
 
 local function onShow()
@@ -376,6 +406,7 @@ local function onShow()
 	lightSeats()
 	render(true)
 	kit.watchTable(5)
+	payOuts()
 	local to, from = hands[flip.to], hands[flip.from]
 	local seat = kit.seat(flip.to)
 	if not (to and from and seat) or not from[flip.slot] then
@@ -499,8 +530,8 @@ end
 local function setUp()
 	sign = kit.sign(kit.spot(0, 2.6, MIDDLE).Position, 1)
 	for i, p in state.players do
-		local new = if state.phase == "show" and state.flip.to == i
-			then state.flip.won
+		local new = if state.phase == "show"
+			then outBonus(i) + (if state.flip.to == i then state.flip.won else 0)
 			elseif state.phase == "joker" then p.got
 			else 0
 		kit.setBank(i, p.score - new)

@@ -4,8 +4,8 @@
 -- A few piles lie on the table, small to big. Everyone secretly grabs one, and all the hands
 -- come down at once. Alone on a pile, you take it. Two or more on the same pile and nobody
 -- gets it. Every pile left on the table grows, the last round counts double, and most points
--- after eight rounds wins the House Prize; tied players
--- play on, and after two tiebreaks the Final Card decides (Games/FinalCard).
+-- after eight rounds wins the House Prize; tied players play on, and after two tiebreaks the
+-- Final Card decides (Games/FinalCard).
 --
 -- The points are only a score. Nobody pays in or stakes anything.
 
