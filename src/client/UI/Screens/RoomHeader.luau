@@ -42,6 +42,8 @@ local REFUSED_TEXT = {
 	InMatch = "You're in a game. Press Leave game first.",
 }
 
+local TOP_BUTTON_H = 40 -- the buttons in the top row (TopBar)
+
 local RoomHeader = {}
 
 local function attr(folder: Instance, name: string, default: any): any
@@ -167,7 +169,7 @@ function RoomHeader.new(options: Options)
 		BackgroundColor3 = Theme.Color.Panel,
 		BackgroundTransparency = Theme.Transparency.Panel,
 		AnchorPoint = Vector2.new(0.5, 0),
-		-- Centred on the screen, level with the top bar.
+		-- Centred on the screen; place() below picks the height.
 		Position = UDim2.new(0.5, 0, 0, Theme.Space.XS),
 		Size = UDim2.fromOffset(0, 56),
 		AutomaticSize = Enum.AutomaticSize.X,
@@ -198,6 +200,35 @@ function RoomHeader.new(options: Options)
 	Layers.applyScale(root, nil, function(screen)
 		return Vector2.new(screen.X - 2 * 68, math.huge)
 	end)
+
+	-- On a PC it sits in the top row, level with Servers and Settings, as long as it fits
+	-- between them and stays centred. Otherwise, and on phones, it goes just under that row.
+	local main = Layers.get().Main
+	local row = Layers.topBarArea()
+	local function place()
+		if not root.Visible then
+			return
+		end
+		local free = ScreenState.TopRowFree:get()
+		local centre = main.AbsolutePosition.X + main.AbsoluteSize.X / 2
+		local room = 2 * math.min(centre - free.X, free.Y - centre) - 2 * Theme.Space.M
+		local raised = not Viewport.isPhone() and row.AbsoluteSize.Y > 0 and root.AbsoluteSize.X <= room
+		local y = Theme.Space.XS
+		if raised then
+			local middle = row.AbsolutePosition.Y + row.AbsoluteSize.Y / 2 - main.AbsolutePosition.Y
+			y = math.floor(middle - TOP_BUTTON_H / 2 + 0.5) -- its top edge level with the buttons'
+		end
+		root.Position = UDim2.new(0.5, 0, 0, y)
+		ScreenState.HeaderRaised:set(raised)
+	end
+	for _, object in { root, main, row } :: { any } do
+		object:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	end
+	root:GetPropertyChangedSignal("Visible"):Connect(place)
+	row:GetPropertyChangedSignal("AbsolutePosition"):Connect(place)
+	ScreenState.TopRowFree.Changed:Connect(place)
+	Viewport.Breakpoint.Changed:Connect(place)
+	place()
 
 	-- Phones: Quick seat and Unseat keep their words, the other buttons show their icon only,
 	-- and the details keep to the essentials.

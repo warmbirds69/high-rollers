@@ -27,7 +27,6 @@ local BallWheel = require(script.Parent.Parent.Parent.Controllers.BallWheel)
 local BallHud = {}
 
 local STRIP_TOP = 4 -- while you play the room header hides and the strip takes its place
-local STRIP_BELOW_HEADER = 70
 local STRIP_H = 44
 local BUTTON_H = 64
 local STRIP_W = 470
@@ -376,7 +375,7 @@ function BallHud.render(state, round, me: number?)
 	-- In the game: no room header, so there is more room for the wheel. Watching: it stays.
 	local playing = me ~= nil
 	ScreenState.HideRoomHeader:set(playing)
-	local top = if playing then STRIP_TOP else STRIP_BELOW_HEADER
+	local top = if playing then STRIP_TOP else ScreenState.belowRoomBar()
 	stripBottom = (top + STRIP_H) * scale
 	ui.strip.Position = UDim2.new(0.5, 0, 0, top * scale)
 	ui.pop.Position = UDim2.new(0.5, 0, 0, (top + STRIP_H + 6) * scale)

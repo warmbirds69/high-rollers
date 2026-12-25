@@ -30,7 +30,6 @@ local Toast = require(script.Parent.Parent.Components.Toast)
 local RunHud = {}
 
 local STRIP_TOP = 4 -- while you play the room header hides and the strip takes its place
-local STRIP_BELOW_HEADER = 70
 local STRIP_H = 44
 local STRIP_W = 500
 local DANGER_H = 24
@@ -646,7 +645,7 @@ function RunHud.render(state, me: number?, isRevealed: boolean?)
 	-- In the game: no room header, so there is more room for the table. Watching: it stays.
 	local playing = me ~= nil
 	ScreenState.HideRoomHeader:set(playing)
-	local top = if playing then STRIP_TOP else STRIP_BELOW_HEADER
+	local top = if playing then STRIP_TOP else ScreenState.belowRoomBar()
 	stripBottom = (top + STRIP_H) * scale
 	ui.strip.Position = UDim2.new(0.5, 0, 0, top * scale)
 	ui.danger.Position = UDim2.new(0.5, 0, 0, (top + STRIP_H + 6) * scale)

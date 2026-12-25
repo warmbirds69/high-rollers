@@ -45,7 +45,6 @@ local TUCK = 58 -- how far the hand sinks when it isn't your turn
 local STRIP_H = 44
 local INFO_H = 26 -- the line under the strip that says what's at stake
 local STRIP_TOP = 4 -- in a match the room header hides and the strip takes its place
-local STRIP_BELOW_HEADER = 70 -- spectators keep the header, so the strip goes under it
 local PHONE_HAND = 0.86 -- of the normal scale, so the move panel fits beside the hand
 local PHONE_MOVE = 1.1 -- the move panel stays easy to hit
 local PHONE_INFO_W = 420 -- the explanation line wraps at this width
@@ -905,14 +904,16 @@ function BluffHud.render(state)
 	local phone = Viewport.isPhone()
 	ui.tools.Visible = playing
 	local header = ui.main:FindFirstChild("RoomHeader")
-	local top = if header and header.Visible then STRIP_BELOW_HEADER else STRIP_TOP
+	-- Spectators keep the header, so the strip goes under it.
+	local watching = header ~= nil and header.Visible
+	local top = if watching then ScreenState.belowRoomBar() else STRIP_TOP
 	local s = Layers.Scale:get()
 	ui.banner.Position = UDim2.new(0.5, CENTER_OFFSET, 0, top * s)
 	ui.info.Position = UDim2.new(0.5, CENTER_OFFSET, 0, (top + STRIP_H + 4) * s)
 	ui.info.Visible = active
 	ui.slam.Position = UDim2.new(0.5, CENTER_OFFSET, 0, (top + STRIP_H + INFO_H + 12) * s)
 	-- Notices start lower while a spectator has both the header and the strip.
-	Toast.setTop(if active and top == STRIP_BELOW_HEADER then 184 elseif active and phone then 152 else nil)
+	Toast.setTop(if not active then nil elseif watching then top + 114 elseif phone then 152 else 124)
 	if not active then
 		ui.panel.Visible = false
 		ScreenState.MyTurn:set(false)
