@@ -20,12 +20,14 @@ Sync the Room in PowerShell, then Rojo > Connect in Studio and press Play:
 
 ## Checklist
 1. As the host: **Play Game**, then **Meltdown**.
-2. The camera goes in on the reactor while the spark runs. On a cool slice: it glows, chips drop on the
-   pile, and the line under the strip counts the melted slices.
+2. The reactor fills the middle of the table. The camera goes in and follows the spark as it slows down.
+   On a cool slice: it glows, chips drop on the pile, and the line under the strip counts the melted slices.
+   Melted slices sink, burn and carry a dark cross, so they can be told apart in every room by more than
+   their colour. The room gets darker and redder as more of them melt.
 3. Two buttons at the bottom: **Stay** and **Leave** (or the S and L keys). The list says who is "ready",
    never what they picked.
 4. The picks turn over together. A leaver's share flies to their place and the slices behind them melt.
-5. A meltdown: every slice burns, the pile is blown off the table and everyone still in gets +0.
+5. A meltdown: fire runs round the reactor from the slice that was hit, then every slice burns, the pile is blown off the table and everyone still in gets +0.
 6. Once you're out of the round, or in the audience, tap the name of the player you think leaves next (or
    "Nobody"). It keeps count of the ones you called.
 7. At the end the House Prize flies to the winner, the dealer claps, and everyone's own chips come back.
