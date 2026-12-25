@@ -124,7 +124,7 @@ function ServerList.matches(
 	language: string,
 	now: number
 ): boolean
-	query = string.lower(query)
+	query = string.gsub(string.lower(query), "^@", "") -- people type "@name" for a host
 	if
 		query ~= ""
 		and not (
