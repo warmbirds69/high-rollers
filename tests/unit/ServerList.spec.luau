@@ -52,7 +52,7 @@ return function()
 
 		H.test("search finds the server name, the username and the display name", function()
 			local any = ServerList.ANY
-			for _, query in { "", "late NIGHT", "warmh", "nay" } do
+			for _, query in { "", "late NIGHT", "warmh", "@WarmHost", "nay" } do
 				H.equal(ServerList.matches(server(), query, any, any, NOW), true, query)
 			end
 			H.equal(ServerList.matches(server(), "zzz", any, any, NOW), false, "no match")

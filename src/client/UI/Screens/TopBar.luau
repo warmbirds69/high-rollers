@@ -136,7 +136,7 @@ end
 
 function TopBar.new(): TopBar
 	local servers, serversActivated, setServersOpen = textButton("servers", "Servers")
-	Tooltip.attach(servers, "Browse games and rooms")
+	Tooltip.attach(servers, "Browse servers")
 
 	local chat = tileIcon("message-circle", "chat", "Chat", "Show or hide chat")
 
