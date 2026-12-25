@@ -251,7 +251,7 @@ local function settlePile(index: number)
 		pile.sign.Text = ""
 		kit.pay(who, state.players[who].score, outcome.value, taken)
 		TableFx.sparkle(pile.pad, 14 + index * 6, Theme.Color.GoldSoft)
-		TableFx.sound("electronicpingshort.wav", 0.32, 0.9 + index * 0.14)
+		Sfx.play("pluck", { at = pile.pad, speed = 0.94 + index * 0.06 })
 		local seat = kit.seat(who)
 		if seat and outcome.value >= HandsOff.BIG then
 			Dealer.perform("point", now(), { yaw = TableKit.dealerYaw(seat.area.Position) })

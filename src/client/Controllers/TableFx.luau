@@ -1,18 +1,12 @@
 --!strict
--- Small effects the table games share: sparkles, a shockwave ring, pieces hopping, sounds.
+-- Small effects the table games share: sparkles, a shockwave ring, pieces hopping.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
-local Sound = require(ReplicatedStorage.Shared.Config.Sound)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 
 local TableFx = {}
-
--- Overall level of every sound played here, on top of each sound's own volume. The level of
--- all game sounds together is in Shared/Config/Sound.
-TableFx.VOLUME = 0.6
 
 function TableFx.sparkle(at: BasePart, count: number, color: Color3)
 	local burst = Instance.new("ParticleEmitter")
@@ -73,20 +67,6 @@ function TableFx.hop(piece: BasePart, strength: number)
 			TweenInfo.new(0.35, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out),
 			{ CFrame = home }
 		):Play()
-	end)
-end
-
--- One-off sound from Roblox's built-in set.
-function TableFx.sound(name: string, volume: number, speed: number)
-	local sound = Instance.new("Sound")
-	sound.SoundId = `rbxasset://sounds/{name}`
-	sound.Volume = volume * TableFx.VOLUME * Sound.level("games")
-	sound.PlaybackSpeed = speed
-	sound.PlayOnRemove = false
-	sound.Parent = SoundService
-	sound:Play()
-	task.delay(4, function()
-		sound:Destroy()
 	end)
 end
 

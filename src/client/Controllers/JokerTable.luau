@@ -353,7 +353,7 @@ local function showPair(pulled: TableKit.Card, own: TableKit.Card, area: BasePar
 			TableKit.glow(card.part, Theme.Color.GoldSoft, 1)
 		end
 		TableFx.sparkle(pulled.part, 20, Theme.Color.GoldSoft)
-		TableFx.sound("electronicpingshort.wav", 0.35, 0.8 + flip.won / 400 * 0.5)
+		Sfx.play("cardSnap", { at = pulled.part.Position })
 	end)
 	kit.at(PAID, function()
 		local keep = chipCount(state.mountain)
@@ -442,7 +442,7 @@ local function onJoker()
 	})
 	for beat = 0, 2 do
 		kit.at(beat * 0.4, function()
-			TableFx.sound("bass.wav", 0.35, 0.65)
+			Sfx.play("heartbeat")
 		end)
 	end
 	TableKit.showFace(card, function(holder)
@@ -470,7 +470,7 @@ local function onJoker()
 				kit.light(i, Theme.Color.Gold)
 				kit.pay(i, state.players[i].score, Joker.CALL, {})
 			end
-			TableFx.sound("electronicpingshort.wav", 0.4, 1.3)
+			Sfx.play("pluck")
 			JokerHud.revealCalls()
 		end)
 	end

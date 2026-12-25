@@ -252,7 +252,7 @@ local function onFlip()
 		at(DealersRun.LAND * 0.5, watchCards)
 		for beat = 0, math.floor((from - 0.3) / 0.42) do
 			at(0.3 + beat * 0.42, function()
-				TableFx.sound("bass.wav", 0.2 + tension * 0.25, 0.65)
+				Sfx.play("heartbeat", { volume = 0.5 + tension * 0.5 })
 			end)
 		end
 	else
@@ -264,7 +264,7 @@ local function onFlip()
 			caught(card)
 		else
 			TableFx.sparkle(card.part, 8 + #state.out * 3, Theme.Color.GoldSoft)
-			TableFx.sound("electronicpingshort.wav", 0.3, 0.9 + #state.out * 0.09)
+			Sfx.play("chipClatter", { at = card.part.Position, volume = 0.5 })
 			setHeap(state.pile, true)
 			task.delay(0.35, function()
 				if kit.isOpen() and state and state.phase == "flip" then
@@ -334,7 +334,7 @@ local function onShow()
 			if seat then
 				local area = seat.area
 				TableFx.sparkle(area, 40, Theme.Color.GoldSoft)
-				TableFx.sound("electronicpingshort.wav", 0.4, 1.5)
+				Sfx.win(area)
 				Dealer.perform("point", now(), { yaw = dealerYaw(area.Position) })
 			end
 		end
