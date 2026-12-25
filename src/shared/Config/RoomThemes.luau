@@ -18,6 +18,7 @@ export type Cards = {
 	suits: { Color3 }, -- ♠ ♥ ♦ ♣, for when there is no art
 	back: Color3,
 	backShade: Color3?, -- `shade` for the back and other coloured cards, if not the same
+	picture: number?, -- a player's own picture on the back (Config/CardDecks)
 	art: number, -- the room's own suits, portraits and back (assets/cards); 0 = the HUD icons
 }
 

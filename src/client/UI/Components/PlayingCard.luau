@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local RoomThemes = require(ReplicatedStorage.Shared.Config.RoomThemes)
+local PictureRules = require(ReplicatedStorage.Shared.Social.PictureRules)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Joker = require(ReplicatedStorage.Shared.Games.Joker)
 local Create = require(script.Parent.Parent.Core.Create)
@@ -340,6 +341,26 @@ end
 function PlayingCard.back(holder: GuiObject, deck: Look?)
 	local look = style(deck)
 	base(holder, look.back, deck)
+	if look.picture then
+		-- The player's own picture, filling a gold frame.
+		Create("ImageLabel", {
+			Name = "Art",
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.82, 0.87),
+			Image = PictureRules.thumb(look.picture),
+			ScaleType = Enum.ScaleType.Crop,
+			ZIndex = 2,
+			Children = {
+				Create("UICorner", { CornerRadius = UDim.new(0.05, 0) }),
+				scaledStroke("Trim", Theme.Color.GoldBright, 0.03, Enum.BorderStrokePosition.Outer),
+			},
+			Parent = holder,
+		})
+		PlayingCard.sheen(holder)
+		return
+	end
 	if look.art ~= 0 then
 		local picture = Create("ImageLabel", {
 			Name = "Art",

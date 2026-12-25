@@ -30,6 +30,7 @@ local VoiceController = require(script.Parent.Parent.Parent.Controllers.VoiceCon
 local SeatPicker = require(script.Parent.SeatPicker)
 local CustomizePanel = require(script.Parent.CustomizePanel)
 local CosmeticStyle = require(script.Parent.Parent.Core.CosmeticStyle)
+local CardDecks = require(ReplicatedStorage.Shared.Config.CardDecks)
 local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
 local Interact = require(script.Parent.Parent.Core.Interact)
 local Motion = require(script.Parent.Parent.Core.Motion)
@@ -142,14 +143,13 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 		and RoomContext.isStaff(localPlayer)
 
 	local busy = false
-	local function run(actionName: string, after: (() -> ())?)
+	local function ask(remote: string, request: any, after: (() -> ())?)
 		if busy then
 			return
 		end
 		busy = true
 		task.spawn(function()
-			local ok, result =
-				pcall(NetClient.invoke, "Host_Action", { action = actionName, userId = userId })
+			local ok, result = pcall(NetClient.invoke, remote, request)
 			busy = false
 			if token ~= myToken then
 				return
@@ -167,6 +167,10 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 				Toast.show(message, "error", 3)
 			end
 		end)
+	end
+
+	local function run(actionName: string, after: (() -> ())?)
+		ask("Host_Action", { action = actionName, userId = userId }, after)
 	end
 
 	local holder: Frame = Create("Frame", {
@@ -581,6 +585,11 @@ function ProfileCard.open(userId: number, anchor: GuiObject)
 				mod(if on("HR_Mod") then "Remove mod" else "Make mod")
 			end
 			modItem.Visible = amHost or not HostActions.isHostOnly("modAdd")
+			if CardDecks.pictureOf(userId) then
+				add("eye", "Remove card picture", 13, nil, function()
+					ask("Deck_RemovePicture", userId, ProfileCard.close)
+				end)
+			end
 			-- Out of the room: a second tap within a few seconds does it.
 			local function outOfRoom(icon: string, label: string, order: number, action: string)
 				local confirming = false

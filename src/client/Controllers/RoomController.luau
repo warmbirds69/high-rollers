@@ -8,7 +8,9 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CardDecks = require(ReplicatedStorage.Shared.Config.CardDecks)
 local Places = require(ReplicatedStorage.Shared.Config.Places)
+local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Environments = require(ReplicatedStorage.Shared.Config.Environments)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local RoomHeader = require(script.Parent.Parent.UI.Screens.RoomHeader)
@@ -188,6 +190,7 @@ function RoomController.start()
 				end,
 			})
 		end
+		NetClient.on("Deck_Pictures", CardDecks.setPictures) -- on the backs of players' cards
 		HandsOffTable.start(map) -- the table games
 		JokerTable.start(map)
 		MeltdownTable.start(map)

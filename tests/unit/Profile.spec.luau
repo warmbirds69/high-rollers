@@ -77,6 +77,16 @@ return function()
 			H.equal(#p.clubItems, 1, "deduped")
 		end)
 
+		H.test("the picture on a player's cards is kept, and a broken one dropped", function()
+			local function saved(value: any): number
+				return ProfileSchema.migrate({ keepsakes = { cardPicture = value } }, NOW).keepsakes.cardPicture
+			end
+			H.equal(saved(123456789012), 123456789012, "kept")
+			H.equal(saved("cat"), 0, "not a number")
+			H.equal(saved(nil), 0, "none")
+			H.equal(ProfileSchema.migrate(nil, NOW).keepsakes.cardPicture, 0, "new player")
+		end)
+
 		H.test("unused emote plays come back as chips, once", function()
 			local old =
 				{ version = 1, chips = 100, emotePlays = { reaction_hearts = 3, reaction_sick = 2, x = "2" } }
