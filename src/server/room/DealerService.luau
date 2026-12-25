@@ -261,14 +261,6 @@ end
 
 function DealerService.init() end
 
-function DealerService.rebuild()
-	local old = Workspace:FindFirstChild("Dealer")
-	if old then
-		old:Destroy()
-	end
-	DealerService.start()
-end
-
 function DealerService.start()
 	local env = RoomStateService.environment()
 	local map = Workspace:FindFirstChild(env.mapName)
