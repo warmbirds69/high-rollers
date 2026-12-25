@@ -87,7 +87,7 @@ function StayLeaveHud.new(spec: Spec)
 		if s.tied then
 			self.say(MatchHud.sayTied(s, self.name), Theme.Color.GoldSoft)
 		elseif s.number == 1 then
-			self.say(`House Prize: {s.prize} chips`)
+			self.say(MatchHud.prize(s))
 		elseif s.last then
 			self.say(spec.last, Theme.Color.GoldSoft)
 		else

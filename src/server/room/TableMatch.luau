@@ -12,17 +12,23 @@
 -- Tied players get a few extra rounds. After that the Final Card decides it (FinalRound), so a
 -- match always ends. It has its own screens, for which the game's own make way.
 --
--- Who plays, bots, leaving and the House Prize: TablePlayers.
+-- After a match the table votes on playing again, for a bigger House Prize (TableStreak). A
+-- Golden Game opens with its own show before the first round.
+--
+-- Who plays, bots, leaving and paying the House Prize: TablePlayers.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local FinalCard = require(ReplicatedStorage.Shared.Games.FinalCard)
+local Streak = require(ReplicatedStorage.Shared.Games.Streak)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local FinalRound = require(script.Parent.FinalRound)
+local MapSwitch = require(script.Parent.MapSwitch)
 local TableGame = require(script.Parent.TableGame)
 local TablePlayers = require(script.Parent.TablePlayers)
+local TableStreak = require(script.Parent.TableStreak)
 
 local TableMatch = {}
 
@@ -30,7 +36,8 @@ local BOT_THINKS = { 1.6, 6 } -- seconds an AI player takes to pick
 local BOT_THINKS_ALONE = { 0.6, 2 } -- the same when no person has a pick to make
 local START_LEAD = 0.2 -- a phase starts this long after it is sent, so nobody misses its start
 local LAG_ALLOWANCE = 0.4 -- a pick may arrive this late
-local OVER_TIME = 8
+local OVER_TIME = 8 -- when there is no vote on playing again
+local OPENING = "" -- the phase before the first round: nothing is sent yet
 
 export type Match = {
 	phase: string,
@@ -44,12 +51,14 @@ export type Match = {
 	tiebreaks: number, -- how many were started
 	final: any, -- the Final Card, once it has come to that
 	solo: boolean,
+	bots: number, -- AI players asked for
+	prize: number, -- House Prize in Table Chips
+	streak: number, -- which match in a row this is
 	left: TablePlayers.Left,
 }
 export type Spec = {
 	name: string, -- its id in Config/Games
 	remote: string, -- its remotes are <remote>_State and _Pick or _Act
-	prize: number, -- House Prize in Table Chips
 	new: (count: number) -> any, -- the rules' match
 	first: (Match) -> (), -- starts the first round, and every one after it
 	winner: (play: any) -> number?, -- after a round; nil = play another, a tiebreak if play.tied
@@ -108,7 +117,8 @@ function TableMatch.new(spec: Spec)
 			flip = m.flip,
 			show = m.show,
 			winner = m.winner,
-			prize = spec.prize,
+			prize = m.prize,
+			streak = m.streak,
 		}
 		if m.final then
 			state.final = FinalRound.view(m)
@@ -131,6 +141,9 @@ function TableMatch.new(spec: Spec)
 
 	local function broadcast()
 		local m = match
+		if m and m.phase == OPENING then
+			return
+		end
 		if not (m and spec.private and not m.final) then
 			NetServer.fireAll(stateRemote(m), if m then view(m) else { active = false })
 			return
@@ -149,12 +162,23 @@ function TableMatch.new(spec: Spec)
 		return match == m
 	end
 
-	local function stop()
+	-- Clears the table, which stays taken.
+	local function close()
 		local remote = stateRemote(match)
 		match = nil
-		TablePlayers.showBots({})
 		NetServer.fireAll(remote, { active = false })
+	end
+
+	local function stop()
+		close()
+		TablePlayers.showBots({})
 		TableGame.release(spec.name)
+	end
+
+	-- The match ends without a winner, and with it the streak.
+	local function breakOff()
+		TableStreak.stop()
+		stop()
 	end
 
 	-- Starts a phase and sends it, with what it brings.
@@ -173,12 +197,74 @@ function TableMatch.new(spec: Spec)
 		end)
 	end
 
+	-- Plays a match with these players. Its House Prize depends on the streak.
+	local function open(list: { TablePlayers.Entry }, humans: number, bots: number)
+		local prize, usual, streak = TableStreak.begin(spec.name)
+		local m: Match = {
+			phase = OPENING,
+			at = now(),
+			players = list,
+			turn = 0,
+			play = spec.new(#list),
+			tiebreaks = 0,
+			final = nil,
+			solo = humans == 1,
+			bots = bots,
+			prize = prize,
+			streak = streak,
+			left = {},
+		}
+		match = m
+		Log.info(
+			spec.remote,
+			`match {streak} in a row: {#list} players, {humans} people, House Prize {prize}`
+		)
+		TablePlayers.showBots(list)
+		if prize > usual then
+			m.at = now() + START_LEAD
+			NetServer.fireAll("Streak_Golden", { at = m.at, prize = prize, usual = usual })
+			self.after(m, Streak.GOLDEN_TIME, spec.first)
+		else
+			spec.first(m)
+		end
+	end
+
+	-- After a match: the same game again if the table votes for it.
+	local function askAgain(m: Match)
+		-- With a map waiting there is no vote. The streak goes on if this game is picked again.
+		if MapSwitch.isWaiting() then
+			self.after(m, OVER_TIME, stop)
+			return
+		end
+		local again, out = TableStreak.ask(function()
+			return match == m
+		end)
+		if again == nil then
+			return
+		elseif not again then
+			breakOff()
+			return
+		elseif MapSwitch.isWaiting() then
+			stop()
+			return
+		end
+		local list, humans, problem = TablePlayers.lineUp(spec.name, m.bots, out)
+		if list then
+			close()
+			open(list, humans, m.bots)
+		else
+			breakOff()
+			NetServer.fireAll("Economy_Notice", problem)
+		end
+	end
+
 	local function finish(m: Match, winner: number)
 		m.winner = winner
 		self.enter(m, "over")
-		TablePlayers.reward(m.players, spec.name, winner, spec.prize, m.solo)
+		TablePlayers.reward(m.players, spec.name, winner, m.prize, m.solo)
+		TableStreak.won()
 		Log.info(spec.remote, `match over, winner {m.players[winner].name}`)
-		self.after(m, OVER_TIME, stop)
+		self.after(m, Streak.VOTE_FROM, askAgain)
 	end
 
 	-- A round is over: the next one, a tiebreak, the Final Card or the end of the match.
@@ -188,7 +274,7 @@ function TableMatch.new(spec: Spec)
 		if winner then
 			finish(m, winner)
 		elseif not TablePlayers.anyHuman(m.players) then
-			stop()
+			breakOff()
 		elseif tied and FinalCard.isDue(m.tiebreaks) then
 			Log.info(spec.remote, `{#tied} still tied: Final Card`)
 			NetServer.fireAll(`{spec.remote}_State`, { active = false })
@@ -276,21 +362,8 @@ function TableMatch.new(spec: Spec)
 		if not TableGame.claim(spec.name) then
 			return { ok = false, message = "A game is already running at the table." }
 		end
-		local m: Match = {
-			phase = "",
-			at = now(),
-			players = list,
-			turn = 0,
-			play = spec.new(#list),
-			tiebreaks = 0,
-			final = nil,
-			solo = humans == 1,
-			left = {},
-		}
-		match = m
-		Log.info(spec.remote, `{player.Name} started a match: {#list} players, {humans} people`)
-		TablePlayers.showBots(list)
-		spec.first(m)
+		Log.info(spec.remote, `{player.Name} started a match`)
+		open(list, humans, bots)
 		return { ok = true }
 	end
 
@@ -338,7 +411,7 @@ function TableMatch.new(spec: Spec)
 			broadcast()
 		else
 			Log.info(spec.remote, "only AI players left: match stopped")
-			stop()
+			breakOff()
 		end
 	end
 
@@ -373,7 +446,7 @@ function TableMatch.new(spec: Spec)
 	function self.start()
 		TablePlayers.watch(onSeats, function(player)
 			local m = match
-			if m then
+			if m and m.phase ~= OPENING then
 				NetServer.fire(stateRemote(m), player, viewFor(m, player, view(m)))
 			end
 		end)

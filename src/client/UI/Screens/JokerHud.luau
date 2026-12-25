@@ -255,7 +255,7 @@ local function sayDeal(s)
 	elseif s.last then
 		ui.hud.say("Every pair counts double!", Theme.Color.GoldSoft)
 	elseif s.number == 1 then
-		ui.hud.say(`House Prize: {s.prize} chips`)
+		ui.hud.say(MatchHud.prize(s))
 	else
 		ui.hud.say(MatchHud.lead(ui.standing, nameOf, ui.me) or `Most points after {s.rounds} rounds wins`)
 	end

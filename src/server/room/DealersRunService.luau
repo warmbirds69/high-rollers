@@ -76,7 +76,6 @@ end
 host = TableMatch.new({
 	name = "DealersRun",
 	remote = "Run",
-	prize = DealersRun.PRIZE,
 	secret = {
 		think = DealersRun.THINK_TIME,
 		locked = DealersRun.LOCKED_TIME,
