@@ -11,7 +11,7 @@ local UDim2, Vector2 = roblox.UDim2, roblox.Vector2
 local hex, yaw = Kit.hex, Kit.yaw
 local PLASTIC, METAL, NEON = Enum.Material.SmoothPlastic, Enum.Material.Metal, Enum.Material.Neon
 local GLASS, CARPET, MARBLE = Enum.Material.Glass, Enum.Material.Carpet, Enum.Material.Marble
-local LEATHER, SLATE = Enum.Material.Leather, Enum.Material.Slate
+local LEATHER, SLATE = Enum.Material.SmoothPlastic, Enum.Material.Slate
 local FLOOR_Y = Kit.FLOOR_Y
 
 local room = Kit.new("Rooftop")
@@ -19,15 +19,15 @@ local mesh, block, drum, ball = room.mesh, room.block, room.drum, room.ball
 local Decor, Structure = room.Decor, room.Structure
 
 local PINK, CYAN, AMBER = hex("#ff2f86"), hex("#1fd9ee"), hex("#ffb25e")
-local COPPER, INK, STONE = hex("#c98a63"), hex("#1a1826"), hex("#34323f")
+local COPPER, INK, STONE = hex("#8a5c44"), hex("#1a1826"), hex("#34323f")
 local HOME = CFrame.new()
 
 local t = {
-	felt = hex("#9a0d57"),
+	felt = hex("#74094f"),
 	line = hex("#35c9dc"),
 	lineMaterial = NEON,
 	rail = hex("#1b1924"),
-	trim = hex("#d79a72"),
+	trim = hex("#94674c"),
 	apron = INK,
 	apronMaterial = PLASTIC,
 	drum = hex("#4b4760"),
@@ -38,7 +38,7 @@ local t = {
 	stoneMaterial = MARBLE,
 	glow = PINK,
 	hide = hex("#1f1d2a"),
-	soft = hex("#d93a5c"),
+	soft = hex("#a82a50"),
 	hostHide = hex("#1f1d2a"),
 	hostSoft = hex("#0fa3b8"),
 	sofa = hex("#0a6478"),
@@ -60,7 +60,14 @@ room.disc("Rug", 14.85, 0.1, FLOOR_Y + 0.08, hex("#231d3a"), CARPET, Structure)
 
 -- The pool, level with the deck and running to the edge.
 local POOL = Vector3.new(-22.6, 0, 6)
-block("PoolFloor", Vector3.new(14.7, 0.4, 50), CFrame.new(POOL + Vector3.new(0, -0.6, 0)), hex("#0a7f9e"), NEON, Structure)
+block(
+	"PoolFloor",
+	Vector3.new(14.7, 0.4, 50),
+	CFrame.new(POOL + Vector3.new(0, -0.6, 0)),
+	hex("#0a7f9e"),
+	NEON,
+	Structure
+)
 for i = 0, 1 do
 	local net = mesh(
 		"PoolLight",
@@ -72,7 +79,8 @@ for i = 0, 1 do
 	)
 	room.motion(net, "Sway", { Reach = 0.35, Every = 7 + i })
 end
-local water = block("PoolWater", Vector3.new(14.7, 0.1, 50), CFrame.new(POOL), hex("#37c5dc"), GLASS, Structure)
+local water =
+	block("PoolWater", Vector3.new(14.7, 0.1, 50), CFrame.new(POOL), hex("#37c5dc"), GLASS, Structure)
 water.Transparency = 0.55
 water.Reflectance = 0.12
 local COPING = hex("#e6e0ea")
@@ -82,7 +90,12 @@ block("Coping", Vector3.new(15.4, 0.5, 0.9), CFrame.new(-22.6, 0.05, 31.2), COPI
 block("Coping", Vector3.new(0.35, 0.4, 50.6), CFrame.new(-30, -0.05, 6), COPING, PLASTIC)
 block("PoolStrip", Vector3.new(0.08, 0.1, 50), CFrame.new(-14.62, 0.24, 6), CYAN, NEON)
 for _, z in { -12, 4, 20 } do
-	room.lamp("PoolGlow", "PointLight", Vector3.new(-19.5, 2.2, z), { Color = CYAN, Brightness = 1.3, Range = 20 })
+	room.lamp(
+		"PoolGlow",
+		"PointLight",
+		Vector3.new(-19.5, 2.2, z),
+		{ Color = CYAN, Brightness = 0.7, Range = 20 }
+	)
 end
 for i, spec in { { -20.4, 4.5, PINK, 1 }, { -24.5, 13.5, hex("#ffb52e"), 1.1 }, { -23, -8, CYAN, 0.95 } } do
 	local float = Kit.make("Model", { Name = "SwimRing" }, Decor)
@@ -98,7 +111,14 @@ for _, spec in { { 44, 7, 33.4, 0 }, { 62, 28.7, 3, 90 } } do
 	local width = spec[1]
 	local at = CFrame.new(spec[2], 0, spec[3]) * yaw(spec[4])
 	block("RailTop", Vector3.new(width, 0.12, 0.18), at * CFrame.new(0, 3.7, 0), COPPER, METAL)
-	block("RailGlass", Vector3.new(width, 3.3, 0.08), at * CFrame.new(0, 2, 0), hex("#a8c8ff"), GLASS, Structure).Transparency =
+	block(
+		"RailGlass",
+		Vector3.new(width, 3.3, 0.08),
+		at * CFrame.new(0, 2, 0),
+		hex("#a8c8ff"),
+		GLASS,
+		Structure
+	).Transparency =
 		0.88
 	block("RailGlow", Vector3.new(width, 0.1, 0.12), at * CFrame.new(0, 0.32, -0.1), PINK, NEON)
 	for i = 0, math.floor(width / 5.5) do
@@ -123,16 +143,17 @@ room.lamp("FireLight", "PointLight", fire + Vector3.new(-0.5, 3.6, 0), {
 	Brightness = 3,
 	Range = 24,
 }):SetAttribute("HR_Ambient", "Fire")
-local flames = room.marker("Flames", CFrame.new(fire + Vector3.new(0, 1.6, 0)), Vector3.new(2.6, 0.1, 2.6), Decor)
+local flames =
+	room.marker("Flames", CFrame.new(fire + Vector3.new(0, 1.6, 0)), Vector3.new(2.6, 0.1, 2.6), Decor)
 Kit.make("ParticleEmitter", {
 	Texture = "rbxasset://textures/particles/fire_main.dds",
 	Color = roblox.ColorSequence.new(hex("#ffb85a"), hex("#ff4a1c")),
-	Size = Kit.curve({ { 0, 1.7 }, { 0.4, 2 }, { 1, 0.2 } }),
-	Transparency = Kit.curve({ { 0, 0.6 }, { 0.3, 0.3 }, { 1, 1 } }),
+	Size = Kit.curve({ { 0, 2.4 }, { 0.4, 2.9 }, { 1, 0.4 } }),
+	Transparency = Kit.curve({ { 0, 0.45 }, { 0.3, 0.05 }, { 1, 1 } }),
 	Lifetime = roblox.NumberRange.new(0.7, 1.2),
 	Speed = roblox.NumberRange.new(2.6, 4.4),
-	Rate = 40,
-	LightEmission = 0.85,
+	Rate = 55,
+	LightEmission = 1,
 	LightInfluence = 0,
 	RotSpeed = roblox.NumberRange.new(-60, 60),
 	Rotation = roblox.NumberRange.new(0, 360),
@@ -154,7 +175,7 @@ for _, spec in { { 178, 6.2 }, { 232, 5.6 } } do
 	local a = math.rad(spec[1])
 	local at = CFrame.new(fire + Vector3.new(math.sin(a) * spec[2], 0, math.cos(a) * spec[2]))
 		* CFrame.Angles(0, a, 0)
-	mesh("ArmchairBody", at, hex("#8f8792"), LEATHER, Decor, { shadow = true })
+	mesh("ArmchairBody", at, hex("#67606c"), LEATHER, Decor, { shadow = true })
 	mesh("ArmchairSeat", at, hex("#b8452f"), LEATHER)
 	mesh("ArmchairBase", at, COPPER, METAL)
 end
@@ -190,7 +211,14 @@ for i = 0, 25 do
 end
 for _, side in { -1, 1 } do
 	local glow = if side > 0 then PINK else CYAN
-	drum("Turntable", 0.85, 0.14, (booth * CFrame.new(side * 2.6, 3.87, -0.1)).Position, hex("#0b0b12"), PLASTIC)
+	drum(
+		"Turntable",
+		0.85,
+		0.14,
+		(booth * CFrame.new(side * 2.6, 3.87, -0.1)).Position,
+		hex("#0b0b12"),
+		PLASTIC
+	)
 	drum("TurntableGlow", 0.3, 0.16, (booth * CFrame.new(side * 2.6, 3.9, -0.1)).Position, glow, NEON)
 	local speaker = booth * CFrame.new(side * 7.7, 0, 0.2)
 	block("Speaker", Vector3.new(2.7, 6.2, 2.2), speaker * CFrame.new(0, 3.1, 0), hex("#15141f"), PLASTIC)
@@ -221,36 +249,39 @@ local sign = room.screen(
 	2,
 	hex("#0c0915")
 )
-local letters = room.text(sign, "HIGH ROLLERS", hex("#ffe6f1"), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.92, 0.72))
+local letters =
+	room.text(sign, "HIGH ROLLERS", hex("#ffe6f1"), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.92, 0.72))
 Kit.make("UIStroke", { Color = PINK, Thickness = 7 }, letters)
-room.lamp("SignLight", "PointLight", Vector3.new(0, 11, 24.4), { Color = PINK, Brightness = 1.8, Range = 24 })
+room.lamp("SignLight", "PointLight", Vector3.new(0, 11, 24.4), { Color = PINK, Brightness = 0.9, Range = 24 })
 
 ---------------------------------------------------------------- string lights
 for _, p in { { -13.6, 14, -16 }, { -13.6, 14.5, 8 }, { 14.5, 14.5, 8 }, { 26, 14, -14 }, { 27.5, 14, 16 } } do
-	drum("LightPole", 0.13, p[2], Vector3.new(p[1], p[2], p[3]), hex("#8a6a58"), METAL)
+	drum("LightPole", 0.13, p[2], Vector3.new(p[1], p[2], p[3]), hex("#5e483c"), METAL)
 	ball("PoleTop", 0.24, Vector3.new(p[1], p[2], p[3]), COPPER, METAL)
 end
 mesh("StringWire", HOME, hex("#15151c"), PLASTIC)
 mesh("StringCaps", HOME, hex("#15151c"), PLASTIC)
-mesh("StringBulbs", HOME, hex("#ffc27a"), NEON):SetAttribute("HR_Ambient", "Breathe")
+mesh("StringBulbs", HOME, hex("#e09c78"), NEON):SetAttribute("HR_Ambient", "Breathe")
 for _, p in { { -6, 12, 6 }, { 7, 12, 5 }, { 0, 12.5, 15 }, { 18, 12, 0 } } do
 	room.lamp("StringLight", "PointLight", Vector3.new(p[1], p[2], p[3]), {
 		Color = AMBER,
-		Brightness = 1,
+		Brightness = 0.5,
 		Range = 24,
 	})
 end
 
 ---------------------------------------------------------------- palms
-for i, spec in { { -12.6, 22, 1, 200 }, { 25.5, 12.5, 1.05, 100 }, { 25.6, -10, 0.9, 20 }, { 14.6, 29.5, 1.1, 60 } } do
+for i, spec in
+	{ { -12.6, 22, 1, 200 }, { 25.5, 12.5, 1.05, 100 }, { 25.6, -10, 0.9, 20 }, { 14.6, 29.5, 1.1, 60 } }
+do
 	local at = CFrame.new(spec[1], FLOOR_Y, spec[2])
 	local crown = at * CFrame.new(0, 1.9, 0) * yaw(spec[4])
-	mesh("PalmPot", at, hex("#ddd6e0"), PLASTIC, Decor, { shadow = true })
-	mesh("PalmTrunk", crown, hex("#7a5b45"), Enum.Material.Wood, Decor, { scale = spec[3] })
+	mesh("PalmPot", at, hex("#8d8792"), PLASTIC, Decor, { shadow = true })
+	mesh("PalmTrunk", crown, hex("#54402f"), Enum.Material.Wood, Decor, { scale = spec[3] })
 	mesh("PalmLeaves", crown, hex("#2f8a4c"), PLASTIC, Decor, { scale = spec[3], doubleSided = true })
 	room.lamp("PalmLight", "PointLight", Vector3.new(spec[1], 3.6, spec[2] - 2), {
 		Color = if i == 1 then CYAN else PINK,
-		Brightness = 1.1,
+		Brightness = 0.4,
 		Range = 13,
 	})
 end
@@ -260,10 +291,10 @@ local city = room.folder("City", Decor)
 mesh("RoofCityNear", HOME, hex("#14152a"), PLASTIC, city)
 mesh("RoofCityMid", HOME, hex("#1c1834"), PLASTIC, city)
 mesh("RoofCityFar", HOME, hex("#2c1c40"), PLASTIC, city)
-mesh("RoofCityWarmA", HOME, hex("#ffd58a"), NEON, city)
-mesh("RoofCityWarmB", HOME, hex("#e8b070"), NEON, city)
-mesh("RoofCityCool", HOME, hex("#b4d2f5"), NEON, city)
-mesh("RoofCityPink", HOME, hex("#e88ac0"), NEON, city)
+mesh("RoofCityWarmA", HOME, hex("#c79458"), NEON, city)
+mesh("RoofCityWarmB", HOME, hex("#a87844"), NEON, city)
+mesh("RoofCityCool", HOME, hex("#8098b8"), NEON, city)
+mesh("RoofCityPink", HOME, hex("#a85c88"), NEON, city)
 mesh("RoofCrownPink", HOME, hex("#ff6fb0"), NEON, city)
 mesh("RoofCrownCyan", HOME, hex("#5fd8ea"), NEON, city)
 
@@ -315,19 +346,29 @@ end
 ---------------------------------------------------------------- lights
 room.lamp("TableKey", "SpotLight", Vector3.new(0, FLOOR_Y + 16, -3), {
 	Color = hex("#ffdcb8"),
-	Brightness = 2,
+	Brightness = 0.6,
 	Range = 38,
 	Angle = 95,
 	Face = Enum.NormalId.Bottom,
 	Shadows = true,
 }):SetAttribute("HR_Ambient", "Key")
-room.lamp("FrontLight", "PointLight", Vector3.new(4, 10, -16), { Color = hex("#ff9ad0"), Brightness = 0.9, Range = 26 })
+room.lamp(
+	"FrontLight",
+	"PointLight",
+	Vector3.new(4, 10, -16),
+	{ Color = hex("#ff9ad0"), Brightness = 0.45, Range = 26 }
+)
 room.lamp("ConsoleLight", "PointLight", Vector3.new(0, FLOOR_Y + 5.6, 13.2), {
 	Color = PINK,
-	Brightness = 0.8,
+	Brightness = 0.4,
 	Range = 10,
 })
-room.lamp("DjLight", "PointLight", Vector3.new(0, 7.6, 28.6), { Color = hex("#ffb0d8"), Brightness = 1.4, Range = 9 })
+room.lamp(
+	"DjLight",
+	"PointLight",
+	Vector3.new(0, 7.6, 28.6),
+	{ Color = hex("#ffb0d8"), Brightness = 0.9, Range = 9 }
+)
 
 room.camera(Vector3.new(4.8, 13, -21), Vector3.new(-0.4, 5, 5))
 room.save(Vector3.new(-8, FLOOR_Y + 0.1, -22), {

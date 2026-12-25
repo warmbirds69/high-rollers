@@ -11,15 +11,15 @@ local UDim2, Vector2 = roblox.UDim2, roblox.Vector2
 local hex, yaw = Kit.hex, Kit.yaw
 local PLASTIC, METAL, NEON = Enum.Material.SmoothPlastic, Enum.Material.Metal, Enum.Material.Neon
 local WOOD, GLASS, CARPET = Enum.Material.Wood, Enum.Material.Glass, Enum.Material.Carpet
-local LEATHER, MARBLE = Enum.Material.Leather, Enum.Material.Marble
+local LEATHER, MARBLE = Enum.Material.SmoothPlastic, Enum.Material.Marble
 local FLOOR_Y = Kit.FLOOR_Y
 
 local room = Kit.new("SkyJet")
 local mesh, block, ball = room.mesh, room.block, room.ball
 local Decor, Structure = room.Decor, room.Structure
 
-local CREAM, CREAM_SOFT, BRASS = hex("#cdb996"), hex("#e2d2b4"), hex("#c9a065")
-local WALNUT, NAVY, WARM = hex("#4a2b1a"), hex("#141f3c"), hex("#ffcf94")
+local CREAM, CREAM_SOFT, BRASS = hex("#b4a184"), hex("#c7b79e"), hex("#c9a065")
+local WALNUT, NAVY, WARM = hex("#4a2b1a"), hex("#141f3c"), hex("#e0b084")
 local WALL_X, MID_Z = 16.6, 2.25
 
 local t = {
@@ -48,7 +48,15 @@ room.chairs(t)
 room.dealer(t, false)
 
 ---------------------------------------------------------------- cabin
-block("Floor", Vector3.new(34, 1, 56), CFrame.new(0, FLOOR_Y - 0.5, MID_Z), hex("#2a2f45"), CARPET, Structure, true)
+block(
+	"Floor",
+	Vector3.new(34, 1, 56),
+	CFrame.new(0, FLOOR_Y - 0.5, MID_Z),
+	hex("#2a2f45"),
+	CARPET,
+	Structure,
+	true
+)
 room.disc("RugEdge", 15.4, 0.05, FLOOR_Y + 0.04, BRASS, METAL, Decor)
 room.disc("Rug", 15.15, 0.1, FLOOR_Y + 0.07, hex("#c9b798"), CARPET, Structure)
 room.disc("RugLine", 12.7, 0.02, FLOOR_Y + 0.09, BRASS, METAL, Decor)
@@ -56,10 +64,9 @@ room.disc("RugCentre", 12.55, 0.02, FLOOR_Y + 0.11, hex("#1a2440"), CARPET, Deco
 
 for _, turn in { 0, 180 } do
 	local side = CFrame.new(0, 0, MID_Z) * yaw(turn)
-	mesh("JetWall", side, CREAM, LEATHER, Structure)
-	mesh("JetShoulder", side, hex("#d6c6a8"), LEATHER, Structure, { doubleSided = true })
+	mesh("JetWall", side, CREAM, PLASTIC, Structure)
+	mesh("JetShoulder", side, hex("#857356"), PLASTIC, Structure, { doubleSided = true })
 	mesh("JetWindowRings", side, BRASS, METAL)
-	mesh("JetWindowGlow", side, hex("#9cc8ff"), NEON)
 	mesh("JetLampGlow", side, hex("#ffe0b0"), NEON)
 	mesh("JetLampCaps", side, BRASS, METAL)
 	mesh("JetLedge", side, WALNUT, WOOD, Structure)
@@ -72,26 +79,20 @@ for _, turn in { 0, 180 } do
 		Vector3.new(0.06, 6.4, 50),
 		side * CFrame.new(WALL_X + 0.75, 6.35, 0),
 		hex("#6f96d8"),
-		GLASS,
+		PLASTIC, -- not Glass: that hides the rain behind it
 		Structure
 	)
 	pane.Transparency = 0.9
-	block(
-		"CeilingGlow",
-		Vector3.new(0.16, 0.12, 55),
-		side * CFrame.new(8.9, 14.68, 0),
-		WARM,
-		NEON
-	)
+	block("CeilingGlow", Vector3.new(0.16, 0.12, 55), side * CFrame.new(8.9, 14.68, 0), WARM, NEON)
 	for _, z in { -8.5, 8.5 } do
 		room.lamp("WindowLamp", "PointLight", (side * CFrame.new(WALL_X - 1.6, 7.1, z)).Position, {
 			Color = WARM,
-			Brightness = 0.75,
+			Brightness = 0.35,
 			Range = 15,
 		})
 	end
 end
-block("Ceiling", Vector3.new(18.6, 0.5, 56), CFrame.new(0, 15.02, MID_Z), hex("#e0d3ba"), LEATHER, Structure)
+block("Ceiling", Vector3.new(18.6, 0.5, 56), CFrame.new(0, 15.02, MID_Z), hex("#8b7a62"), PLASTIC, Structure)
 mesh("JetRingBrass", CFrame.new(0, 14.5, 0), BRASS, METAL)
 mesh("JetRingGlow", CFrame.new(0, 14.45, 0), hex("#ffe3b6"), NEON):SetAttribute("HR_Ambient", "Breathe")
 -- Behind the camera: the cockpit door.
@@ -162,7 +163,14 @@ for i = 1, 12 do
 		}, map)
 	end
 end
-for _, land in { { 0.16, 0.62, 0.24, 0.3 }, { 0.42, 0.74, 0.2, 0.26 }, { 0.62, 0.5, 0.17, 0.34 }, { 0.86, 0.42, 0.2, 0.3 } } do
+for _, land in
+	{
+		{ 0.16, 0.62, 0.24, 0.3 },
+		{ 0.42, 0.74, 0.2, 0.26 },
+		{ 0.62, 0.5, 0.17, 0.34 },
+		{ 0.86, 0.42, 0.2, 0.3 },
+	}
+do
 	local isle = Kit.make("Frame", {
 		Name = "Land",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -204,7 +212,7 @@ for row, spec in { { 17.6, FLOOR_Y }, { 24.2, FLOOR_Y + 0.9 } } do
 		local at = CFrame.new(foot)
 		local opts = { scale = SCALE, name = "Leg" }
 		mesh("JetSeatBody", at, CREAM_SOFT, LEATHER, seat, { scale = SCALE, shadow = true })
-		mesh("JetSeatPillow", at, hex("#d8c6a8"), LEATHER, seat, { scale = SCALE })
+		mesh("JetSeatPillow", at, hex("#beac94"), LEATHER, seat, { scale = SCALE })
 		mesh("JetSeatWood", at, WALNUT, WOOD, seat, { scale = SCALE })
 		mesh("JetSeatBase", at, NAVY, LEATHER, seat, opts)
 		mesh("JetSeatBrass", at, BRASS, METAL, seat, opts)
@@ -236,7 +244,8 @@ for i = 1, 22 do
 	local shade = 0.5 + random() * 0.9
 	local cloud = mesh(
 		"Cloud",
-		CFrame.new(side * (75 + random() * 110), -42 + random() * 52, -150 + random() * 330) * yaw(random() * 360),
+		CFrame.new(side * (125 + random() * 90), -42 + random() * 52, -150 + random() * 330)
+			* yaw(random() * 360),
 		roblox.Color3.fromRGB(math.floor(44 * shade), math.floor(56 * shade), math.floor(88 * shade)),
 		PLASTIC,
 		outside,
@@ -247,10 +256,11 @@ end
 -- Lightning: hidden until it strikes. Each bolt lights the cabin from its own side.
 for _, spec in
 	{
-		{ "BoltA", -96, 34, 62, 14 },
-		{ "BoltB", 98, 30, 40, 13 },
-		{ "BoltB", -118, 26, 8, 12 },
-		{ "BoltA", 108, 34, 86, 14 },
+		-- Each stands where the room camera looks at it through a window.
+		{ "BoltA", -81, 8, 50 },
+		{ "BoltB", -74, 8, 88 },
+		{ "BoltA", 51, 8, 47 },
+		{ "BoltB", 58, 8, 94 },
 	}
 do
 	local at = CFrame.new(spec[2], spec[3], spec[4])
@@ -271,16 +281,16 @@ for _, side in { -1, 1 } do
 	Kit.make("ParticleEmitter", {
 		Texture = "rbxasset://textures/particles/sparkles_main.dds",
 		Color = roblox.ColorSequence.new(hex("#bcd0f5")),
-		Size = Kit.curve({ { 0, 0.16 }, { 1, 0.16 } }),
-		Squash = Kit.curve({ { 0, 3 }, { 1, 3 } }),
-		Transparency = Kit.curve({ { 0, 0.5 }, { 1, 0.7 } }),
+		Size = Kit.curve({ { 0, 0.5 }, { 1, 0.5 } }),
+		Squash = Kit.curve({ { 0, 2 }, { 1, 2 } }),
+		Transparency = Kit.curve({ { 0, 0.25 }, { 1, 0.5 } }),
 		Lifetime = roblox.NumberRange.new(0.5, 0.6),
 		Speed = roblox.NumberRange.new(95, 120),
-		Rate = 60,
+		Rate = 110,
 		EmissionDirection = Enum.NormalId.Back,
 		Orientation = Enum.ParticleOrientation.VelocityParallel,
 		SpreadAngle = Vector2.new(2, 4),
-		LightEmission = 0.4,
+		LightEmission = 1,
 		LightInfluence = 0,
 	}, rain)
 end
@@ -288,15 +298,20 @@ end
 ---------------------------------------------------------------- lights
 room.lamp("TableKey", "SpotLight", Vector3.new(0, 14, -1), {
 	Color = hex("#ffe2bd"),
-	Brightness = 2,
+	Brightness = 0.9,
 	Range = 34,
 	Angle = 110,
 	Face = Enum.NormalId.Bottom,
 	Shadows = true,
 }):SetAttribute("HR_Ambient", "Key")
-room.lamp("RingLight", "PointLight", Vector3.new(0, 12.6, 0), { Color = WARM, Brightness = 0.6, Range = 20 })
+room.lamp("RingLight", "PointLight", Vector3.new(0, 12.6, 0), { Color = WARM, Brightness = 0.3, Range = 20 })
 for _, z in { -16, 21 } do
-	room.lamp("CabinLight", "PointLight", Vector3.new(0, 12, z), { Color = WARM, Brightness = 0.8, Range = 24 })
+	room.lamp(
+		"CabinLight",
+		"PointLight",
+		Vector3.new(0, 12, z),
+		{ Color = WARM, Brightness = 0.36, Range = 24 }
+	)
 end
 
 room.camera(Vector3.new(5, 12, -20.5), Vector3.new(-1.2, 5, 5))
@@ -304,7 +319,6 @@ room.save(Vector3.new(-10, FLOOR_Y + 0.1, -20), {
 	"RugLine",
 	"JetRibs",
 	"JetLampCaps",
-	"JetWindowGlow",
 	"BulkheadTrim",
 	"Rain",
 	"Cloud",

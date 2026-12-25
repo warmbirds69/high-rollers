@@ -741,7 +741,7 @@ local function lights(model: Model)
 	spot.Face = Enum.NormalId.Front
 	spot.Angle = 45
 	spot.Range = 16
-	spot.Brightness = 1.7
+	spot.Brightness = 1.7 * theme.dealerLight
 	spot.Color = theme.dealerKey
 	spot.Shadows = true
 	spot.Parent = key
@@ -752,7 +752,7 @@ local function lights(model: Model)
 	local glow = Instance.new("PointLight")
 	glow.Color = theme.dealerRim
 	glow.Range = 9
-	glow.Brightness = 1.4
+	glow.Brightness = 1.4 * theme.dealerLight
 	glow.Parent = rim
 	rim.Parent = rig
 	rig.Parent = Workspace

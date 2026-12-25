@@ -37,7 +37,7 @@ local LOOKS: { [string]: Look } = {
 	-- The hostess: white blazer over a teal top, a flower in her hair, gold hoops.
 	Yacht = {
 		outfit = { 99257381128171, 17347771626, 109276474994959, 15258306023, 129396341374319, 13694638343 },
-		body = 121085158869038,
+		body = 948,
 		skin = Color3.fromRGB(214, 160, 122),
 		height = 1.04,
 		width = 0.94,
@@ -67,7 +67,7 @@ local DJ: Look = {
 	height = 1.05,
 	width = 1,
 }
-local DJ_DANCE = "rbxassetid://507771019" -- Roblox's own R15 dance
+local DJ_DANCE = "rbxassetid://507776043" -- Roblox's own R15 dance
 
 -- Asset type id -> how it goes on a HumanoidDescription.
 local FIELD: { [number]: string } = {
@@ -119,7 +119,8 @@ local KNOWN_TYPE: { [number]: number } = {
 	[54116373] = 29, -- Mr. Robot Left Arm
 	[54116394] = 30, -- Mr. Robot Left Leg
 	[54116432] = 31, -- Mr. Robot Right Leg
-	[74951666489357] = 79, -- Woman Head - Dynamic Head
+	[10725626210] = 79, -- Woman Face - Head
+	[10725638029] = 78, -- Woman Face - Mood
 	[99257381128171] = 65, -- 2000s Teal V neck top: layered shirt
 	[17347771626] = 66, -- Formal Business Pants White
 	[109276474994959] = 67, -- White Blazer (Open)
@@ -142,7 +143,7 @@ local KNOWN_TYPE: { [number]: number } = {
 -- Bundle contents (same check), so the looks never depend on a lookup either.
 local KNOWN_BUNDLE: { [number]: { number } } = {
 	[238419272971162] = { 102999848468145, 14618207727 }, -- Neoclassic Male (a head bundle)
-	[121085158869038] = { 74951666489357, 14618207727 }, -- Woman Head (a head bundle)
+	[948] = { 10725626210, 10725638029 }, -- Woman Face (Roblox, a head bundle)
 	[279] = { 54116290, 54116338, 54116373, 54116394, 54116432 }, -- Mr. Robot
 }
 local typeCache: { [number]: number } = {}

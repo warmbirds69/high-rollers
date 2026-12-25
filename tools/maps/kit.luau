@@ -22,7 +22,8 @@ local Enum = roblox.Enum
 
 local PLASTIC, METAL = Enum.Material.SmoothPlastic, Enum.Material.Metal
 local NEON, GLASS = Enum.Material.Neon, Enum.Material.Glass
-local LEATHER = Enum.Material.Leather
+-- Leather and Fabric show a huge grain on these meshes, so the upholstery is smooth.
+local LEATHER = Enum.Material.SmoothPlastic
 
 local Kit = {}
 
@@ -176,14 +177,8 @@ function Kit.new(name: string)
 	end
 
 	function room.marker(markerName, cframe, size, parent)
-		local p = block(
-			markerName,
-			size or Vector3.one,
-			cframe,
-			Color3.new(1, 1, 1),
-			PLASTIC,
-			parent or Markers
-		)
+		local p =
+			block(markerName, size or Vector3.one, cframe, Color3.new(1, 1, 1), PLASTIC, parent or Markers)
 		p.Transparency = 1
 		return p
 	end
@@ -257,7 +252,8 @@ function Kit.new(name: string)
 		for i = 1, 9 do
 			local angle = 36 * i
 			local host = i == 5
-			local seat = room.seat(TableSeats, `Seat_{i}`, Kit.around(angle, 11.6, FLOOR_Y + 1.95), Vector3.zero)
+			local seat =
+				room.seat(TableSeats, `Seat_{i}`, Kit.around(angle, 11.6, FLOOR_Y + 1.95), Vector3.zero)
 			seat:SetAttribute("HR_Index", i)
 			if host then
 				seat:SetAttribute("HR_Host", true)
@@ -293,7 +289,11 @@ function Kit.new(name: string)
 				end
 			end
 			if not host then
-				room.drink(Kit.around(angle - 12.5, 8.95, TABLE_TOP + 0.05), t.drinks[i % #t.drinks + 1], i % 2 == 0)
+				room.drink(
+					Kit.around(angle - 12.5, 8.95, TABLE_TOP + 0.05),
+					t.drinks[i % #t.drinks + 1],
+					i % 2 == 0
+				)
 			end
 		end
 	end
@@ -362,7 +362,14 @@ function Kit.new(name: string)
 	------------------------------------------------------------ small things
 	function room.drink(at, color, tall: boolean?)
 		if tall then
-			mesh("Tumbler", CFrame.new(at), Color3.fromRGB(230, 232, 240), GLASS, Decor, { transparency = 0.55 })
+			mesh(
+				"Tumbler",
+				CFrame.new(at),
+				Color3.fromRGB(230, 232, 240),
+				GLASS,
+				Decor,
+				{ transparency = 0.55 }
+			)
 			drum("Drink", 0.17, 0.26, at + Vector3.new(0, 0.35, 0), color, PLASTIC, Decor)
 		else
 			mesh("Coupe", CFrame.new(at), Color3.fromRGB(230, 232, 240), GLASS, Decor, { transparency = 0.5 })

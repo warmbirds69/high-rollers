@@ -35,6 +35,7 @@ export type RoomTheme = {
 	pad: Color3, -- unlit pads and seat lamps on the table
 	dealerKey: Color3, -- the spotlight on the dealer
 	dealerRim: Color3, -- the light behind them
+	dealerLight: number, -- how strong both are, 1 = as in the Gold Room
 }
 
 local function rgb(hex: string): Color3
@@ -71,6 +72,7 @@ local GoldRoom: RoomTheme = {
 	pad = Theme.Color.PurpleDeep,
 	dealerKey = Color3.fromRGB(255, 226, 180),
 	dealerRim = Color3.fromRGB(150, 90, 255),
+	dealerLight = 1,
 }
 
 local byId: { [string]: RoomTheme } = {
@@ -99,6 +101,7 @@ local byId: { [string]: RoomTheme } = {
 		pad = rgb("#07565b"),
 		dealerKey = rgb("#ffe2c4"),
 		dealerRim = rgb("#ffb27a"),
+		dealerLight = 0.35,
 	},
 	-- Cream leather and navy: ivory cards, navy chips, a burgundy set for the games.
 	SkyJet = {
@@ -124,6 +127,7 @@ local byId: { [string]: RoomTheme } = {
 		pad = rgb("#0c1633"),
 		dealerKey = rgb("#ffe8cc"),
 		dealerRim = rgb("#8fb4ff"),
+		dealerLight = 0.5,
 	},
 	-- A neon party: midnight cards with hot pink and cyan, pink chips.
 	Rooftop = {
@@ -149,6 +153,7 @@ local byId: { [string]: RoomTheme } = {
 		pad = rgb("#3a0a34"),
 		dealerKey = rgb("#ffd9c0"),
 		dealerRim = rgb("#ff4fa8"),
+		dealerLight = 0.5,
 	},
 }
 
