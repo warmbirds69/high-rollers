@@ -1,6 +1,6 @@
 --!strict
 -- What the Robux shop sells: game passes, bought once and kept on the player's Roblox
--- account. They only unlock fixed looks. Chips and Credits are never sold.
+-- account. They only unlock fixed looks and posting pictures. Chips and Credits are never sold.
 --
 -- To put one on sale: Creator Hub > HIGH ROLLERS > Monetization > Passes > Create pass, set
 -- its price there, then copy its asset id into passId (docs/ROBUX-SHOP.md). While passId is
@@ -13,7 +13,7 @@ export type Pass = {
 	attribute: string, -- Player attribute that is true for owners
 	name: string,
 	description: string,
-	art: string,
+	art: string?, -- nil = a drawn picture icon (UI/Components/PictureIcon)
 }
 
 local Passes = {}
@@ -26,6 +26,14 @@ local list: { Pass } = {
 		name = "VIP",
 		description = "An all-gold chair, all-gold chips, a gold aura that makes your chair shine and a VIP tag.",
 		art = "crown",
+	},
+	{
+		-- Before giving this a passId: docs/ROBUX-SHOP.md (it changes the game's age rating).
+		id = "pictures",
+		passId = 0,
+		attribute = "HR_Pictures",
+		name = "Pictures",
+		description = "Post pictures from Roblox in the room chat and in comments on profiles, one a minute.",
 	},
 }
 Passes.list = table.freeze(list)

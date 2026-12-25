@@ -3,7 +3,8 @@
 -- rank, stats and bio. One panel with four pages:
 --   profile   the overview, with their newest comment
 --   comments  every comment, newest or top first
---   write     leave a comment: pick a badge (it sets the karma and the price) and write
+--   write     leave a comment: pick a badge (it sets the karma and the price) and write,
+--             with a picture if you like (PicturePicker)
 --   bio       edit your own bio
 -- Everything is decided by the server (BoardService; rules in Shared/Social/BoardRules).
 
@@ -27,10 +28,13 @@ local CosmeticStyle = require(script.Parent.Parent.Core.CosmeticStyle)
 local Avatar = require(script.Parent.Parent.Components.Avatar)
 local Button = require(script.Parent.Parent.Components.Button)
 local Panel = require(script.Parent.Parent.Components.Panel)
+local Picture = require(script.Parent.Parent.Components.Picture)
+local PicturePicker = require(script.Parent.Parent.Components.PicturePicker)
 local Skeleton = require(script.Parent.Parent.Components.Skeleton)
 local Tabs = require(script.Parent.Parent.Components.Tabs)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local PanelHost = require(script.Parent.PanelHost)
+local ShopPanel = require(script.Parent.ShopPanel)
 local CustomizePanel = require(script.Parent.CustomizePanel)
 
 local ProfilePanel = {}
@@ -51,7 +55,7 @@ local cameFrom: Page = "profile" -- where the write page goes back to
 local token = 0 -- changes whenever another page or player is shown
 local boardData: any = nil -- last Board_Get answer for shownUser
 local sort: BoardRules.Sort = "new"
-local drafts: { [number]: { text: string, badge: string } } = {}
+local drafts: { [number]: { text: string, badge: string, image: number? } } = {}
 local show: (Page) -> ()
 
 local function isMe(): boolean
@@ -80,6 +84,7 @@ local function dateText(at: number): string
 	return `{date.day} {MONTHS[date.month]} {date.year}`
 end
 
+-- The people this player blocked on Roblox. The chat uses it too.
 local function blockedUsers(): { [number]: boolean }
 	local set = {}
 	local ok, ids = pcall(StarterGui.GetCore, StarterGui, "GetBlockedUserIds")
@@ -90,6 +95,8 @@ local function blockedUsers(): { [number]: boolean }
 	end
 	return set
 end
+
+ProfilePanel.blockedUsers = blockedUsers
 
 ---------------------------------------------------------------- pieces
 
@@ -331,6 +338,16 @@ local function header(order: number): Frame
 	})
 end
 
+local function note(text: string, order: number): TextLabel
+	return Style.text("Meta", text, {
+		Name = "Note",
+		LayoutOrder = order,
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.fromScale(1, 0),
+		TextWrapped = true,
+	})
+end
+
 local function karmaColor(karma: number): Color3
 	return if karma < 0 then Theme.Color.DangerSoft else Theme.Color.GoldSoft
 end
@@ -387,7 +404,7 @@ local function commentCard(view: BoardRules.CommentView, order: number): Frame
 		Name = "Footer",
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 30),
-		LayoutOrder = 3,
+		LayoutOrder = 5,
 		Children = {
 			Create("Frame", {
 				Name = "Badge",
@@ -549,7 +566,7 @@ local function commentCard(view: BoardRules.CommentView, order: number): Frame
 			}),
 			Style.text(
 				"Body",
-				if view.hidden then "Roblox's chat settings hide this player's words from you." else view.text,
+				if view.hidden then "Roblox's settings hide this comment's words from you." else view.text,
 				{
 					Name = "Words",
 					LayoutOrder = 2,
@@ -557,8 +574,10 @@ local function commentCard(view: BoardRules.CommentView, order: number): Frame
 					Size = UDim2.fromScale(1, 0),
 					TextWrapped = true,
 					TextColor3 = if view.hidden then Theme.Color.TextMuted else Theme.Color.Text,
+					Visible = view.hidden == true or view.text ~= "",
 				}
 			),
+			if view.image then Picture.new(view.image, 220, { LayoutOrder = 3 }) else nil,
 			footer,
 		},
 	})
@@ -610,16 +629,6 @@ local function textArea(placeholder: string, max: number, start: string, changed
 		BackgroundColor3 = Theme.Color.Card,
 		Size = UDim2.new(1, 0, 0, 96),
 		Children = { Style.corner(Theme.Radius.Card), rim, box, counter },
-	})
-end
-
-local function note(text: string, order: number): TextLabel
-	return Style.text("Meta", text, {
-		Name = "Note",
-		LayoutOrder = order,
-		AutomaticSize = Enum.AutomaticSize.Y,
-		Size = UDim2.fromScale(1, 0),
-		TextWrapped = true,
 	})
 end
 
@@ -934,7 +943,7 @@ local function writePage(body: Instance)
 		local badge = BoardRules.badge(draft.badge) :: BoardRules.Badge
 		local credits = localPlayer:GetAttribute("HR_Credits")
 		local short = type(credits) == "number" and credits < badge.price
-		local empty = BoardRules.tidy(draft.text) == ""
+		local empty = BoardRules.tidy(draft.text) == "" and not draft.image
 		post:setText(
 			if left > 0
 				then `You can write again in {left}s`
@@ -945,7 +954,7 @@ local function writePage(body: Instance)
 		keepOpen(not empty)
 	end
 
-	post = wideButton("", "primary", "credits", 5, function()
+	post = wideButton("", "primary", "credits", 7, function()
 		if sending then
 			return
 		end
@@ -956,9 +965,13 @@ local function writePage(body: Instance)
 			userId = target,
 			badge = draft.badge,
 			text = BoardRules.tidy(draft.text),
+			image = draft.image,
 		})
 		sending = false
 		if result then
+			if draft.image then
+				PicturePicker.remember(draft.image)
+			end
 			drafts[target] = nil
 			Toast.show("Comment posted", "success", 2)
 			if token == mine then
@@ -990,7 +1003,47 @@ local function writePage(body: Instance)
 	)
 	area.LayoutOrder = 1
 	area.Parent = body
-	Panel.section("Pick a badge", 2).Parent = body
+
+	-- The picture: a button, which becomes the picker.
+	local addPicture: any = nil
+	local picker: any = nil
+	local function openPicker()
+		addPicture:setText("Remove picture")
+		picker = PicturePicker.new(draft.image, 3)
+		picker.Changed:Connect(function(id)
+			draft.image = id
+			refresh()
+		end)
+		picker.Instance.Parent = body
+	end
+	addPicture = wideButton("Add a picture", "secondary", nil, 2, function()
+		if sending then
+			return
+		elseif picker then
+			picker.Instance:Destroy()
+			picker = nil
+			draft.image = nil
+			addPicture:setText("Add a picture")
+			refresh()
+		elseif PicturePicker.access() == "open" then
+			openPicker()
+		else
+			ShopPanel.open("robux")
+		end
+	end)
+	addPicture.Instance.Parent = body
+	local function showPictures()
+		addPicture.Instance.Visible = PicturePicker.access() ~= "none"
+	end
+	local stopWatching = PicturePicker.watchAccess(showPictures)
+	addPicture.Instance.Destroying:Connect(stopWatching)
+	showPictures()
+	if PicturePicker.access() == "open" and draft.image then
+		openPicker()
+	else
+		draft.image = nil
+	end
+	Panel.section("Pick a badge", 4).Parent = body
 
 	local columns = 3
 	local tileH = 116
@@ -999,7 +1052,7 @@ local function writePage(body: Instance)
 		Name = "Badges",
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, rows * tileH + (rows - 1) * GAP),
-		LayoutOrder = 3,
+		LayoutOrder = 5,
 		Children = {
 			Create("UIGridLayout", {
 				CellSize = UDim2.new(1 / columns, -math.ceil(GAP * (columns - 1) / columns), 0, tileH),
@@ -1062,7 +1115,7 @@ local function writePage(body: Instance)
 	if boardData and boardData.mine then
 		info = "This replaces the comment you already left here, and its karma."
 	end
-	note(info, 4).Parent = body
+	note(info, 6).Parent = body
 	post.Instance.Parent = body
 	local connection = localPlayer:GetAttributeChangedSignal("HR_Credits"):Connect(refresh)
 	post.Instance.Destroying:Connect(function()

@@ -3,7 +3,7 @@
 -- panel. Three shops in one panel, picked at the top:
 --   Chip shop     Config/SessionShop, paid with Table Chips: seats, drinks, flair
 --   Credits shop  Config/Cosmetics, paid with Credits: speaking borders, frames, titles
---   Robux shop    Config/Passes, game passes: VIP (Roblox's own prompt)
+--   Robux shop    Config/Passes, game passes: VIP, Pictures (Roblox's own prompt)
 -- What you have to spend is in the title bar (a match hides the room bar's chip count).
 -- Each item shows its tier, price and state:
 --   Buy (asks to confirm: yours for good) · Wear / Worn · Round (drinks: one for everyone at
@@ -20,6 +20,7 @@ local SessionShop = require(ReplicatedStorage.Shared.Config.SessionShop)
 local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
 local Passes = require(ReplicatedStorage.Shared.Config.Passes)
 local ChipRules = require(ReplicatedStorage.Shared.Room.ChipRules)
+local PictureRules = require(ReplicatedStorage.Shared.Social.PictureRules)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
@@ -30,6 +31,7 @@ local Panel = require(script.Parent.Parent.Components.Panel)
 local Tabs = require(script.Parent.Parent.Components.Tabs)
 local Button = require(script.Parent.Parent.Components.Button)
 local Chip = require(script.Parent.Parent.Components.Chip)
+local PictureIcon = require(script.Parent.Parent.Components.PictureIcon)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local DrinkModels = require(script.Parent.Parent.Parent.Controllers.DrinkModels)
 local PanelHost = require(script.Parent.PanelHost)
@@ -468,11 +470,14 @@ local function passPrice(pass: Passes.Pass): number?
 	return known or nil
 end
 
--- The passes shown: those on sale, and in Studio all of them.
+-- The passes shown: those on sale, and in Studio all of them. Never Pictures to someone Roblox
+-- doesn't let share them: they couldn't use it.
 local function shownPasses(): { Passes.Pass }
 	local result = {}
 	for _, pass in Passes.list do
-		if pass.passId > 0 or RunService:IsStudio() then
+		local usable = pass.id ~= PictureRules.PASS
+			or Players.LocalPlayer:GetAttribute(PictureRules.ALLOWED_ATTRIBUTE) == true
+		if usable and (pass.passId > 0 or RunService:IsStudio()) then
 			table.insert(result, pass)
 		end
 	end
@@ -500,6 +505,7 @@ local function passRow(pass: Passes.Pass, order: number): Frame
 				actions
 		end
 	end
+	local middle = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }
 	local picture = Create("Frame", {
 		BackgroundColor3 = Theme.Color.CardRaised,
 		Size = UDim2.fromOffset(48, 48),
@@ -507,10 +513,7 @@ local function passRow(pass: Passes.Pass, order: number): Frame
 		Children = {
 			Style.corner(Theme.Radius.Pill),
 			Style.stroke(Theme.Color.Gold, 2),
-			Style.art(pass.art, 38, {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-			}),
+			if pass.art then Style.art(pass.art, 38, middle) else PictureIcon.new(28, nil, middle),
 		},
 	})
 	return card({
@@ -556,7 +559,7 @@ render = function()
 		end
 	end
 	if shop == "robux" then
-		p:setTitle("Shop", "Bought once with Robux, yours in every room. Looks only.")
+		p:setTitle("Shop", "Bought once with Robux, yours in every room.")
 		p:setAmount(nil)
 		renderRobux(holder)
 	elseif shop == "credits" then
@@ -626,6 +629,7 @@ local function getPanel(): Panel.Panel
 	for _, pass in Passes.list do
 		table.insert(watched, pass.attribute)
 	end
+	table.insert(watched, PictureRules.ALLOWED_ATTRIBUTE)
 	for _, attribute in SessionShop.ATTRIBUTE do
 		table.insert(watched, attribute)
 	end

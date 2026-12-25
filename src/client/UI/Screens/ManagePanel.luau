@@ -2,7 +2,7 @@
 -- Manage server: the host's and mods' button on the left rail, and its panel.
 --   Map       : pick another map; it changes for everyone, after the game if one is running
 --   Shortcuts : Play Game, and Players and seats (mute, seat, mod...)
---   Room      : host only. The room's name, and whether it is private
+--   Room      : host only. The room's name, whether it is private, and pictures in the chat
 -- The server checks every request (MapSwitch, RoomStateService).
 
 local Players = game:GetService("Players")
@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Environments = require(ReplicatedStorage.Shared.Config.Environments)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
+local PictureRules = require(ReplicatedStorage.Shared.Social.PictureRules)
 local NetClient = require(ReplicatedStorage.Shared.Net.Client)
 local Create = require(script.Parent.Parent.Core.Create)
 local Style = require(script.Parent.Parent.Core.Style)
@@ -18,6 +19,7 @@ local Panel = require(script.Parent.Parent.Components.Panel)
 local Button = require(script.Parent.Parent.Components.Button)
 local Toggle = require(script.Parent.Parent.Components.Toggle)
 local TextField = require(script.Parent.Parent.Components.TextField)
+local PicturePicker = require(script.Parent.Parent.Components.PicturePicker)
 local MapTiles = require(script.Parent.Parent.Components.MapTiles)
 local Toast = require(script.Parent.Parent.Components.Toast)
 local PanelHost = require(script.Parent.PanelHost)
@@ -134,6 +136,14 @@ local function build(options: Options): Panel.Panel
 	local privateRow =
 		Panel.field("Private room", "Only people with the room code can join.", privateToggle.Instance, 7)
 	privateRow.Parent = panel.Body
+	local picturesToggle = Toggle.new(true)
+	local picturesRow = Panel.field(
+		"Pictures in chat",
+		"Players with the Pictures pass can post them.",
+		picturesToggle.Instance,
+		8
+	)
+	picturesRow.Parent = panel.Body
 
 	local changing = false -- our own request is on its way
 	local shownName = ""
@@ -170,6 +180,8 @@ local function build(options: Options): Panel.Panel
 		nameRow.Visible = host
 		privateRow.Visible = host and attr("JoinCode", "") ~= ""
 		privateToggle:set(attr("Private", false))
+		picturesRow.Visible = host and PicturePicker.access() ~= "none"
+		picturesToggle:set(not attr(PictureRules.OFF_ATTRIBUTE, false))
 		-- Follow the real name, unless a new one is being typed.
 		local current = attr("RoomName", "")
 		if name:getText() == shownName then
@@ -226,6 +238,20 @@ local function build(options: Options): Panel.Panel
 		privateToggle:set(attr("Private", false))
 	end)
 
+	picturesToggle.Changed:Connect(function(value)
+		picturesToggle:setDisabled(true)
+		if ask("Room_Edit", { pictures = value }) then
+			Toast.show(
+				if value then "Pictures can be posted in chat." else "Pictures are off in this room's chat.",
+				"success",
+				4
+			)
+		end
+		picturesToggle:setDisabled(false)
+		picturesToggle:set(not attr(PictureRules.OFF_ATTRIBUTE, false))
+	end)
+	PicturePicker.watchAccess(refreshRoom)
+
 	for _, attribute in { "NextMap", "MovingTo", "Game" } do
 		folder:GetAttributeChangedSignal(attribute):Connect(refreshMap)
 	end
@@ -233,7 +259,7 @@ local function build(options: Options): Panel.Panel
 		tiles:set(here())
 		refreshMap()
 	end)
-	for _, attribute in { "RoomName", "Private", "HostUserId", "JoinCode" } do
+	for _, attribute in { "RoomName", "Private", "HostUserId", "JoinCode", PictureRules.OFF_ATTRIBUTE } do
 		folder:GetAttributeChangedSignal(attribute):Connect(refreshRoom)
 	end
 	refreshMap()
