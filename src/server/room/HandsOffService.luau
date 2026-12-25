@@ -37,7 +37,6 @@ end
 host = TableMatch.new({
 	name = "HandsOff",
 	remote = "Grab",
-	prize = HandsOff.PRIZE,
 	secret = {
 		think = HandsOff.THINK_TIME,
 		locked = HandsOff.LOCKED_TIME,

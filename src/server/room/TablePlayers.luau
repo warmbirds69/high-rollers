@@ -33,20 +33,20 @@ export type Entry = {
 	picks: number, -- made by the person in this seat
 	missed: number, -- in a row
 }
-export type Left = { [number]: boolean } -- UserIds of people who pressed Leave game
+export type Left = { [number]: boolean } -- UserIds of people who don't play on
 
 local rng = Random.new()
 
 -- Everyone at the table and up to `bots` AI players, in seat order, and how many are people.
--- Without a list, the text says why the game can't start.
-function TablePlayers.lineUp(gameId: string, bots: number): ({ Entry }?, number, string?)
+-- `out`: people at the table who don't play. Without a list, the text says why the game can't start.
+function TablePlayers.lineUp(gameId: string, bots: number, out: Left?): ({ Entry }?, number, string?)
 	local entry = Games.byId[gameId]
 	local list: { Entry } = {}
 	local free = {}
 	for seat = 1, SeatService.tableSeatCount() do
 		local userId = SeatService.tableOccupant(seat)
 		local person = if userId ~= 0 then Players:GetPlayerByUserId(userId) else nil
-		if person and #list < entry.max then
+		if person and not (out and out[userId]) and #list < entry.max then
 			table.insert(list, {
 				id = person.UserId,
 				name = person.DisplayName,

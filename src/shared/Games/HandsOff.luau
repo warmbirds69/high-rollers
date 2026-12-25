@@ -15,7 +15,6 @@ HandsOff.ROUNDS = 8
 HandsOff.MIN_PLAYERS = 3
 HandsOff.MAX_PLAYERS = 9
 HandsOff.MAX_PILES = 5
-HandsOff.PRIZE = 100 -- House Prize in Table Chips, put up by the house
 
 -- Timing in seconds, shared so the server waits exactly as long as every screen plays.
 HandsOff.OPEN_TIME = 4.6 -- the first deal: the match opens on the dealer

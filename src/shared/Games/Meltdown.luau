@@ -20,7 +20,6 @@ Meltdown.SLICES = 12
 Meltdown.SLICES_BIG = 16 -- with 6 or more players, who melt more of them by leaving
 Meltdown.POINTS = 100 -- spin number x players x this goes on the pile
 Meltdown.STEP = 10 -- shares are whole tens
-Meltdown.PRIZE = 100 -- House Prize in Table Chips, put up by the house
 
 -- Timing in seconds, shared so the server waits exactly as long as every screen plays.
 Meltdown.OPEN_TIME = 4.2 -- the first round: the match opens on the dealer
