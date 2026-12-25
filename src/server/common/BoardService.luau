@@ -252,6 +252,25 @@ local function comments(player: Player, request: { userId: number, sort: BoardRu
 	return { ok = true, comments = views, more = more }
 end
 
+-- Shows a new comment in everyone's chat, each viewer getting only text they may read.
+local function announce(writer: Player, target: Player, badge: string, text: string)
+	for _, viewer in Players:GetPlayers() do
+		task.spawn(function()
+			local readable = mayRead(viewer, viewer == writer or mayChat(viewer), writer.UserId)
+			if viewer.Parent then
+				NetServer.fire("Board_Announce", viewer, {
+					userId = target.UserId,
+					target = target.DisplayName,
+					by = writer.UserId,
+					display = writer.DisplayName,
+					badge = badge,
+					text = if readable then text else "",
+				})
+			end
+		end)
+	end
+end
+
 local function post(player: Player, request: { userId: number, badge: string, text: string }): Result
 	local target = Players:GetPlayerByUserId(request.userId)
 	local badge = BoardRules.badge(request.badge)
@@ -310,6 +329,7 @@ local function post(player: Player, request: { userId: number, badge: string, te
 		return true
 	end)
 	NetServer.fireAll("Board_Changed", target.UserId)
+	announce(player, target, badge.id, filtered)
 	if target.Parent then
 		NetServer.fire("Economy_Notice", target, `{player.DisplayName} left a comment on your profile.`)
 	end
@@ -343,6 +363,7 @@ local function remove(player: Player, request: { userId: number, by: number }): 
 		return fail("You can only remove your own comments, or ones on your profile.")
 	end
 	NetServer.fireAll("Board_Changed", request.userId)
+	NetServer.fireAll("Board_Retract", request.userId, request.by)
 	return { ok = true }
 end
 

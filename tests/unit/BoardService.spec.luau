@@ -34,7 +34,8 @@ end
 local function newServer(world, isStudio: boolean?)
 	local joined, leaving = Signal.new(), Signal.new()
 	local handlers, here = {}, {}
-	local server = { handlers = handlers, silent = {}, credits = {}, notices = 0 }
+	local server =
+		{ handlers = handlers, silent = {}, credits = {}, notices = 0, announced = {}, retracted = {} }
 	local none = function() end
 	local services = {
 		DataStoreService = {
@@ -46,7 +47,11 @@ local function newServer(world, isStudio: boolean?)
 			PlayerAdded = joined,
 			PlayerRemoving = leaving,
 			GetPlayers = function()
-				return {}
+				local list = {}
+				for _, player in here do
+					table.insert(list, player)
+				end
+				return list
 			end,
 			GetPlayerByUserId = function(_, id)
 				return here[id]
@@ -83,10 +88,18 @@ local function newServer(world, isStudio: boolean?)
 						handle = function(name, fn)
 							handlers[name] = fn
 						end,
-						fire = function()
-							server.notices += 1
+						fire = function(name, player, data)
+							if name == "Board_Announce" then
+								server.announced[player.UserId] = data
+							else
+								server.notices += 1
+							end
 						end,
-						fireAll = none,
+						fireAll = function(name, userId, by)
+							if name == "Board_Retract" then
+								table.insert(server.retracted, { userId = userId, by = by })
+							end
+						end,
 					},
 				},
 				Util = { Log = { info = none, warn = none } },
@@ -254,6 +267,27 @@ return function()
 			H.equal(view.text, "", "hidden")
 			H.equal(view.hidden, true, "marked")
 			H.equal(a.handlers.Board_Get(reader, 1).latest.text, "", "newest too")
+		end)
+
+		H.test("everyone here hears about a new comment, and it goes when removed", function()
+			local world = newWorld()
+			local a = newServer(world)
+			local owner, writer = a.join(1, 0), a.join(2, 500)
+			a.join(3, 0)
+			a.join(4, 0)
+			a.silent[4] = true
+			say(a, writer, 1, "legend", "great host")
+			task.wait(0.05)
+			for id = 1, 3 do
+				H.equal(a.announced[id].text, "great host", `player {id}`)
+			end
+			H.equal(a.announced[4].text, "", "no words for someone who may not read them")
+			H.equal(a.announced[4].badge, "legend", "but the badge")
+			H.equal(a.handlers.Board_Remove(owner, { userId = 1, by = 2 }).ok, true, "removed")
+			H.equal(#a.retracted, 1, "told")
+			a.announced = {}
+			H.equal(say(a, writer, 1, "respect").ok, false, "refused")
+			H.equal(next(a.announced), nil, "refused comments are not announced")
 		end)
 
 		H.test("Studio tests work but save nothing", function()
