@@ -120,16 +120,12 @@ local function getPanel(): Panel.Panel
 						Enum.HorizontalAlignment.Left,
 						Enum.VerticalAlignment.Center
 					),
-					Style.text(
-						"Meta",
-						"You can change it once a minute. The host and mods can take it off.",
-						{
-							LayoutOrder = 1,
-							Size = UDim2.fromScale(1, 0),
-							AutomaticSize = Enum.AutomaticSize.Y,
-							TextWrapped = true,
-						}
-					),
+					Style.text("Meta", "You can change it once a minute. The host can take it off.", {
+						LayoutOrder = 1,
+						Size = UDim2.fromScale(1, 0),
+						AutomaticSize = Enum.AutomaticSize.Y,
+						TextWrapped = true,
+					}),
 					use.Instance,
 					plain.Instance,
 				},

@@ -4,17 +4,19 @@
 -- so it can't mark a card. It is saved with the profile and shows in every room.
 --
 -- Each player gets the list of only the pictures they may see (Deck_Pictures); everyone else's
--- decks stay gold for them. The host and mods can take a picture off, which holds until the
--- room closes. When the host turns pictures off for the room, none are sent.
+-- decks stay gold for them. Only the host can take someone else's picture off (not mods), which
+-- holds until the room closes; the player can always take off their own. When the host turns pictures off for the room, none are sent.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CardDecks = require(ReplicatedStorage.Shared.Config.CardDecks)
 local Passes = require(ReplicatedStorage.Shared.Config.Passes)
 local PictureRules = require(ReplicatedStorage.Shared.Social.PictureRules)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
 local ChatAccess = require(script.Parent.Parent.Common.ChatAccess)
+local CosmeticsService = require(script.Parent.Parent.Common.CosmeticsService)
 local PassService = require(script.Parent.Parent.Common.PassService)
 local PictureService = require(script.Parent.Parent.Common.PictureService)
 local ProfileService = require(script.Parent.Parent.Common.ProfileService)
@@ -25,9 +27,11 @@ type Shown = { userId: number, image: number }
 
 local CardPictures = {}
 
+local DECK = "cards_vipgold"
+
 local setAt: { [number]: number } = {} -- kept when they leave: rejoining doesn't reset it
 local busy: { [Player]: boolean } = {}
-local takenOff: { [number]: boolean } = {} -- by the host or a mod, until the room closes
+local takenOff: { [number]: boolean } = {} -- by the host, until the room closes
 local round: { [Player]: number } = {} -- the newest list being made for each player
 
 local function fail(message: string, wait: number?): Result
@@ -115,15 +119,19 @@ local function set(player: Player, image: number): Result
 	end
 	setAt[player.UserId] = os.clock()
 	profile.keepsakes.cardPicture = image
+	-- The picture only shows on the Gold Deck, so that goes on with it.
+	player:SetAttribute(CardDecks.ATTRIBUTE, DECK)
+	CosmeticsService.setWornItem(player, "cards", DECK)
 	Log.info("Picture", `{player.Name} put {image} on their cards`)
 	sendAll()
 	return { ok = true, wait = PictureRules.COOLDOWN }
 end
 
 local function remove(player: Player, userId: number): Result
-	local isMod = player:GetAttribute("HR_Mod") == true
-	if not PictureRules.mayRemove(player.UserId, isMod, RoomStateService.hostUserId(), userId) then
-		return fail("You can't take that picture off.")
+	if userId == player.UserId then
+		return set(player, 0) -- their own choice, so they may put one on again
+	elseif not RoomStateService.isHost(player) then
+		return fail("Only the host can take that picture off.")
 	end
 	takenOff[userId] = true
 	Log.info("Picture", `{player.Name} took off the card picture of {userId}`)
