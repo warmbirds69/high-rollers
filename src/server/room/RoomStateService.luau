@@ -6,6 +6,7 @@
 --   JoinCode      (string)   6-character code to join this room ("" when none)
 --   Private       (boolean)  private rooms are only joinable by code
 --   HostUserId    (number)   who is host right now, 0 when there is none
+-- MapSwitch adds MovingTo and NextMap. The map, name and privacy can change while the room is open.
 -- The folder's presence is also how clients know they are in a room server.
 --
 -- Where the state comes from:
@@ -21,9 +22,11 @@ local Environments = require(ReplicatedStorage.Shared.Config.Environments)
 local Activities = require(ReplicatedStorage.Shared.Config.Activities)
 local NetServer = require(ReplicatedStorage.Shared.Net.Server)
 local Log = require(ReplicatedStorage.Shared.Util.Log)
+local MapLoader = require(script.Parent.MapLoader)
 local RoomRecords = require(script.Parent.Parent.Common.RoomRecords)
 local RoomIndex = require(script.Parent.Parent.Common.RoomIndex)
 local Teleporter = require(script.Parent.Parent.Common.Teleporter)
+local RoomService = require(script.Parent.Parent.Common.RoomService)
 local ProfileService = require(script.Parent.Parent.Common.ProfileService)
 local EconomyService = require(script.Parent.Parent.Common.EconomyService)
 
@@ -54,6 +57,60 @@ end
 
 function RoomStateService.setHost(userId: number)
 	folder:SetAttribute("HostUserId", userId)
+end
+
+-- Tells the menu's room list about a change; set while the room runs (startListing).
+local relist: () -> () = function() end
+
+-- Saves the changed record, so people who join by code or from the list get the new facts.
+local function saveRecord()
+	local current = record
+	if current then
+		task.spawn(RoomRecords.refresh, current)
+		relist()
+	end
+end
+
+-- The new map already stands (MapSwitch).
+function RoomStateService.setEnvironment(env: Environments.Environment)
+	environment = env
+	folder:SetAttribute("EnvironmentId", env.id)
+	if record then
+		record.environmentId = env.id
+		saveRecord()
+	end
+end
+
+type Result = { ok: boolean, message: string? }
+
+-- Manage server: the host renames the room, or opens or closes it to the room list.
+local function edit(player: Player, request: { name: string?, private: boolean? }): Result
+	if not RoomStateService.isHost(player) then
+		return { ok = false, message = "Only the host can do that." }
+	end
+	local private = request.private
+	if private ~= nil and not record then
+		return { ok = false, message = "This room has no code, so it can't be private." }
+	end
+	if request.name then
+		local name, problem = RoomService.checkName(player, request.name)
+		if not name then
+			return { ok = false, message = problem }
+		end
+		if not RoomStateService.isHost(player) then -- the check takes a moment
+			return { ok = false, message = "Only the host can do that." }
+		end
+		folder:SetAttribute("RoomName", name)
+		if record then
+			record.name = name
+		end
+	end
+	if private ~= nil and record then
+		folder:SetAttribute("Private", private)
+		record.private = private
+	end
+	saveRecord()
+	return { ok = true }
 end
 
 local function loadRecord(): RoomRecords.Record?
@@ -88,10 +145,12 @@ function RoomStateService.init()
 		folder:SetAttribute("Private", false)
 		folder:SetAttribute("HostUserId", 0)
 	end
+	MapLoader.load(environment) -- before SeatService reads the map
 	folder:SetAttribute("EnvironmentId", environment.id)
 	folder:SetAttribute("ActivityId", activityId)
 	folder.Parent = ReplicatedStorage
 
+	NetServer.handle("Room_Edit", edit)
 	NetServer.on("Room_Leave", function(player: Player)
 		local ok, message = Teleporter.toLounge(player)
 		if not ok then
@@ -121,7 +180,8 @@ function RoomStateService.onJoin(player: Player)
 	end
 end
 
--- Public rooms report themselves to the Lounge browser (RoomIndex).
+-- Public rooms report themselves to the Lounge browser (RoomIndex); a room that turns private
+-- is taken off the list.
 local function startListing(current: RoomRecords.Record, activityId: string)
 	local function entry(): RoomIndex.Entry
 		local host = Players:GetPlayerByUserId(RoomStateService.hostUserId())
@@ -139,6 +199,18 @@ local function startListing(current: RoomRecords.Record, activityId: string)
 	end
 	local closing = false
 	local pending = false
+	local listed = false
+	local function report()
+		if not current.private then
+			listed = true
+			RoomIndex.publish(entry())
+		end
+		-- Also when it turned private while that was on its way.
+		if current.private and listed then
+			listed = false
+			RoomIndex.remove(activityId, current.privateServerId)
+		end
+	end
 	local function publishSoon()
 		-- Joins and leaves come in bursts; publish once per burst.
 		if pending or closing then
@@ -148,15 +220,16 @@ local function startListing(current: RoomRecords.Record, activityId: string)
 		task.delay(2, function()
 			pending = false
 			if not closing then
-				RoomIndex.publish(entry())
+				report()
 			end
 		end)
 	end
+	relist = publishSoon
 	Players.PlayerAdded:Connect(publishSoon)
 	Players.PlayerRemoving:Connect(publishSoon)
 	task.spawn(function()
 		while not closing do
-			RoomIndex.publish(entry())
+			report()
 			task.wait(RoomIndex.HEARTBEAT)
 		end
 	end)
@@ -175,11 +248,9 @@ function RoomStateService.start()
 	end)
 
 	local current = record
-	if current and not current.private then
+	if current then
 		local activityId = folder:GetAttribute("ActivityId")
 		startListing(current, if type(activityId) == "string" then activityId else Activities.default)
-	end
-	if current then
 		-- Keep the record alive while the room runs; remove it when the server closes.
 		task.spawn(function()
 			while true do

@@ -210,6 +210,10 @@ function Button.new(props: Props): Button
 		end,
 		press = function(v)
 			if disabled or loading then
+				-- Disabled by its own press: still let go of it, or it stays small.
+				if not v then
+					Motion.play(scale, "Press", { Scale = 1 })
+				end
 				return
 			end
 			Motion.play(scale, "Press", { Scale = if v then Theme.PressScale else 1 })

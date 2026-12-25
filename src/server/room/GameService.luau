@@ -13,6 +13,7 @@ local HandsOffService = require(script.Parent.HandsOffService)
 local MeltdownService = require(script.Parent.MeltdownService)
 local DealersRunService = require(script.Parent.DealersRunService)
 local TableGame = require(script.Parent.TableGame)
+local MapSwitch = require(script.Parent.MapSwitch)
 
 local GameService = {}
 
@@ -48,6 +49,9 @@ local function start(player: Player, gameId: string, bots: number): Result
 	end
 	if TableGame.current() then
 		return { ok = false, message = "A game is already running at the table." }
+	end
+	if MapSwitch.isMoving() then
+		return { ok = false, message = "The map is changing. Try again in a moment." }
 	end
 	return STARTERS[gameId](player, bots)
 end

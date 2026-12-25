@@ -660,6 +660,16 @@ local function track(player: Player)
 	refresh(player)
 end
 
+-- The map changed: fit every aura to its seat's new place and chair.
+function SeatAuras.refit()
+	for _, player in Players:GetPlayers() do
+		if shown[player.UserId] then
+			clear(player.UserId)
+			refresh(player)
+		end
+	end
+end
+
 -- Room only: call once the seats are known (after SeatStyles.start).
 function SeatAuras.start()
 	root = Instance.new("Folder")
